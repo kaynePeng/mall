@@ -215,27 +215,34 @@ INSERT IGNORE INTO points_accounts (id, user_id, points) VALUES (1, 4, 500);
 -- dev 用户预置银卡成长值，便于会员等级展示
 INSERT IGNORE INTO member_accounts (id, user_id, level, growth_value) VALUES (1, 4, 2, 800);
 
+-- 领券中心演示券：id 用 9 字头避开后台自增建券，领取时间窗用相对时间避免过期
+INSERT IGNORE INTO coupon_templates
+(id, title, discount, threshold, total_qty, per_user_limit, start_time, end_time, status) VALUES
+(90001, '新人无门槛 5 元券', 500, 0, 0, 1, DATE_SUB(NOW(), INTERVAL 30 DAY), DATE_ADD(NOW(), INTERVAL 180 DAY), 1),
+(90002, '满 99 减 10 元券', 1000, 9900, 500, 1, DATE_SUB(NOW(), INTERVAL 30 DAY), DATE_ADD(NOW(), INTERVAL 180 DAY), 1),
+(90003, '满 199 减 30 元券', 3000, 19900, 200, 1, DATE_SUB(NOW(), INTERVAL 30 DAY), DATE_ADD(NOW(), INTERVAL 180 DAY), 1);
+
 -- 管理后台菜单：改这里即改侧栏与路由，无需动前端 router
 INSERT IGNORE INTO sys_menus (id, parent_id, title, path, component, icon, sort, status) VALUES
-(1, 0, '商品管理', '/goods', 'Goods', 'ShoppingBag', 10, 1),
-(2, 0, '分类管理', '/category', 'Category', 'Grid', 20, 1),
-(3, 0, '首页轮播', '/banner', 'Banner', 'Picture', 30, 1),
+(1, 0, '商品管理', '/goods', 'goods/Goods', 'ShoppingBag', 10, 1),
+(2, 0, '分类管理', '/category', 'catalog/Category', 'Grid', 20, 1),
+(3, 0, '首页轮播', '/banner', 'catalog/Banner', 'Picture', 30, 1),
 (4, 0, '系统管理', '/system', NULL, 'Setting', 40, 1),
 (5, 4, '用户管理', '/system/adminAccount', 'system/adminAccount/index', 'User', 41, 1),
 (6, 4, '菜单管理', '/system/adminMenu', 'system/adminMenu/index', 'Menu', 42, 1);
 
 -- 商城管理 → 订单 / 售后（V1.0 交易闭环）
 INSERT IGNORE INTO sys_menus (id, parent_id, title, path, component, icon, perm, visible, sort, status) VALUES
-(7, 0, '订单管理', '/order', 'Order', 'Tickets', 'mall:order', 1, 15, 1),
-(8, 0, '售后管理', '/after-sale', 'AfterSale', 'RefreshLeft', 'mall:after-sale', 1, 17, 1);
+(7, 0, '订单管理', '/order', 'order/Order', 'Tickets', 'mall:order', 1, 15, 1),
+(8, 0, '售后管理', '/after-sale', 'order/AfterSale', 'RefreshLeft', 'mall:after-sale', 1, 17, 1);
 
 -- 经营看板 / 会员 / 优惠券 / 评价
 INSERT IGNORE INTO sys_menus (id, parent_id, title, path, component, icon, perm, visible, sort, status) VALUES
-(14, 0, '经营看板', '/dashboard', 'Dashboard', 'DataLine', 'mall:dashboard', 1, 5, 1),
-(11, 0, '会员管理', '/member', 'Member', 'UserFilled', 'mall:member', 1, 12, 1),
-(15, 0, '优惠券', '/coupon', 'Coupon', 'Discount', 'mall:coupon', 1, 25, 1),
-(17, 0, '秒杀管理', '/seckill', 'Seckill', 'AlarmClock', 'mall:seckill', 1, 26, 1),
-(16, 0, '评价管理', '/review', 'Review', 'ChatDotRound', 'mall:review', 1, 18, 1);
+(14, 0, '经营看板', '/dashboard', 'dashboard/Dashboard', 'DataLine', 'mall:dashboard', 1, 5, 1),
+(11, 0, '会员管理', '/member', 'member/Member', 'UserFilled', 'mall:member', 1, 12, 1),
+(15, 0, '优惠券', '/coupon', 'marketing/Coupon', 'Discount', 'mall:coupon', 1, 25, 1),
+(17, 0, '秒杀管理', '/seckill', 'marketing/Seckill', 'AlarmClock', 'mall:seckill', 1, 26, 1),
+(16, 0, '评价管理', '/review', 'review/Review', 'ChatDotRound', 'mall:review', 1, 18, 1);
 
 INSERT IGNORE INTO sys_menus (id, parent_id, title, path, component, icon, sort, status, perm) VALUES
 (9, 4, '角色权限', '/system/role', 'system/role/index', 'Lock', 43, 1, 'system:role');
@@ -246,6 +253,18 @@ UPDATE sys_menus SET perm = 'system:menu' WHERE id = 6 AND perm IS NULL;
 UPDATE sys_menus SET perm = 'mall:goods' WHERE id = 1 AND perm IS NULL;
 UPDATE sys_menus SET perm = 'mall:category' WHERE id = 2 AND perm IS NULL;
 UPDATE sys_menus SET perm = 'mall:banner' WHERE id = 3 AND perm IS NULL;
+
+-- 页面按业务域分目录后，老库的 component 路径要跟着迁移（只改旧的平铺写法，不覆盖自定义值）
+UPDATE sys_menus SET component = 'goods/Goods'        WHERE id = 1  AND component = 'Goods';
+UPDATE sys_menus SET component = 'catalog/Category'   WHERE id = 2  AND component = 'Category';
+UPDATE sys_menus SET component = 'catalog/Banner'     WHERE id = 3  AND component = 'Banner';
+UPDATE sys_menus SET component = 'order/Order'        WHERE id = 7  AND component = 'Order';
+UPDATE sys_menus SET component = 'order/AfterSale'    WHERE id = 8  AND component = 'AfterSale';
+UPDATE sys_menus SET component = 'dashboard/Dashboard' WHERE id = 14 AND component = 'Dashboard';
+UPDATE sys_menus SET component = 'member/Member'      WHERE id = 11 AND component = 'Member';
+UPDATE sys_menus SET component = 'marketing/Coupon'   WHERE id = 15 AND component = 'Coupon';
+UPDATE sys_menus SET component = 'marketing/Seckill'  WHERE id = 17 AND component = 'Seckill';
+UPDATE sys_menus SET component = 'review/Review'      WHERE id = 16 AND component = 'Review';
 
 
 

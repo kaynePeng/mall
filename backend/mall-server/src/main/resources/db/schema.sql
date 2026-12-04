@@ -158,6 +158,7 @@ CREATE TABLE IF NOT EXISTS coupon_templates (
     discount    INT         NOT NULL COMMENT '抵扣金额（分）',
     threshold   INT         NOT NULL DEFAULT 0 COMMENT '使用门槛（分），0 表示无门槛',
     total_qty   INT         NOT NULL DEFAULT 0 COMMENT '发放总量（张），0 表示不限',
+    per_user_limit INT      NOT NULL DEFAULT 1 COMMENT '每人限领张数，默认 1',
     start_time  DATETIME    NOT NULL COMMENT '生效时间',
     end_time    DATETIME    NOT NULL COMMENT '失效时间',
     status      TINYINT     NOT NULL DEFAULT 1 COMMENT '状态：1 启用 0 停用',
@@ -179,6 +180,16 @@ SET @coupon_total_qty_ddl = IF(
 PREPARE coupon_total_qty_stmt FROM @coupon_total_qty_ddl;
 EXECUTE coupon_total_qty_stmt;
 DEALLOCATE PREPARE coupon_total_qty_stmt;
+
+-- 老库补列：每人限领张数
+SET @coupon_user_limit_ddl = IF(
+    (SELECT COUNT(*) FROM information_schema.COLUMNS
+     WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'coupon_templates' AND COLUMN_NAME = 'per_user_limit') = 0,
+    'ALTER TABLE coupon_templates ADD COLUMN per_user_limit INT NOT NULL DEFAULT 1 COMMENT ''每人限领张数，默认 1'' AFTER total_qty',
+    'SELECT 1');
+PREPARE coupon_user_limit_stmt FROM @coupon_user_limit_ddl;
+EXECUTE coupon_user_limit_stmt;
+DEALLOCATE PREPARE coupon_user_limit_stmt;
 
 CREATE TABLE IF NOT EXISTS user_coupons (
     id          BIGINT      NOT NULL AUTO_INCREMENT COMMENT '主键',
@@ -285,6 +296,7 @@ CREATE TABLE IF NOT EXISTS reviews (
     rating        TINYINT      NOT NULL COMMENT '评分 1-5 星',
     content       VARCHAR(500) NOT NULL COMMENT '评价内容',
     images        VARCHAR(1000) DEFAULT NULL COMMENT '晒图 URL，逗号分隔',
+    is_anonymous  TINYINT      NOT NULL DEFAULT 0 COMMENT '是否匿名：1 是 0 否',
     reply         VARCHAR(500) DEFAULT NULL COMMENT '商家回复',
     status        TINYINT      NOT NULL DEFAULT 1 COMMENT '状态：1 显示 0 隐藏',
     create_time   DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
@@ -297,6 +309,16 @@ CREATE TABLE IF NOT EXISTS reviews (
     KEY idx_goods_id (goods_id),
     KEY idx_user_id (user_id)
 ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COMMENT = '商品评价';
+
+-- 老库补列：匿名评价
+SET @review_anonymous_ddl = IF(
+    (SELECT COUNT(*) FROM information_schema.COLUMNS
+     WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'reviews' AND COLUMN_NAME = 'is_anonymous') = 0,
+    'ALTER TABLE reviews ADD COLUMN is_anonymous TINYINT NOT NULL DEFAULT 0 COMMENT ''是否匿名：1 是 0 否'' AFTER images',
+    'SELECT 1');
+PREPARE review_anonymous_stmt FROM @review_anonymous_ddl;
+EXECUTE review_anonymous_stmt;
+DEALLOCATE PREPARE review_anonymous_stmt;
 
 CREATE TABLE IF NOT EXISTS order_items (
     id          BIGINT       NOT NULL AUTO_INCREMENT COMMENT '主键',

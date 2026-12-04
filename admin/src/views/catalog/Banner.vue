@@ -1,14 +1,14 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { Delete, EditPen, Plus } from '@element-plus/icons-vue'
-import PageWrap from '../components/PageWrap.vue'
-import DataTable from '../components/DataTable.vue'
-import BaseDialog from '../components/BaseDialog.vue'
-import TableAction from '../components/TableAction.vue'
-import RemoteSelect from '../components/RemoteSelect.vue'
-import type { ColumnConfig } from '../components/table.types'
-import { adminBannerDelete, adminBannerList, adminBannerSave, adminBannerStatus, adminUpload, adminGoodsList } from '../api'
+import { ArrowDown, ArrowUp, Delete, EditPen, Plus } from '@element-plus/icons-vue'
+import PageWrap from '../../components/PageWrap.vue'
+import DataTable from '../../components/DataTable.vue'
+import BaseDialog from '../../components/BaseDialog.vue'
+import TableAction from '../../components/TableAction.vue'
+import RemoteSelect from '../../components/RemoteSelect.vue'
+import type { ColumnConfig } from '../../components/table.types'
+import { adminBannerDelete, adminBannerList, adminBannerSave, adminBannerStatus, adminUpload, adminGoodsList } from '../../api'
 
 interface BannerRow { id?: number; image: string; link?: string | number; sort?: number; status?: number }
 
@@ -17,7 +17,7 @@ const columns: ColumnConfig[] = [
   { prop: 'link',   label: '跳转商品', minWidth: 160, slot: 'link' },
   { prop: 'sort',   label: '排序',     width: 100 },
   { prop: 'status', label: '启用',     width: 100, slot: 'status' },
-  { label: '操作',  align: 'center',   width: 140, slot: 'ops', fixed: 'right' }
+  { label: '操作',  align: 'center',   width: 190, slot: 'ops', fixed: 'right' }
 ]
 
 const rows = ref<BannerRow[]>([])
@@ -84,6 +84,18 @@ async function save() {
   }
 }
 
+async function move(row: BannerRow, dir: -1 | 1) {
+  const list = [...rows.value]
+  const index = list.findIndex((r) => r.id === row.id)
+  const target = index + dir
+  if (index < 0 || target < 0 || target >= list.length) return
+  ;[list[index], list[target]] = [list[target], list[index]]
+  // 相邻 sort 相同时交换值不生效，按新顺序重排成 10 的整数倍
+  const changed = list.filter((r, i) => (r.sort ?? 0) !== i * 10)
+  await Promise.all(changed.map((r) => adminBannerSave({ ...r, sort: list.indexOf(r) * 10 })))
+  await load()
+}
+
 async function toggle(row: BannerRow, value: number) {
   try {
     await adminBannerStatus(row.id as number, value)
@@ -124,6 +136,8 @@ onMounted(async () => {
                    @change="(v: number) => toggle(row, v)" />
       </template>
       <template #ops="{ row }">
+        <TableAction name="上移" :icon="ArrowUp" @click="move(row, -1)" />
+        <TableAction name="下移" :icon="ArrowDown" @click="move(row, 1)" />
         <TableAction name="编辑" :icon="EditPen" @click="openEdit(row)" />
         <TableAction name="删除" :icon="Delete" type="danger" @click="remove(row)" />
       </template>

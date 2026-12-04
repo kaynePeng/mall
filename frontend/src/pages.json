@@ -62,6 +62,7 @@
         { "path": "address/index", "style": { "navigationBarTitleText": "收货地址" } },
         { "path": "address-edit/index", "style": { "navigationBarTitleText": "编辑地址" } },
         { "path": "coupon/index", "style": { "navigationBarTitleText": "我的优惠券" } },
+        { "path": "coupon-center/index", "style": { "navigationBarTitleText": "领券中心" } },
         { "path": "points/index", "style": { "navigationBarTitleText": "积分明细" } },
         { "path": "member/index", "style": { "navigationBarTitleText": "会员等级" } },
         { "path": "favorite/index", "style": { "navigationBarTitleText": "我的收藏" } }

@@ -2,16 +2,16 @@
 import { onMounted, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { Plus, Search, EditPen, Delete } from '@element-plus/icons-vue'
-import PageWrap from '../components/PageWrap.vue'
-import DataTable from '../components/DataTable.vue'
-import BaseDialog from '../components/BaseDialog.vue'
-import TableAction from '../components/TableAction.vue'
-import type { ColumnConfig } from '../components/table.types'
-import { DEFAULT_PAGE_SIZE } from '../utils/constants'
+import PageWrap from '../../components/PageWrap.vue'
+import DataTable from '../../components/DataTable.vue'
+import BaseDialog from '../../components/BaseDialog.vue'
+import TableAction from '../../components/TableAction.vue'
+import type { ColumnConfig } from '../../components/table.types'
+import { DEFAULT_PAGE_SIZE } from '../../utils/constants'
 import {
   adminGoodsList, adminGoodsDetail, adminGoodsSave, adminGoodsStatus, adminGoodsDelete,
   adminCategoryList, adminUpload
-} from '../api'
+} from '../../api'
 
 interface GoodsRow {
   id: number; categoryId: number; categoryName?: string; name: string; cover: string

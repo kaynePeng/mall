@@ -32,6 +32,10 @@ public class AdminCouponReq {
     @Min(value = 0, message = "发放总量不能为负数")
     private Integer totalQty;
 
+    @Schema(description = "每人限领张数，默认 1")
+    @Min(value = 1, message = "每人限领至少 1 张")
+    private Integer perUserLimit;
+
     @Schema(description = "生效时间", requiredMode = Schema.RequiredMode.REQUIRED)
     @NotNull(message = "请选择生效时间")
     private LocalDateTime startTime;

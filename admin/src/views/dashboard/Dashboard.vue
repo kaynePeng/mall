@@ -1,10 +1,10 @@
-﻿<script setup lang="ts">
+<script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 import { Refresh, Wallet, RefreshLeft, Van, Bell, UserFilled, Goods } from '@element-plus/icons-vue'
-import PageWrap from '../components/PageWrap.vue'
-import DataTable from '../components/DataTable.vue'
-import type { ColumnConfig } from '../components/table.types'
-import { adminDashboard } from '../api'
+import PageWrap from '../../components/PageWrap.vue'
+import DataTable from '../../components/DataTable.vue'
+import type { ColumnConfig } from '../../components/table.types'
+import { adminDashboard } from '../../api'
 
 interface OrderRow {
   id: string

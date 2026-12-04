@@ -12,6 +12,7 @@ interface ReviewDraft {
   rating: number
   content: string
   images: string[]
+  anonymous: boolean
 }
 
 const order = ref<Order | null>(null)
@@ -26,7 +27,7 @@ onLoad(async (query) => {
     order.value = await getOrderDetail(orderId)
     const map: Record<string, ReviewDraft> = {}
     for (const item of order.value.items || []) {
-      if (!item.reviewed) map[item.id] = { rating: 5, content: '', images: [] }
+      if (!item.reviewed) map[item.id] = { rating: 5, content: '', images: [], anonymous: false }
     }
     drafts.value = map
   } catch {
@@ -45,6 +46,10 @@ function setRating(itemId: string, rating: number) {
 
 function setContent(itemId: string, content: string) {
   drafts.value[itemId].content = content
+}
+
+function setAnonymous(itemId: string, anonymous: boolean) {
+  drafts.value[itemId].anonymous = anonymous
 }
 
 function preview(images: string[], index: number) {
@@ -101,7 +106,8 @@ async function submitAll() {
         orderItemId: item.id,
         rating: draft.rating,
         content: draft.content.trim(),
-        images: draft.images.length ? draft.images.join(',') : undefined
+        images: draft.images.length ? draft.images.join(',') : undefined,
+        anonymous: draft.anonymous
       })
     }
     uni.showToast({ title: '评价已提交', icon: 'success' })
@@ -132,6 +138,15 @@ async function submitAll() {
       <textarea class="content" :value="drafts[item.id].content" maxlength="500"
                 placeholder="说说商品的使用感受，帮助其他买家做选择"
                 @input="(e: any) => setContent(item.id, e.detail.value)" />
+
+      <view class="anonymous">
+        <view class="anonymous__text">
+          <text class="anonymous__title">匿名评价</text>
+          <text class="anonymous__hint">开启后不展示昵称与头像</text>
+        </view>
+        <switch :checked="drafts[item.id].anonymous" color="#FF327E"
+                @change="(e: any) => setAnonymous(item.id, !!e.detail.value)" />
+      </view>
 
       <view class="images">
         <view v-for="(img, index) in drafts[item.id].images" :key="img" class="images__item">
@@ -214,6 +229,31 @@ async function submitAll() {
   padding: 16rpx;
   font-size: 26rpx;
   box-sizing: border-box;
+}
+
+.anonymous {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 20rpx;
+  padding: 16rpx 20rpx;
+  background: $bg-page;
+  border-radius: $radius-sm;
+}
+
+.anonymous__text {
+  display: flex;
+  flex-direction: column;
+  gap: 4rpx;
+}
+
+.anonymous__title {
+  font-size: 26rpx;
+}
+
+.anonymous__hint {
+  font-size: 22rpx;
+  color: $text-secondary;
 }
 
 .images {

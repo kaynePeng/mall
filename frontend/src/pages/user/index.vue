@@ -50,6 +50,7 @@ const orderEntries = [
 const tools = [
   { key: 'member', label: '会员等级', icon: '👑', url: '/pagesUser/member/index' },
   { key: 'points', label: '积分明细', icon: '⭐', url: '/pagesUser/points/index' },
+  { key: 'couponCenter', label: '领券中心', icon: '🎁', url: '/pagesUser/coupon-center/index' },
   { key: 'coupon', label: '优惠券', icon: '🎟️', url: '/pagesUser/coupon/index' },
   { key: 'afterSale', label: '我的售后', icon: '🛠️', url: '/pagesOrder/after-sale/list/index' },
   { key: 'address', label: '收货地址', icon: '📍', url: '/pagesUser/address/index' },

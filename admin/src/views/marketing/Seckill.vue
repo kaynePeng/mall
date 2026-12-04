@@ -1,20 +1,20 @@
-﻿<script setup lang="ts">
+<script setup lang="ts">
 import { onMounted, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { Delete, EditPen, Plus } from '@element-plus/icons-vue'
-import PageWrap from '../components/PageWrap.vue'
-import DataTable from '../components/DataTable.vue'
-import BaseDialog from '../components/BaseDialog.vue'
-import TableAction from '../components/TableAction.vue'
-import RemoteSelect from '../components/RemoteSelect.vue'
-import type { ColumnConfig } from '../components/table.types'
+import PageWrap from '../../components/PageWrap.vue'
+import DataTable from '../../components/DataTable.vue'
+import BaseDialog from '../../components/BaseDialog.vue'
+import TableAction from '../../components/TableAction.vue'
+import RemoteSelect from '../../components/RemoteSelect.vue'
+import type { ColumnConfig } from '../../components/table.types'
 import {
   adminGoodsDetail,
   adminSeckillDelete,
   adminSeckillList,
   adminSeckillSave,
   adminSeckillStatus
-} from '../api'
+} from '../../api'
 
 interface SkuOption {
   id: number

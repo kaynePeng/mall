@@ -2,10 +2,10 @@
 import { onMounted, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { Search, View, Van, CircleClose } from '@element-plus/icons-vue'
-import PageWrap from '../components/PageWrap.vue'
-import TableAction from '../components/TableAction.vue'
-import { DEFAULT_PAGE_SIZE } from '../utils/constants'
-import { adminOrderClose, adminOrderDetail, adminOrderList, adminOrderRemark, adminOrderShip } from '../api'
+import PageWrap from '../../components/PageWrap.vue'
+import TableAction from '../../components/TableAction.vue'
+import { DEFAULT_PAGE_SIZE } from '../../utils/constants'
+import { adminOrderClose, adminOrderDetail, adminOrderList, adminOrderRemark, adminOrderShip } from '../../api'
 
 interface OrderItem {
   goodsId: string

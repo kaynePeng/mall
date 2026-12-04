@@ -63,8 +63,6 @@ public class OrderServiceImpl implements OrderService {
     private static final String STATUS_SHIPPED = "shipped";
     private static final String STATUS_COMPLETED = "completed";
     private static final String STATUS_CLOSED = "closed";
-    /** 积分抵扣：100 积分 = 1 元，1 积分 = 1 分 */
-    private static final int MAX_POINTS_DISCOUNT_PERCENT = 50;
 
     private final OrderMapper orderMapper;
     private final OrderItemMapper orderItemMapper;
@@ -81,6 +79,14 @@ public class OrderServiceImpl implements OrderService {
 
     @Value("${app.order.unpaid-timeout-minutes:30}")
     private long unpaidTimeoutMinutes;
+
+    /** 1 积分抵多少分（默认 1 分，即 100 积分 = 1 元） */
+    @Value("${app.order.points-per-fen:1}")
+    private int pointsPerFen;
+
+    /** 单笔积分最多抵扣订单金额的百分比（默认 50） */
+    @Value("${app.order.max-points-discount-percent:50}")
+    private int maxPointsDiscountPercent;
 
     @Transactional
     public OrderVO create(Long userId, OrderCreateReq req) {
@@ -169,9 +175,12 @@ public class OrderServiceImpl implements OrderService {
         int pointsUsed = 0;
         int pointsDiscount = 0;
         if (Boolean.TRUE.equals(req.getUsePoints())) {
-            int maxDiscount = afterCoupon * MAX_POINTS_DISCOUNT_PERCENT / 100;
-            pointsUsed = Math.min(pointsService.balance(userId), maxDiscount);
-            pointsDiscount = pointsUsed;
+            // 抵扣上限与兑换比例来自配置，改规则只需改 application.yml 或环境变量
+            int percent = Math.max(0, Math.min(100, maxPointsDiscountPercent));
+            int maxDiscount = afterCoupon * percent / 100;
+            int rate = Math.max(1, pointsPerFen);
+            pointsUsed = Math.min(pointsService.balance(userId), maxDiscount / rate);
+            pointsDiscount = Math.min(maxDiscount, pointsUsed * rate);
         }
         int payAmount = Math.max(0, afterCoupon - pointsDiscount);
 

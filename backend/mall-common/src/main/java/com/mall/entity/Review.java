@@ -35,6 +35,8 @@ public class Review {
     private String content;
     @Schema(description = "晒图 URL，逗号分隔")
     private String images;
+    @Schema(description = "是否匿名：1 是 0 否")
+    private Integer isAnonymous;
     @Schema(description = "商家回复")
     private String reply;
     @Schema(description = "状态：1 显示 0 隐藏")

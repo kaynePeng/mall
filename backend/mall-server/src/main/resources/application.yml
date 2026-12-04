@@ -64,6 +64,9 @@ app:
   order:
     # 未支付订单自动关闭时长（分钟）
     unpaid-timeout-minutes: ${ORDER_UNPAID_TIMEOUT_MINUTES:30}
+    # 积分抵扣规则：1 积分抵多少分（默认 1 分），以及单笔最多抵订单金额的百分比（默认 50）
+    points-per-fen: ${ORDER_POINTS_PER_FEN:1}
+    max-points-discount-percent: ${ORDER_MAX_POINTS_DISCOUNT_PERCENT:50}
   # 短信：真实通道未接入，默认关闭；本地联调可配 6 位固定验证码（生产必须留空）
   sms:
     enabled: ${APP_SMS_ENABLED:false}

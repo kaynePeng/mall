@@ -1,19 +1,19 @@
-﻿<script setup lang="ts">
+<script setup lang="ts">
 import { onMounted, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { Delete, EditPen, Plus, Promotion } from '@element-plus/icons-vue'
-import PageWrap from '../components/PageWrap.vue'
-import DataTable from '../components/DataTable.vue'
-import BaseDialog from '../components/BaseDialog.vue'
-import TableAction from '../components/TableAction.vue'
-import type { ColumnConfig } from '../components/table.types'
+import PageWrap from '../../components/PageWrap.vue'
+import DataTable from '../../components/DataTable.vue'
+import BaseDialog from '../../components/BaseDialog.vue'
+import TableAction from '../../components/TableAction.vue'
+import type { ColumnConfig } from '../../components/table.types'
 import {
   adminCouponDelete,
   adminCouponIssue,
   adminCouponList,
   adminCouponSave,
   adminCouponStatus
-} from '../api'
+} from '../../api'
 
 interface CouponRow {
   id?: number
@@ -21,6 +21,7 @@ interface CouponRow {
   discount: number
   threshold?: number
   totalQty?: number
+  perUserLimit?: number
   startTime?: string
   endTime?: string
   status?: number
@@ -42,7 +43,7 @@ const rows = ref<CouponRow[]>([])
 const loading = ref(false)
 const dialogVisible = ref(false)
 const saving = ref(false)
-const form = ref<CouponRow>({ title: '', discount: 1000, threshold: 0, totalQty: 0, status: 1 })
+const form = ref<CouponRow>({ title: '', discount: 1000, threshold: 0, totalQty: 0, perUserLimit: 1, status: 1 })
 
 const yuan = (fen?: number) => `¥${((fen ?? 0) / 100).toFixed(2)}`
 const quotaText = (row: CouponRow) => (row.totalQty ? `${row.issuedCount ?? 0} / ${row.totalQty}` : `${row.issuedCount ?? 0} / 不限`)
@@ -57,7 +58,7 @@ async function load() {
 }
 
 function openCreate() {
-  form.value = { title: '', discount: 1000, threshold: 0, totalQty: 0, status: 1, startTime: '', endTime: '' }
+  form.value = { title: '', discount: 1000, threshold: 0, totalQty: 0, perUserLimit: 1, status: 1, startTime: '', endTime: '' }
   dialogVisible.value = true
 }
 
@@ -66,7 +67,8 @@ function openEdit(row: CouponRow) {
     ...row,
     discount: (row.discount || 0) / 100,
     threshold: (row.threshold || 0) / 100,
-    totalQty: row.totalQty || 0
+    totalQty: row.totalQty || 0,
+    perUserLimit: row.perUserLimit || 1
   }
   dialogVisible.value = true
 }
@@ -86,7 +88,8 @@ async function save() {
       ...form.value,
       discount: Math.round(Number(form.value.discount) * 100),
       threshold: Math.round(Number(form.value.threshold || 0) * 100),
-      totalQty: Math.round(Number(form.value.totalQty || 0))
+      totalQty: Math.round(Number(form.value.totalQty || 0)),
+      perUserLimit: Math.max(1, Math.round(Number(form.value.perUserLimit || 1)))
     })
     ElMessage.success('已保存')
     dialogVisible.value = false
@@ -171,6 +174,11 @@ onMounted(load)
         </el-form-item>
         <el-form-item label="发放总量">
           <el-input v-model="form.totalQty" type="number" placeholder="0 或不填表示不限量">
+            <template #append>张</template>
+          </el-input>
+        </el-form-item>
+        <el-form-item label="每人限领">
+          <el-input v-model="form.perUserLimit" type="number" placeholder="默认 1 张">
             <template #append>张</template>
           </el-input>
         </el-form-item>

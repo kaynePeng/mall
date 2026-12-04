@@ -1,5 +1,5 @@
 import { http } from '@/utils/request'
-import type { Address, Coupon, Goods, PageResult, PointsLog, UserAssets, UserProfile } from './types'
+import type { Address, Coupon, CouponCenterItem, Goods, PageResult, PointsLog, UserAssets, UserProfile } from './types'
 
 export function getProfile() {
   return http.get<UserProfile>('/user/profile')
@@ -27,6 +27,15 @@ export function deleteAddress(id: string) {
 
 export function getCouponList(status?: string) {
   return http.get<Coupon[]>('/user/coupon/list', { status })
+}
+
+/** 领券中心可领券 */
+export function getCouponCenter() {
+  return http.get<CouponCenterItem[]>('/coupons')
+}
+
+export function claimCoupon(id: string) {
+  return http.post<null>(`/coupons/${id}/claim`, {})
 }
 
 export function getAddressDetail(id: string) {

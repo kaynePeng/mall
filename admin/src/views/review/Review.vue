@@ -1,13 +1,13 @@
-﻿<script setup lang="ts">
+<script setup lang="ts">
 import { onMounted, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { ChatLineRound, Delete, Search } from '@element-plus/icons-vue'
-import PageWrap from '../components/PageWrap.vue'
-import DataTable from '../components/DataTable.vue'
-import TableAction from '../components/TableAction.vue'
-import { DEFAULT_PAGE_SIZE } from '../utils/constants'
-import type { ColumnConfig } from '../components/table.types'
-import { adminReviewDelete, adminReviewList, adminReviewReply, adminReviewStatus } from '../api'
+import PageWrap from '../../components/PageWrap.vue'
+import DataTable from '../../components/DataTable.vue'
+import TableAction from '../../components/TableAction.vue'
+import { DEFAULT_PAGE_SIZE } from '../../utils/constants'
+import type { ColumnConfig } from '../../components/table.types'
+import { adminReviewDelete, adminReviewList, adminReviewReply, adminReviewStatus } from '../../api'
 
 interface ReviewRow {
   id: number
@@ -17,6 +17,7 @@ interface ReviewRow {
   rating: number
   content: string
   images?: string[]
+  anonymous?: boolean
   reply?: string
   status: number
   createdAt: string
@@ -24,7 +25,7 @@ interface ReviewRow {
 
 const columns: ColumnConfig[] = [
   { prop: 'goodsName', label: '商品', minWidth: 150 },
-  { prop: 'nickname', label: '用户', width: 110 },
+  { prop: 'nickname', label: '用户', width: 150, slot: 'user' },
   { prop: 'rating', label: '评分', width: 130, slot: 'rating' },
   { prop: 'content', label: '评价内容', minWidth: 240 },
   { prop: 'images', label: '图片', width: 150, slot: 'images' },
@@ -121,6 +122,10 @@ onMounted(load)
       <template #rating="{ row }">
         <el-rate :model-value="row.rating" disabled />
       </template>
+      <template #user="{ row }">
+        <span>{{ row.nickname || '—' }}</span>
+        <el-tag v-if="row.anonymous" size="small" type="info" class="anonymous-tag">匿名</el-tag>
+      </template>
       <template #reply="{ row }">
         <span>{{ row.reply || '—' }}</span>
       </template>
@@ -150,4 +155,5 @@ onMounted(load)
 .review-images { display: flex; align-items: center; gap: 4px; }
 .review-image { width: 44px; height: 44px; border-radius: 4px; }
 .review-more { font-size: 12px; color: var(--ui-text-3); }
+.anonymous-tag { margin-left: 6px; }
 </style>

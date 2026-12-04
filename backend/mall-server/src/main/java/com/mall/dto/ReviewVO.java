@@ -22,6 +22,8 @@ public class ReviewVO {
     private String content;
     @Schema(description = "凭证图地址列表")
     private List<String> images;
+    @Schema(description = "是否匿名评价")
+    private Boolean anonymous;
     @Schema(description = "商家回复")
     private String reply;
     @Schema(description = "评价时间")

@@ -57,6 +57,7 @@ public class AdminReviewServiceImpl implements AdminReviewService {
             vo.setRating(r.getRating());
             vo.setContent(r.getContent());
             vo.setImages(ImageCsv.parse(r.getImages()));
+            vo.setAnonymous(r.getIsAnonymous() != null && r.getIsAnonymous() == 1);
             vo.setReply(r.getReply());
             vo.setStatus(r.getStatus());
             vo.setCreatedAt(r.getCreateTime());

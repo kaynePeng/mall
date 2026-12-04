@@ -79,6 +79,23 @@ export interface Coupon {
   status: 'valid' | 'used' | 'expired'
 }
 
+/** 领券中心的可领券 */
+export interface CouponCenterItem {
+  id: string
+  title: string
+  /** 优惠金额，单位分 */
+  discount: number
+  /** 使用门槛，单位分 */
+  threshold: number
+  perUserLimit: number
+  /** 剩余张数，-1 表示不限量 */
+  remaining: number
+  claimed: boolean
+  soldOut: boolean
+  startAt: string
+  endAt: string
+}
+
 export type OrderStatus = 'unpaid' | 'paid' | 'shipped' | 'completed' | 'closed'
 
 export interface OrderItem {
@@ -173,6 +190,7 @@ export interface ReviewItem {
   rating: number
   content: string
   images?: string[]
+  anonymous?: boolean
   reply?: string
   createdAt: string
 }

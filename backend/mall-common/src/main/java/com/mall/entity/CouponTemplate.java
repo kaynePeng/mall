@@ -29,6 +29,8 @@ public class CouponTemplate {
     private Integer threshold;
     @Schema(description = "发放总量（张），0 表示不限")
     private Integer totalQty;
+    @Schema(description = "每人限领张数，默认 1")
+    private Integer perUserLimit;
     @Schema(description = "生效时间")
     private LocalDateTime startTime;
     @Schema(description = "失效时间")

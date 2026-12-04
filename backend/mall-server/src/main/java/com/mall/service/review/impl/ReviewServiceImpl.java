@@ -62,6 +62,7 @@ public class ReviewServiceImpl implements ReviewService {
         review.setRating(req.getRating());
         review.setContent(req.getContent().trim());
         review.setImages(ImageCsv.normalize(req.getImages(), 6));
+        review.setIsAnonymous(Boolean.TRUE.equals(req.getAnonymous()) ? 1 : 0);
         review.setStatus(1);
         reviewMapper.insert(review);
     }
@@ -89,8 +90,13 @@ public class ReviewServiceImpl implements ReviewService {
             item.setImages(ImageCsv.parse(r.getImages()));
             item.setReply(r.getReply());
             item.setCreatedAt(r.getCreateTime());
+            // 匿名评价不对外暴露昵称与头像，后台仍保留真实用户便于追责
+            boolean anonymous = r.getIsAnonymous() != null && r.getIsAnonymous() == 1;
+            item.setAnonymous(anonymous);
             User user = users.get(r.getUserId());
-            if (user != null) {
+            if (anonymous) {
+                item.setNickname("匿名用户");
+            } else if (user != null) {
                 item.setNickname(user.getNickname());
                 item.setAvatar(user.getAvatar());
             }

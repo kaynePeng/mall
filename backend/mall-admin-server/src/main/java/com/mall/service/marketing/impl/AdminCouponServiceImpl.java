@@ -38,6 +38,7 @@ public class AdminCouponServiceImpl implements AdminCouponService {
                     vo.setDiscount(t.getDiscount());
                     vo.setThreshold(t.getThreshold());
                     vo.setTotalQty(t.getTotalQty());
+                    vo.setPerUserLimit(t.getPerUserLimit());
                     vo.setStartTime(t.getStartTime());
                     vo.setEndTime(t.getEndTime());
                     vo.setStatus(t.getStatus());
@@ -60,6 +61,7 @@ public class AdminCouponServiceImpl implements AdminCouponService {
         template.setDiscount(req.getDiscount());
         template.setThreshold(req.getThreshold() == null ? 0 : req.getThreshold());
         template.setTotalQty(req.getTotalQty() == null ? 0 : req.getTotalQty());
+        template.setPerUserLimit(req.getPerUserLimit() == null ? 1 : req.getPerUserLimit());
         template.setStartTime(req.getStartTime());
         template.setEndTime(req.getEndTime());
         template.setStatus(req.getStatus() == null ? 1 : requireStatus(req.getStatus()));

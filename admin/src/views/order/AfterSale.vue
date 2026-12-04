@@ -2,13 +2,13 @@
 import { onMounted, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { Search, View, Check, Close, Box, Money } from '@element-plus/icons-vue'
-import PageWrap from '../components/PageWrap.vue'
-import BaseDialog from '../components/BaseDialog.vue'
-import DataTable from '../components/DataTable.vue'
-import TableAction from '../components/TableAction.vue'
-import type { ColumnConfig } from '../components/table.types'
-import { DEFAULT_PAGE_SIZE } from '../utils/constants'
-import { adminAfterSaleAction, adminAfterSaleDetail, adminAfterSaleList } from '../api'
+import PageWrap from '../../components/PageWrap.vue'
+import BaseDialog from '../../components/BaseDialog.vue'
+import DataTable from '../../components/DataTable.vue'
+import TableAction from '../../components/TableAction.vue'
+import type { ColumnConfig } from '../../components/table.types'
+import { DEFAULT_PAGE_SIZE } from '../../utils/constants'
+import { adminAfterSaleAction, adminAfterSaleDetail, adminAfterSaleList } from '../../api'
 
 interface AfterSaleRow {
   id: string

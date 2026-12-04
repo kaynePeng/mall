@@ -28,7 +28,7 @@ const staticChildren: Array<{ path: string; name: string; component: () => Promi
 const STATIC_PATHS = new Set(staticChildren.map((c) => c.path))
 
 const routes: RouteRecordRaw[] = [
-  { path: '/login', name: 'login', component: () => import('../views/Login.vue') },
+  { path: '/login', name: 'login', component: () => import('../views/auth/Login.vue') },
   // 错误页（顶层独立页，无需主布局）
   { path: '/401', name: 'forbidden', component: () => import('../views/error/401.vue') },
   { path: '/404', name: 'not-found', component: () => import('../views/error/404.vue') },

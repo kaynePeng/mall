@@ -1,12 +1,12 @@
-﻿<script setup lang="ts">
+<script setup lang="ts">
 import { onMounted, ref } from 'vue'
 import { ElMessage } from 'element-plus'
 import { Search } from '@element-plus/icons-vue'
-import PageWrap from '../components/PageWrap.vue'
-import DataTable from '../components/DataTable.vue'
-import { DEFAULT_PAGE_SIZE } from '../utils/constants'
-import type { ColumnConfig } from '../components/table.types'
-import { adminMemberList, adminMemberStatus } from '../api'
+import PageWrap from '../../components/PageWrap.vue'
+import DataTable from '../../components/DataTable.vue'
+import { DEFAULT_PAGE_SIZE } from '../../utils/constants'
+import type { ColumnConfig } from '../../components/table.types'
+import { adminMemberList, adminMemberStatus } from '../../api'
 
 interface MemberRow {
   id: number

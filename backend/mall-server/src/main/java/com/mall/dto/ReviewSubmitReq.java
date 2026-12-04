@@ -34,4 +34,7 @@ public class ReviewSubmitReq {
     @Schema(description = "凭证图地址，逗号分隔，最多 6 张")
     @Size(max = 1000, message = "凭证图地址过长")
     private String images;
+
+    @Schema(description = "是否匿名评价，默认否")
+    private Boolean anonymous;
 }

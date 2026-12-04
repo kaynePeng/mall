@@ -1,0 +1,16 @@
+# 依赖与产物
+node_modules
+dist
+unpackage
+
+# 日志与锁文件
+*.log
+package-lock.json
+
+# uni-app 允许注释的 JSON，prettier 解析不了（含 // #ifdef 条件编译）
+src/pages.json
+src/manifest.json
+
+# 手写文档与静态二进制不格式化
+*.md
+src/static

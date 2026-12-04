@@ -1,5 +1,6 @@
 package com.mall.service.audit.impl;
 
+import lombok.RequiredArgsConstructor;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.mall.common.PageResult;
@@ -17,13 +18,11 @@ import java.util.List;
  * 操作审计查询与清理（写入在 AuditInterceptor 里）。
  */
 @Service
+@RequiredArgsConstructor
 public class AuditServiceImpl implements AuditService {
 
     private final SysOperateAuditMapper auditMapper;
 
-    public AuditServiceImpl(SysOperateAuditMapper auditMapper) {
-        this.auditMapper = auditMapper;
-    }
 
     public PageResult<SysOperateAuditVO> page(long page, long pageSize, String keyword, String result, String method,
                                               String platform) {

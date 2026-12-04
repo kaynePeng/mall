@@ -1,5 +1,6 @@
 package com.mall.service.marketing.impl;
 
+import lombok.RequiredArgsConstructor;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.mall.common.BusinessException;
 import com.mall.common.ErrorCode;
@@ -19,18 +20,13 @@ import org.springframework.transaction.annotation.Transactional;
 import java.util.List;
 
 @Service
+@RequiredArgsConstructor
 public class AdminCouponServiceImpl implements AdminCouponService {
 
     private final CouponTemplateMapper templateMapper;
     private final UserMapper userMapper;
     private final UserCouponMapper couponMapper;
 
-    public AdminCouponServiceImpl(CouponTemplateMapper templateMapper, UserMapper userMapper,
-                                  UserCouponMapper couponMapper) {
-        this.templateMapper = templateMapper;
-        this.userMapper = userMapper;
-        this.couponMapper = couponMapper;
-    }
 
     public List<AdminCouponVO> list() {
         return templateMapper.selectList(new LambdaQueryWrapper<CouponTemplate>()
@@ -41,6 +37,7 @@ public class AdminCouponServiceImpl implements AdminCouponService {
                     vo.setTitle(t.getTitle());
                     vo.setDiscount(t.getDiscount());
                     vo.setThreshold(t.getThreshold());
+                    vo.setTotalQty(t.getTotalQty());
                     vo.setStartTime(t.getStartTime());
                     vo.setEndTime(t.getEndTime());
                     vo.setStatus(t.getStatus());
@@ -62,6 +59,7 @@ public class AdminCouponServiceImpl implements AdminCouponService {
         template.setTitle(req.getTitle().trim());
         template.setDiscount(req.getDiscount());
         template.setThreshold(req.getThreshold() == null ? 0 : req.getThreshold());
+        template.setTotalQty(req.getTotalQty() == null ? 0 : req.getTotalQty());
         template.setStartTime(req.getStartTime());
         template.setEndTime(req.getEndTime());
         template.setStatus(req.getStatus() == null ? 1 : requireStatus(req.getStatus()));
@@ -92,6 +90,13 @@ public class AdminCouponServiceImpl implements AdminCouponService {
         if (template.getStatus() == null || template.getStatus() != 1) {
             throw new BusinessException(ErrorCode.BAD_REQUEST, "优惠券已停用，不能发放");
         }
+        // total_qty = 0 表示不限量；限量时按「已发放总数」封顶，超出的用户这一轮不发
+        int quota = template.getTotalQty() == null ? 0 : template.getTotalQty();
+        long issuedTotal = couponMapper.selectCount(new LambdaQueryWrapper<UserCoupon>()
+                .eq(UserCoupon::getTemplateId, template.getId()));
+        if (quota > 0 && issuedTotal >= quota) {
+            throw new BusinessException(ErrorCode.BAD_REQUEST, "优惠券已发完，当前已发 " + issuedTotal + " 张");
+        }
         List<User> targets;
         if (req != null && req.getUserId() != null) {
             User user = userMapper.selectById(req.getUserId());
@@ -104,6 +109,9 @@ public class AdminCouponServiceImpl implements AdminCouponService {
         }
         int issued = 0;
         for (User user : targets) {
+            if (quota > 0 && issuedTotal + issued >= quota) {
+                break;
+            }
             long exists = couponMapper.selectCount(new LambdaQueryWrapper<UserCoupon>()
                     .eq(UserCoupon::getTemplateId, template.getId())
                     .eq(UserCoupon::getUserId, user.getId()));

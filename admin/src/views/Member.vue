@@ -14,6 +14,9 @@ interface MemberRow {
   phone?: string
   avatar?: string
   status: number
+  level: number
+  levelName: string
+  growthValue: number
   createdAt: string
 }
 
@@ -22,6 +25,8 @@ const columns: ColumnConfig[] = [
   { prop: 'avatar', label: '头像', width: 76, slot: 'avatar' },
   { prop: 'nickname', label: '昵称', minWidth: 140 },
   { prop: 'phone', label: '手机号', minWidth: 140 },
+  { prop: 'levelName', label: '会员等级', width: 110, slot: 'level' },
+  { prop: 'growthValue', label: '成长值', width: 100, align: 'right' },
   { prop: 'createdAt', label: '注册时间', minWidth: 170 },
   { prop: 'status', label: '正常', width: 90, slot: 'status' }
 ]
@@ -96,6 +101,10 @@ onMounted(load)
                :total="total" show-pager @change="load">
       <template #avatar="{ row }">
         <el-avatar :src="row.avatar" :size="36">{{ (row.nickname || '客')[0] }}</el-avatar>
+      </template>
+      <template #level="{ row }">
+        <el-tag :type="row.level === 4 ? 'danger' : row.level === 3 ? 'warning' : row.level === 2 ? 'info' : 'primary'"
+                effect="plain">{{ row.levelName }}</el-tag>
       </template>
       <template #status="{ row }">
         <el-switch :model-value="row.status" :active-value="1" :inactive-value="0"

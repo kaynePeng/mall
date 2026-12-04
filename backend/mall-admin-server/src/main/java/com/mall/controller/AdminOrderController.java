@@ -1,5 +1,6 @@
 package com.mall.controller;
 
+import lombok.RequiredArgsConstructor;
 import com.mall.common.PageResult;
 import com.mall.common.Result;
 import com.mall.dto.AdminOrderRemarkReq;
@@ -25,13 +26,11 @@ import java.time.LocalDate;
 @RestController
 @RequestMapping("/api/admin/orders")
 @RequirePerm("mall:order")
+@RequiredArgsConstructor
 public class AdminOrderController {
 
     private final AdminOrderService adminOrderService;
 
-    public AdminOrderController(AdminOrderService adminOrderService) {
-        this.adminOrderService = adminOrderService;
-    }
 
     @Operation(summary = "订单分页列表")
     @GetMapping

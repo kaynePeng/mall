@@ -1,5 +1,6 @@
 package com.mall.audit;
 
+import lombok.RequiredArgsConstructor;
 import com.mall.entity.User;
 import com.mall.mapper.UserMapper;
 import com.mall.security.UserContext;
@@ -10,13 +11,11 @@ import org.springframework.stereotype.Component;
  * 未登录请求（如匿名浏览、加购前未登录）不记审计。
  */
 @Component
+@RequiredArgsConstructor
 public class MallAuditOperatorResolver implements AuditOperatorResolver {
 
     private final UserMapper userMapper;
 
-    public MallAuditOperatorResolver(UserMapper userMapper) {
-        this.userMapper = userMapper;
-    }
 
     @Override
     public AuditOperator resolve() {

@@ -1,5 +1,6 @@
 package com.mall.wechat;
 
+import lombok.RequiredArgsConstructor;
 import com.mall.common.BusinessException;
 import com.mall.common.ErrorCode;
 import com.mall.config.WxProperties;
@@ -13,14 +14,12 @@ import java.util.Map;
  * 只做协议调用，用户落库与 token 签发在 AuthService。
  */
 @Component
+@RequiredArgsConstructor
 public class WxClient {
 
     private final WxProperties props;
     private final RestClient restClient = RestClient.create();
 
-    public WxClient(WxProperties props) {
-        this.props = props;
-    }
 
     /** 小程序登录凭证校验，换取 openid / session_key / unionid */
     public WxSession code2Session(String code) {

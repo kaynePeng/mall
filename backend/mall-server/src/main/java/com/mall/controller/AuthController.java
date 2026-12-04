@@ -1,5 +1,6 @@
 package com.mall.controller;
 
+import lombok.RequiredArgsConstructor;
 import com.mall.common.Result;
 import com.mall.dto.LoginReq;
 import com.mall.dto.LoginResp;
@@ -23,13 +24,11 @@ import org.springframework.web.bind.annotation.RestController;
 @Tag(name = "登录")
 @RestController
 @RequestMapping("/api/auth")
+@RequiredArgsConstructor
 public class AuthController {
 
     private final AuthService authService;
 
-    public AuthController(AuthService authService) {
-        this.authService = authService;
-    }
 
     @Operation(summary = "小程序登录（code2Session）")
     @PostMapping("/login/weixin")

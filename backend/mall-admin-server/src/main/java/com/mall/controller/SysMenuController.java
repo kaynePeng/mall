@@ -1,5 +1,6 @@
 package com.mall.controller;
 
+import lombok.RequiredArgsConstructor;
 import com.mall.common.Result;
 import com.mall.dto.AdminMenuReq;
 import com.mall.dto.AdminMenuVO;
@@ -24,15 +25,12 @@ import java.util.List;
 @Tag(name = "管理后台-菜单")
 @RestController
 @RequestMapping("/api/admin/menus")
+@RequiredArgsConstructor
 public class SysMenuController {
 
     private final SysMenuService adminMenuService;
     private final AdminPermissionService adminPermissionService;
 
-    public SysMenuController(SysMenuService adminMenuService, AdminPermissionService adminPermissionService) {
-        this.adminMenuService = adminMenuService;
-        this.adminPermissionService = adminPermissionService;
-    }
 
     /** 菜单树：前端据此注册动态路由 + 渲染侧栏（只含启用项） */
     @Operation(summary = "启用菜单树（路由与侧栏）")

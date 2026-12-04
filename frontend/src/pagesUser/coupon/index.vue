@@ -25,6 +25,16 @@ onLoad(() => {
 function isDisabled(item: Coupon) {
   return item.status !== 'valid'
 }
+
+// 券只能在下单时核销，这里把用户送回首页去挑商品（首页是 tabBar 页，必须 switchTab）
+function useCoupon(item: Coupon) {
+  if (isDisabled(item) || !item.id) return
+  uni.switchTab({ url: '/pages/home/index' })
+}
+
+function goHome() {
+  uni.switchTab({ url: '/pages/home/index' })
+}
 </script>
 
 <template>
@@ -37,7 +47,8 @@ function isDisabled(item: Coupon) {
     </view>
 
     <view class="list" v-if="list.length">
-      <view v-for="item in list" :key="item.id" class="coupon" :class="{ 'coupon--off': isDisabled(item) }">
+      <view v-for="item in list" :key="item.id" class="coupon" :class="{ 'coupon--off': isDisabled(item) }"
+        @tap="useCoupon(item)">
         <view class="coupon__left">
           <view class="coupon__amount">
             <text class="coupon__symbol">¥</text>
@@ -58,7 +69,10 @@ function isDisabled(item: Coupon) {
       </view>
     </view>
 
-    <EmptyState v-else text="还没有优惠券哦" icon="🎫" />
+    <view v-else class="empty">
+      <EmptyState text="还没有优惠券哦" icon="🎫" />
+      <view class="empty__btn" @tap="goHome">去逛逛，看看好物 ›</view>
+    </view>
   </view>
 </template>
 
@@ -214,5 +228,25 @@ function isDisabled(item: Coupon) {
 .coupon__status {
   font-size: 22rpx;
   color: $brand-color-deep;
+}
+
+.coupon--off .coupon__status {
+  color: $text-placeholder;
+}
+
+.empty {
+  padding-bottom: 60rpx;
+}
+
+.empty__btn {
+  margin: 8rpx auto 0;
+  width: 380rpx;
+  height: 76rpx;
+  line-height: 76rpx;
+  text-align: center;
+  font-size: 26rpx;
+  color: $text-inverse;
+  background: $brand-color-deep;
+  border-radius: $radius-pill;
 }
 </style>

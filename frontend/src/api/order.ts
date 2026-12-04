@@ -5,6 +5,8 @@ export interface CreateOrderPayload {
   items: Pick<CartItem, 'goodsId' | 'skuId' | 'quantity'>[]
   addressId: string
   couponId?: string
+  seckillId?: string
+  usePoints?: boolean
   remark?: string
 }
 

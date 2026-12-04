@@ -1,5 +1,6 @@
 package com.mall.controller;
 
+import lombok.RequiredArgsConstructor;
 import com.mall.common.PageResult;
 import com.mall.common.Result;
 import com.mall.dto.AdminReviewReplyReq;
@@ -22,13 +23,11 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 @RequestMapping("/api/admin/reviews")
 @RequirePerm("mall:review")
+@RequiredArgsConstructor
 public class AdminReviewController {
 
     private final AdminReviewService adminReviewService;
 
-    public AdminReviewController(AdminReviewService adminReviewService) {
-        this.adminReviewService = adminReviewService;
-    }
 
     @Operation(summary = "评价分页列表")
     @GetMapping

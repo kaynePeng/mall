@@ -6,6 +6,8 @@ import com.mall.dto.AddressVO;
 import com.mall.dto.CouponVO;
 import com.mall.dto.GoodsVO;
 import com.mall.dto.UserVO;
+import com.mall.dto.UserAssetsVO;
+import com.mall.dto.PointsLogVO;
 
 import java.util.List;
 
@@ -15,6 +17,10 @@ import java.util.List;
 public interface UserService {
 
     UserVO profile(Long userId);
+
+    UserAssetsVO assets(Long userId);
+
+    List<PointsLogVO> pointsLogs(Long userId);
 
     List<AddressVO> listAddresses(Long userId);
 

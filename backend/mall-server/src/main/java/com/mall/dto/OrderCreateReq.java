@@ -24,6 +24,12 @@ public class OrderCreateReq {
     @Schema(description = "优惠券 id")
     private Long couponId;
 
+    @Schema(description = "秒杀活动 id；传入后只能下该活动对应的单个商品")
+    private Long seckillId;
+
+    @Schema(description = "是否使用积分抵扣；抵扣上限为券后金额的 50%，100 积分抵 1 元")
+    private Boolean usePoints;
+
     @Schema(description = "买家备注")
     private String remark;
 }

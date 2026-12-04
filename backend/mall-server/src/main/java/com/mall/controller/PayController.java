@@ -1,5 +1,6 @@
 package com.mall.controller;
 
+import lombok.RequiredArgsConstructor;
 import com.mall.common.BusinessException;
 import com.mall.common.Result;
 import com.mall.dto.PayReq;
@@ -23,15 +24,13 @@ import java.util.Map;
 @Tag(name = "支付")
 @RestController
 @RequestMapping("/api/pay")
+@RequiredArgsConstructor
 public class PayController {
 
     private static final Logger log = LoggerFactory.getLogger(PayController.class);
 
     private final PayService payService;
 
-    public PayController(PayService payService) {
-        this.payService = payService;
-    }
 
     @Operation(summary = "预支付下单")
     @PostMapping("/prepay")

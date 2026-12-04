@@ -1,5 +1,6 @@
 package com.mall.controller;
 
+import lombok.RequiredArgsConstructor;
 import com.mall.common.PageResult;
 import com.mall.common.Result;
 import com.mall.dto.LoginLogBoardVO;
@@ -17,13 +18,11 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 @RequestMapping("/api/admin/login-logs")
 @RequirePerm("system:login:view")
+@RequiredArgsConstructor
 public class LoginLogController {
 
     private final LoginLogService loginLogService;
 
-    public LoginLogController(LoginLogService loginLogService) {
-        this.loginLogService = loginLogService;
-    }
 
     @Operation(summary = "登录日志分页")
     @GetMapping

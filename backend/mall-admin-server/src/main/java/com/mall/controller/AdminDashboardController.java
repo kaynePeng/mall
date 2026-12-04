@@ -1,5 +1,6 @@
 package com.mall.controller;
 
+import lombok.RequiredArgsConstructor;
 import com.mall.common.Result;
 import com.mall.dto.AdminDashboardVO;
 import com.mall.security.RequirePerm;
@@ -14,13 +15,11 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 @RequestMapping("/api/admin/dashboard")
 @RequirePerm("mall:dashboard")
+@RequiredArgsConstructor
 public class AdminDashboardController {
 
     private final AdminDashboardService adminDashboardService;
 
-    public AdminDashboardController(AdminDashboardService adminDashboardService) {
-        this.adminDashboardService = adminDashboardService;
-    }
 
     @Operation(summary = "经营数据总览")
     @GetMapping

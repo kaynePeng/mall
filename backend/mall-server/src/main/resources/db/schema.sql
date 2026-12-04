@@ -157,6 +157,7 @@ CREATE TABLE IF NOT EXISTS coupon_templates (
     title       VARCHAR(64) NOT NULL COMMENT '券名称',
     discount    INT         NOT NULL COMMENT '抵扣金额（分）',
     threshold   INT         NOT NULL DEFAULT 0 COMMENT '使用门槛（分），0 表示无门槛',
+    total_qty   INT         NOT NULL DEFAULT 0 COMMENT '发放总量（张），0 表示不限',
     start_time  DATETIME    NOT NULL COMMENT '生效时间',
     end_time    DATETIME    NOT NULL COMMENT '失效时间',
     status      TINYINT     NOT NULL DEFAULT 1 COMMENT '状态：1 启用 0 停用',
@@ -168,6 +169,16 @@ CREATE TABLE IF NOT EXISTS coupon_templates (
     PRIMARY KEY (id),
     KEY idx_status (status)
 ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COMMENT = '优惠券模板';
+
+-- 老库补列：上面的 CREATE TABLE IF NOT EXISTS 不会给已存在的表加列，这里幂等补齐发放总量
+SET @coupon_total_qty_ddl = IF(
+    (SELECT COUNT(*) FROM information_schema.COLUMNS
+     WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'coupon_templates' AND COLUMN_NAME = 'total_qty') = 0,
+    'ALTER TABLE coupon_templates ADD COLUMN total_qty INT NOT NULL DEFAULT 0 COMMENT ''发放总量（张），0 表示不限'' AFTER threshold',
+    'SELECT 1');
+PREPARE coupon_total_qty_stmt FROM @coupon_total_qty_ddl;
+EXECUTE coupon_total_qty_stmt;
+DEALLOCATE PREPARE coupon_total_qty_stmt;
 
 CREATE TABLE IF NOT EXISTS user_coupons (
     id          BIGINT      NOT NULL AUTO_INCREMENT COMMENT '主键',
@@ -305,6 +316,96 @@ CREATE TABLE IF NOT EXISTS order_items (
     PRIMARY KEY (id),
     KEY idx_order_id (order_id)
 ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COMMENT = '订单明细';
+
+-- 会员成长账户：等级只由累计成长值决定，points_rate 是积分赠送倍率
+CREATE TABLE IF NOT EXISTS member_accounts (
+    id           BIGINT   NOT NULL AUTO_INCREMENT COMMENT '主键',
+    user_id      BIGINT   NOT NULL COMMENT '用户 id',
+    level        TINYINT  NOT NULL DEFAULT 1 COMMENT '会员等级：1 普通 2 银卡 3 金卡 4 钻石',
+    growth_value INT      NOT NULL DEFAULT 0 COMMENT '累计成长值，1 元实付 = 1 成长值',
+    create_time  DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+    update_time  DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
+    created_by   VARCHAR(32) DEFAULT NULL COMMENT '创建人',
+    updated_by   VARCHAR(32) DEFAULT NULL COMMENT '修改人',
+    deleted      TINYINT  NOT NULL DEFAULT 0 COMMENT '逻辑删除：0 未删除 1 已删除',
+    PRIMARY KEY (id),
+    UNIQUE KEY uk_user_id (user_id),
+    KEY idx_level (level)
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COMMENT = '会员成长账户';
+
+-- 秒杀活动：一条活动绑定一个商品/规格，库存独立于 goods_skus，避免和普通库存互相吃
+CREATE TABLE IF NOT EXISTS seckill_activities (
+    id             BIGINT      NOT NULL AUTO_INCREMENT COMMENT '主键',
+    goods_id       BIGINT      NOT NULL COMMENT '商品 id',
+    sku_id         BIGINT      DEFAULT NULL COMMENT '规格 id，为空表示不限规格',
+    seckill_price  INT         NOT NULL COMMENT '秒杀价（分）',
+    stock          INT         NOT NULL DEFAULT 0 COMMENT '活动剩余库存',
+    sold           INT         NOT NULL DEFAULT 0 COMMENT '已抢数量',
+    per_user_limit INT         NOT NULL DEFAULT 1 COMMENT '每人限购数量',
+    start_time     DATETIME    NOT NULL COMMENT '活动开始时间',
+    end_time       DATETIME    NOT NULL COMMENT '活动结束时间',
+    sort           INT         NOT NULL DEFAULT 0 COMMENT '排序号，越小越靠前',
+    status         TINYINT     NOT NULL DEFAULT 1 COMMENT '状态：1 启用 0 停用',
+    create_time    DATETIME    NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+    update_time    DATETIME    NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
+    created_by     VARCHAR(32) DEFAULT NULL COMMENT '创建人',
+    updated_by     VARCHAR(32) DEFAULT NULL COMMENT '修改人',
+    deleted        TINYINT     NOT NULL DEFAULT 0 COMMENT '逻辑删除：0 未删除 1 已删除',
+    PRIMARY KEY (id),
+    KEY idx_goods_id (goods_id),
+    KEY idx_time (start_time, end_time),
+    KEY idx_status (status)
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COMMENT = '秒杀活动';
+
+-- 订单营销快照：秒杀活动与积分抵扣都记在这里，订单主表不扩列
+CREATE TABLE IF NOT EXISTS order_promotions (
+    id              BIGINT   NOT NULL AUTO_INCREMENT COMMENT '主键',
+    order_id        BIGINT   NOT NULL COMMENT '订单 id',
+    seckill_id      BIGINT   DEFAULT NULL COMMENT '秒杀活动 id',
+    points_used     INT      NOT NULL DEFAULT 0 COMMENT '使用积分数',
+    points_discount INT      NOT NULL DEFAULT 0 COMMENT '积分抵扣金额（分）',
+    create_time     DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+    update_time     DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
+    created_by      VARCHAR(32) DEFAULT NULL COMMENT '创建人',
+    updated_by      VARCHAR(32) DEFAULT NULL COMMENT '修改人',
+    deleted         TINYINT  NOT NULL DEFAULT 0 COMMENT '逻辑删除：0 未删除 1 已删除',
+    PRIMARY KEY (id),
+    UNIQUE KEY uk_order_id (order_id),
+    KEY idx_seckill_id (seckill_id)
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COMMENT = '订单秒杀与积分快照';
+
+-- 积分账户：一个用户一条，余额只通过原子 SQL 增减
+CREATE TABLE IF NOT EXISTS points_accounts (
+    id          BIGINT   NOT NULL AUTO_INCREMENT COMMENT '主键',
+    user_id     BIGINT   NOT NULL COMMENT '用户 id',
+    points      INT      NOT NULL DEFAULT 0 COMMENT '可用积分',
+    create_time DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+    update_time DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
+    created_by  VARCHAR(32) DEFAULT NULL COMMENT '创建人',
+    updated_by  VARCHAR(32) DEFAULT NULL COMMENT '修改人',
+    deleted     TINYINT  NOT NULL DEFAULT 0 COMMENT '逻辑删除：0 未删除 1 已删除',
+    PRIMARY KEY (id),
+    UNIQUE KEY uk_user_id (user_id)
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COMMENT = '用户积分账户';
+
+-- 积分流水：只追加，change_points 正数入账、负数出账
+CREATE TABLE IF NOT EXISTS points_logs (
+    id            BIGINT      NOT NULL AUTO_INCREMENT COMMENT '主键',
+    user_id       BIGINT      NOT NULL COMMENT '用户 id',
+    order_id      BIGINT      DEFAULT NULL COMMENT '关联订单 id',
+    change_points INT         NOT NULL COMMENT '积分变动，正数入账、负数出账',
+    type          VARCHAR(16) NOT NULL COMMENT '类型：earn 支付赠送 / spend 下单抵扣 / refund 关单退回',
+    remark        VARCHAR(255) DEFAULT NULL COMMENT '说明',
+    create_time   DATETIME    NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+    update_time   DATETIME    NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
+    created_by    VARCHAR(32) DEFAULT NULL COMMENT '创建人',
+    updated_by    VARCHAR(32) DEFAULT NULL COMMENT '修改人',
+    deleted       TINYINT     NOT NULL DEFAULT 0 COMMENT '逻辑删除：0 未删除 1 已删除',
+    PRIMARY KEY (id),
+    KEY idx_user_id (user_id),
+    KEY idx_order_id (order_id),
+    KEY idx_type (type)
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COMMENT = '积分流水';
 
 CREATE TABLE IF NOT EXISTS sys_admins (
     id          BIGINT       NOT NULL AUTO_INCREMENT COMMENT '主键',

@@ -1,7 +1,9 @@
 package com.mall.service.dashboard.impl;
 
+import lombok.RequiredArgsConstructor;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.mall.dto.AdminDashboardVO;
+import com.mall.dto.AdminDashboardAfterSaleVO;
 import com.mall.dto.AdminOrderVO;
 import com.mall.dto.AdminSalesDayVO;
 import com.mall.entity.AfterSale;
@@ -23,6 +25,7 @@ import java.util.Map;
 import java.util.stream.Collectors;
 
 @Service
+@RequiredArgsConstructor
 public class AdminDashboardServiceImpl implements AdminDashboardService {
 
     private static final List<String> PAID_STATUSES = List.of("paid", "shipped", "completed");
@@ -32,13 +35,6 @@ public class AdminDashboardServiceImpl implements AdminDashboardService {
     private final UserMapper userMapper;
     private final GoodsMapper goodsMapper;
 
-    public AdminDashboardServiceImpl(OrderMapper orderMapper, AfterSaleMapper afterSaleMapper,
-                                     UserMapper userMapper, GoodsMapper goodsMapper) {
-        this.orderMapper = orderMapper;
-        this.afterSaleMapper = afterSaleMapper;
-        this.userMapper = userMapper;
-        this.goodsMapper = goodsMapper;
-    }
 
     public AdminDashboardVO overview() {
         LocalDateTime todayStart = LocalDate.now().atStartOfDay();
@@ -52,6 +48,15 @@ public class AdminDashboardServiceImpl implements AdminDashboardService {
                 .eq(Order::getStatus, "paid")));
         vo.setPendingAfterSaleCount(afterSaleMapper.selectCount(new LambdaQueryWrapper<AfterSale>()
                 .eq(AfterSale::getStatus, "pending")));
+        List<AfterSale> todayRefunded = afterSaleMapper.selectList(new LambdaQueryWrapper<AfterSale>()
+                .eq(AfterSale::getStatus, "refunded")
+                .ge(AfterSale::getRefundTime, todayStart));
+        vo.setTodayRefundAmount(todayRefunded.stream().mapToLong(a -> a.getAmount() == null ? 0 : a.getAmount()).sum());
+        vo.setTodayRefundCount((long) todayRefunded.size());
+        vo.setTotalRefundAmount(afterSaleMapper.selectList(new LambdaQueryWrapper<AfterSale>()
+                        .eq(AfterSale::getStatus, "refunded"))
+                .stream().mapToLong(a -> a.getAmount() == null ? 0 : a.getAmount()).sum());
+        vo.setRecentAfterSales(recentAfterSales());
         vo.setMemberCount(userMapper.selectCount(new LambdaQueryWrapper<User>()));
         vo.setGoodsCount(goodsMapper.selectCount(new LambdaQueryWrapper<Goods>().eq(Goods::getStatus, 1)));
 
@@ -78,6 +83,29 @@ public class AdminDashboardServiceImpl implements AdminDashboardService {
                         .orderByDesc(Order::getId).last("limit 8"))
                 .stream().map(this::toOrderVO).toList());
         return vo;
+    }
+
+    private List<AdminDashboardAfterSaleVO> recentAfterSales() {
+        List<AfterSale> rows = afterSaleMapper.selectList(new LambdaQueryWrapper<AfterSale>()
+                .orderByDesc(AfterSale::getId).last("limit 6"));
+        if (rows.isEmpty()) {
+            return List.of();
+        }
+        Map<Long, Order> orders = orderMapper.selectBatchIds(rows.stream()
+                        .map(AfterSale::getOrderId).distinct().toList())
+                .stream().collect(Collectors.toMap(Order::getId, o -> o));
+        return rows.stream().map(a -> {
+            AdminDashboardAfterSaleVO vo = new AdminDashboardAfterSaleVO();
+            vo.setId(String.valueOf(a.getId()));
+            vo.setAfterSaleNo(a.getAfterSaleNo());
+            Order order = orders.get(a.getOrderId());
+            vo.setOrderNo(order == null ? null : order.getOrderNo());
+            vo.setType(a.getType());
+            vo.setAmount(a.getAmount());
+            vo.setStatus(a.getStatus());
+            vo.setCreateTime(a.getCreateTime());
+            return vo;
+        }).toList();
     }
 
     private AdminOrderVO toOrderVO(Order order) {

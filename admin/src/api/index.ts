@@ -96,6 +96,12 @@ export const adminCouponStatus = (id, status) => http.put(`/admin/coupons/${id}/
 export const adminCouponDelete = (id) => http.delete(`/admin/coupons/${id}`)
 export const adminCouponIssue = (id, data = {}) => http.post(`/admin/coupons/${id}/issue`, data)
 
+/* ---------- 商城管理：秒杀 ---------- */
+export const adminSeckillList = () => http.get('/admin/seckills')
+export const adminSeckillSave = (data) => http.post('/admin/seckills', data)
+export const adminSeckillStatus = (id, status) => http.put(`/admin/seckills/${id}/status`, null, { params: { status } })
+export const adminSeckillDelete = (id) => http.delete(`/admin/seckills/${id}`)
+
 export const adminReviewList = (params) => http.get('/admin/reviews', { params })
 export const adminReviewStatus = (id, status) => http.put(`/admin/reviews/${id}/status`, null, { params: { status } })
 export const adminReviewReply = (id, reply) => http.put(`/admin/reviews/${id}/reply`, { reply })

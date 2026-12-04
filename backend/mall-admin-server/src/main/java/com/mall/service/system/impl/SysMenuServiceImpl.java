@@ -1,5 +1,6 @@
 package com.mall.service.system.impl;
 
+import lombok.RequiredArgsConstructor;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.mall.common.BusinessException;
 import com.mall.common.ErrorCode;
@@ -22,13 +23,11 @@ import java.util.stream.Collectors;
  * 权限码存 sys_menus.perm，侧栏树由角色授权过滤（见 AdminPermissionService）。
  */
 @Service
+@RequiredArgsConstructor
 public class SysMenuServiceImpl implements SysMenuService {
 
     private final SysMenuMapper adminMenuMapper;
 
-    public SysMenuServiceImpl(SysMenuMapper adminMenuMapper) {
-        this.adminMenuMapper = adminMenuMapper;
-    }
 
     /** 侧栏/路由用的树：只要启用项；allowedIds 为 null 表示不限（超级管理员） */
     public List<AdminMenuVO> tree(Set<Long> allowedIds) {

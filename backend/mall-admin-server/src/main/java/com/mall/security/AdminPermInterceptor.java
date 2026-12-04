@@ -1,5 +1,6 @@
 package com.mall.security;
 
+import lombok.RequiredArgsConstructor;
 import com.mall.service.system.AdminPermissionService;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -18,15 +19,13 @@ import java.util.Set;
  * 必须排在 AdminAuthInterceptor 之后——401 与当前管理员由它先给。
  */
 @Component
+@RequiredArgsConstructor
 public class AdminPermInterceptor implements HandlerInterceptor {
 
     private static final String WILDCARD = "*";
 
     private final AdminPermissionService adminPermissionService;
 
-    public AdminPermInterceptor(AdminPermissionService adminPermissionService) {
-        this.adminPermissionService = adminPermissionService;
-    }
 
     @Override
     public boolean preHandle(HttpServletRequest request, HttpServletResponse response, Object handler) {

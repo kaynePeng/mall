@@ -16,7 +16,9 @@ import com.mall.entity.Goods;
 import com.mall.entity.GoodsSku;
 import com.mall.entity.Order;
 import com.mall.entity.OrderItem;
+import com.mall.entity.OrderPromotion;
 import com.mall.entity.Review;
+import com.mall.entity.SeckillActivity;
 import com.mall.entity.UserCoupon;
 import com.mall.mapper.AddressMapper;
 import com.mall.mapper.CartMapper;
@@ -24,9 +26,14 @@ import com.mall.mapper.GoodsMapper;
 import com.mall.mapper.GoodsSkuMapper;
 import com.mall.mapper.OrderItemMapper;
 import com.mall.mapper.OrderMapper;
+import com.mall.mapper.OrderPromotionMapper;
 import com.mall.mapper.ReviewMapper;
+import com.mall.mapper.SeckillActivityMapper;
 import com.mall.mapper.UserCouponMapper;
 import com.mall.service.order.OrderService;
+import com.mall.service.points.PointsService;
+import com.mall.service.member.MemberLevelService;
+import lombok.RequiredArgsConstructor;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
@@ -45,6 +52,7 @@ import java.util.concurrent.ThreadLocalRandom;
  * 订单域：金额与库存一律服务端计算，状态只允许经本类的方法流转。
  */
 @Service
+@RequiredArgsConstructor
 public class OrderServiceImpl implements OrderService {
 
     private static final Logger log = LoggerFactory.getLogger(OrderServiceImpl.class);
@@ -54,6 +62,8 @@ public class OrderServiceImpl implements OrderService {
     private static final String STATUS_SHIPPED = "shipped";
     private static final String STATUS_COMPLETED = "completed";
     private static final String STATUS_CLOSED = "closed";
+    /** 积分抵扣：100 积分 = 1 元，1 积分 = 1 分 */
+    private static final int MAX_POINTS_DISCOUNT_PERCENT = 50;
 
     private final OrderMapper orderMapper;
     private final OrderItemMapper orderItemMapper;
@@ -63,28 +73,32 @@ public class OrderServiceImpl implements OrderService {
     private final UserCouponMapper couponMapper;
     private final CartMapper cartMapper;
     private final ReviewMapper reviewMapper;
+    private final SeckillActivityMapper seckillMapper;
+    private final OrderPromotionMapper promotionMapper;
+    private final PointsService pointsService;
+    private final MemberLevelService memberLevelService;
 
     @Value("${app.order.unpaid-timeout-minutes:30}")
     private long unpaidTimeoutMinutes;
-
-    public OrderServiceImpl(OrderMapper orderMapper, OrderItemMapper orderItemMapper, GoodsMapper goodsMapper,
-                        GoodsSkuMapper goodsSkuMapper, AddressMapper addressMapper, UserCouponMapper couponMapper,
-                        CartMapper cartMapper, ReviewMapper reviewMapper) {
-        this.orderMapper = orderMapper;
-        this.orderItemMapper = orderItemMapper;
-        this.goodsMapper = goodsMapper;
-        this.goodsSkuMapper = goodsSkuMapper;
-        this.addressMapper = addressMapper;
-        this.couponMapper = couponMapper;
-        this.cartMapper = cartMapper;
-        this.reviewMapper = reviewMapper;
-    }
 
     @Transactional
     public OrderVO create(Long userId, OrderCreateReq req) {
         Address address = addressMapper.selectById(req.getAddressId());
         if (address == null || !address.getUserId().equals(userId)) {
             throw new BusinessException(ErrorCode.ORDER_ADDRESS_REQUIRED);
+        }
+
+        SeckillActivity seckill = null;
+        if (req.getSeckillId() != null) {
+            if (req.getItems().size() != 1) {
+                throw new BusinessException(ErrorCode.ORDER_SECKILL_UNAVAILABLE, "秒杀订单只能包含一个商品");
+            }
+            seckill = seckillMapper.selectById(req.getSeckillId());
+            LocalDateTime now = LocalDateTime.now();
+            if (seckill == null || seckill.getStatus() == null || seckill.getStatus() != 1
+                    || now.isBefore(seckill.getStartTime()) || now.isAfter(seckill.getEndTime())) {
+                throw new BusinessException(ErrorCode.ORDER_SECKILL_UNAVAILABLE);
+            }
         }
 
         List<OrderItem> items = new ArrayList<>();
@@ -103,6 +117,20 @@ public class OrderServiceImpl implements OrderService {
             }
             int price = sku != null ? sku.getPrice() : goods.getPrice();
             int quantity = line.getQuantity();
+            if (seckill != null) {
+                if (!seckill.getGoodsId().equals(goods.getId())
+                        || (seckill.getSkuId() != null && !seckill.getSkuId().equals(line.getSkuId()))) {
+                    throw new BusinessException(ErrorCode.ORDER_SECKILL_UNAVAILABLE, "秒杀商品或规格不匹配");
+                }
+                if (seckill.getStock() == null || seckill.getStock() < quantity) {
+                    throw new BusinessException(ErrorCode.GOODS_STOCK_NOT_ENOUGH, "秒杀库存不足");
+                }
+                int occupied = promotionMapper.countUserSeckill(userId, seckill.getId());
+                if (occupied + quantity > seckill.getPerUserLimit()) {
+                    throw new BusinessException(ErrorCode.ORDER_SECKILL_LIMIT);
+                }
+                price = seckill.getSeckillPrice();
+            }
             if (sku != null && (sku.getStock() == null || sku.getStock() < quantity)) {
                 throw new BusinessException(ErrorCode.GOODS_STOCK_NOT_ENOUGH, goods.getName() + " 库存不足");
             }
@@ -136,20 +164,45 @@ public class OrderServiceImpl implements OrderService {
             }
             discount = coupon.getDiscount();
         }
-        int payAmount = Math.max(0, totalAmount - discount);
+        int afterCoupon = Math.max(0, totalAmount - discount);
+        int pointsUsed = 0;
+        int pointsDiscount = 0;
+        if (Boolean.TRUE.equals(req.getUsePoints())) {
+            int maxDiscount = afterCoupon * MAX_POINTS_DISCOUNT_PERCENT / 100;
+            pointsUsed = Math.min(pointsService.balance(userId), maxDiscount);
+            pointsDiscount = pointsUsed;
+        }
+        int payAmount = Math.max(0, afterCoupon - pointsDiscount);
 
         Order order = new Order();
         order.setOrderNo(generateOrderNo(userId));
         order.setUserId(userId);
         order.setStatus(STATUS_UNPAID);
         order.setTotalAmount(totalAmount);
-        order.setDiscountAmount(discount);
+        order.setDiscountAmount(discount + pointsDiscount);
         order.setPayAmount(payAmount);
         order.setReceiverName(address.getName());
         order.setReceiverPhone(address.getPhone());
         order.setReceiverAddress(address.getProvince() + address.getCity() + address.getDistrict() + address.getDetail());
         order.setRemark(req.getRemark());
         orderMapper.insert(order);
+
+        if (pointsUsed > 0) {
+            pointsService.deduct(userId, pointsUsed, order.getId(), "下单积分抵扣");
+        }
+        if (seckill != null) {
+            if (seckillMapper.deductStock(seckill.getId(), req.getItems().get(0).getQuantity(), LocalDateTime.now()) == 0) {
+                throw new BusinessException(ErrorCode.GOODS_STOCK_NOT_ENOUGH, "秒杀库存不足");
+            }
+        }
+        if (seckill != null || pointsUsed > 0) {
+            OrderPromotion promotion = new OrderPromotion();
+            promotion.setOrderId(order.getId());
+            promotion.setSeckillId(seckill == null ? null : seckill.getId());
+            promotion.setPointsUsed(pointsUsed);
+            promotion.setPointsDiscount(pointsDiscount);
+            promotionMapper.insert(promotion);
+        }
 
         for (OrderItem item : items) {
             item.setOrderId(order.getId());
@@ -225,6 +278,11 @@ public class OrderServiceImpl implements OrderService {
         order.setTransactionId(transactionId);
         order.setPayTime(LocalDateTime.now());
         orderMapper.updateById(order);
+        // 支付成功按实付金额累计成长值并赠送积分：基础 1 元 = 1 积分，再按当前会员等级放大
+        int baseGrowth = order.getPayAmount() / 100;
+        int earnedPoints = memberLevelService.pointsForPayment(order.getUserId(), baseGrowth);
+        pointsService.earn(order.getUserId(), earnedPoints, orderId, "支付成功赠送积分");
+        memberLevelService.addGrowth(order.getUserId(), baseGrowth);
         for (OrderItem item : listItems(orderId)) {
             Goods goods = goodsMapper.selectById(item.getGoodsId());
             if (goods != null) {
@@ -264,6 +322,18 @@ public class OrderServiceImpl implements OrderService {
             coupon.setOrderId(null);
             couponMapper.updateById(coupon);
         }
+        OrderPromotion promotion = promotionMapper.selectOne(new LambdaQueryWrapper<OrderPromotion>()
+                .eq(OrderPromotion::getOrderId, order.getId()).last("limit 1"));
+        if (promotion != null) {
+            if (promotion.getSeckillId() != null) {
+                int qty = listItems(order.getId()).stream()
+                        .mapToInt(i -> i.getQuantity() == null ? 0 : i.getQuantity()).sum();
+                seckillMapper.restoreStock(promotion.getSeckillId(), qty);
+            }
+            if (promotion.getPointsUsed() != null && promotion.getPointsUsed() > 0) {
+                pointsService.refund(order.getUserId(), promotion.getPointsUsed(), order.getId(), "订单关闭退回积分");
+            }
+        }
     }
 
     private Order requireOwned(Long userId, Long id) {
@@ -287,6 +357,13 @@ public class OrderServiceImpl implements OrderService {
         vo.setStatus(order.getStatus());
         vo.setTotalAmount(order.getTotalAmount());
         vo.setDiscountAmount(order.getDiscountAmount());
+        OrderPromotion promotion = promotionMapper.selectOne(new LambdaQueryWrapper<OrderPromotion>()
+                .eq(OrderPromotion::getOrderId, order.getId()).last("limit 1"));
+        if (promotion != null) {
+            vo.setSeckillId(promotion.getSeckillId() == null ? null : String.valueOf(promotion.getSeckillId()));
+            vo.setPointsUsed(promotion.getPointsUsed());
+            vo.setPointsDiscount(promotion.getPointsDiscount());
+        }
         vo.setPayAmount(order.getPayAmount());
         vo.setCreatedAt(order.getCreateTime());
         vo.setPayTime(order.getPayTime());

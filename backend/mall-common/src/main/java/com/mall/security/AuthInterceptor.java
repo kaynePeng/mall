@@ -1,5 +1,6 @@
 package com.mall.security;
 
+import lombok.RequiredArgsConstructor;
 import com.mall.common.Result;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.servlet.http.HttpServletRequest;
@@ -16,6 +17,7 @@ import java.nio.charset.StandardCharsets;
  * 鉴权失败直接回 HTTP 401 + JSON body，前端 request.ts 依赖 401 触发重新登录。
  */
 @Component
+@RequiredArgsConstructor
 public class AuthInterceptor implements AsyncHandlerInterceptor {
 
     private static final String BEARER = "Bearer ";
@@ -23,10 +25,6 @@ public class AuthInterceptor implements AsyncHandlerInterceptor {
     private final JwtUtil jwtUtil;
     private final ObjectMapper objectMapper;
 
-    public AuthInterceptor(JwtUtil jwtUtil, ObjectMapper objectMapper) {
-        this.jwtUtil = jwtUtil;
-        this.objectMapper = objectMapper;
-    }
 
     @Override
     public boolean preHandle(HttpServletRequest request, HttpServletResponse response, Object handler)

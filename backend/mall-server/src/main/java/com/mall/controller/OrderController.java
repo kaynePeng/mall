@@ -1,5 +1,6 @@
 package com.mall.controller;
 
+import lombok.RequiredArgsConstructor;
 import com.mall.common.PageResult;
 import com.mall.common.Result;
 import com.mall.dto.OrderCreateReq;
@@ -20,13 +21,11 @@ import org.springframework.web.bind.annotation.RestController;
 @Tag(name = "订单")
 @RestController
 @RequestMapping("/api/order")
+@RequiredArgsConstructor
 public class OrderController {
 
     private final OrderService orderService;
 
-    public OrderController(OrderService orderService) {
-        this.orderService = orderService;
-    }
 
     @Operation(summary = "创建订单")
     @PostMapping("/create")

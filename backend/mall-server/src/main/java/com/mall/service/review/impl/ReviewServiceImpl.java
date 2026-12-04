@@ -1,5 +1,6 @@
 package com.mall.service.review.impl;
 
+import lombok.RequiredArgsConstructor;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.mall.common.BusinessException;
 import com.mall.common.ErrorCode;
@@ -24,6 +25,7 @@ import java.util.function.Function;
 import java.util.stream.Collectors;
 
 @Service
+@RequiredArgsConstructor
 public class ReviewServiceImpl implements ReviewService {
 
     private static final String STATUS_COMPLETED = "completed";
@@ -33,13 +35,6 @@ public class ReviewServiceImpl implements ReviewService {
     private final OrderItemMapper orderItemMapper;
     private final UserMapper userMapper;
 
-    public ReviewServiceImpl(ReviewMapper reviewMapper, OrderMapper orderMapper,
-                             OrderItemMapper orderItemMapper, UserMapper userMapper) {
-        this.reviewMapper = reviewMapper;
-        this.orderMapper = orderMapper;
-        this.orderItemMapper = orderItemMapper;
-        this.userMapper = userMapper;
-    }
 
     @Transactional
     public void submit(Long userId, ReviewSubmitReq req) {

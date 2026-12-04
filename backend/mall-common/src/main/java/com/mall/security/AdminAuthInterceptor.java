@@ -1,5 +1,6 @@
 package com.mall.security;
 
+import lombok.RequiredArgsConstructor;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.mall.common.ErrorCode;
 import com.mall.common.Result;
@@ -16,6 +17,7 @@ import java.nio.charset.StandardCharsets;
  * 管理端鉴权：/api/admin/** 只认带 scope=admin 的 token，C 端 token 一律 401。
  */
 @Component
+@RequiredArgsConstructor
 public class AdminAuthInterceptor implements AsyncHandlerInterceptor {
 
     private static final String BEARER = "Bearer ";
@@ -23,10 +25,6 @@ public class AdminAuthInterceptor implements AsyncHandlerInterceptor {
     private final AdminJwtUtil adminJwtUtil;
     private final ObjectMapper objectMapper;
 
-    public AdminAuthInterceptor(AdminJwtUtil adminJwtUtil, ObjectMapper objectMapper) {
-        this.adminJwtUtil = adminJwtUtil;
-        this.objectMapper = objectMapper;
-    }
 
     @Override
     public boolean preHandle(HttpServletRequest request, HttpServletResponse response, Object handler)

@@ -13,6 +13,8 @@ const phone = ref('')
 const code = ref('')
 const sending = ref(false)
 const countdown = ref(0)
+// 默认收起，点「使用手机号登录」或微信登录失败时才展开
+const showPhone = ref(false)
 let timer: ReturnType<typeof setInterval> | null = null
 
 onUnmounted(() => {
@@ -31,6 +33,7 @@ async function handleLogin() {
     const message = err instanceof Error ? err.message : '登录失败'
     if (message === 'WECHAT_AUTH_REDIRECT') return
     if (message === 'H5_NOT_IN_WECHAT') {
+      showPhone.value = true
       tip.value = '当前不在微信内，请使用手机号验证码登录'
       return
     }
@@ -110,7 +113,11 @@ async function handlePhoneLogin() {
         {{ loading ? '登录中...' : '微信一键登录' }}
       </view>
 
-      <view v-if="isH5" class="phone">
+      <text v-if="isH5 && !showPhone" class="phone__toggle" @tap="showPhone = true">
+        使用手机号登录
+      </text>
+
+      <view v-if="showPhone" class="phone">
         <view class="phone__divider">或使用手机号登录</view>
         <input v-model="phone" class="phone__input" type="number" maxlength="11" placeholder="请输入手机号" />
         <view class="phone__code">
@@ -171,6 +178,12 @@ async function handlePhoneLogin() {
 
 .btn--brand {
   background: $brand-color;
+}
+
+.phone__toggle {
+  font-size: 26rpx;
+  color: $brand-color-deep;
+  padding: 8rpx 0;
 }
 
 .phone {

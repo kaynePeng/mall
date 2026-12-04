@@ -1,5 +1,6 @@
 package com.mall.service.system.impl;
 
+import lombok.RequiredArgsConstructor;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.mall.common.BusinessException;
 import com.mall.common.ErrorCode;
@@ -25,18 +26,13 @@ import java.util.stream.Collectors;
  * 管理后台角色与「角色→菜单」授权。权限码由被授权菜单的 perm 汇总得到，不单独维护权限表。
  */
 @Service
+@RequiredArgsConstructor
 public class SysRoleServiceImpl implements SysRoleService {
 
     private final SysRoleMapper adminRoleMapper;
     private final SysRoleMenuMapper adminRoleMenuMapper;
     private final SysMenuMapper adminMenuMapper;
 
-    public SysRoleServiceImpl(SysRoleMapper adminRoleMapper, SysRoleMenuMapper adminRoleMenuMapper,
-                            SysMenuMapper adminMenuMapper) {
-        this.adminRoleMapper = adminRoleMapper;
-        this.adminRoleMenuMapper = adminRoleMenuMapper;
-        this.adminMenuMapper = adminMenuMapper;
-    }
 
     public List<SysRoleVO> list() {
         return adminRoleMapper.selectList(Wrappers.<SysRole>lambdaQuery().orderByAsc(SysRole::getId))

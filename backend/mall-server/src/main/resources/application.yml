@@ -77,11 +77,11 @@ app:
     bootstrap-username: ${ADMIN_BOOTSTRAP_USERNAME:admin}
     bootstrap-password: ${ADMIN_BOOTSTRAP_PASSWORD:}
 
-  # 素材存储：本地 Docker 容器 mall-minio（9100 API / 9101 控制台）
+  # 素材存储：本地 Docker 容器 minio（9000 API / 9001 控制台）
   minio:
-    endpoint: ${MINIO_ENDPOINT:http://127.0.0.1:9100}
-    access-key: ${MINIO_ACCESS_KEY:malladmin}
-    secret-key: ${MINIO_SECRET_KEY:malladmin123}
+    endpoint: ${MINIO_ENDPOINT:http://127.0.0.1:9000}
+    access-key: ${MINIO_ACCESS_KEY:admin}
+    secret-key: ${MINIO_SECRET_KEY:Admin@123456}
     bucket: ${MINIO_BUCKET:mall}
     # 对外可访问的基地址，为空时用 endpoint/bucket（小程序真机要用局域网 IP 或域名覆盖）
     public-base-url: ${MINIO_PUBLIC_BASE_URL:}

@@ -1,5 +1,6 @@
 package com.mall.controller;
 
+import lombok.RequiredArgsConstructor;
 import com.mall.common.Result;
 import com.mall.dto.AdminCouponIssueReq;
 import com.mall.dto.AdminCouponReq;
@@ -25,13 +26,11 @@ import java.util.List;
 @RestController
 @RequestMapping("/api/admin/coupons")
 @RequirePerm("mall:coupon")
+@RequiredArgsConstructor
 public class AdminCouponController {
 
     private final AdminCouponService adminCouponService;
 
-    public AdminCouponController(AdminCouponService adminCouponService) {
-        this.adminCouponService = adminCouponService;
-    }
 
     @Operation(summary = "优惠券模板列表")
     @GetMapping

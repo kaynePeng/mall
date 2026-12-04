@@ -17,6 +17,14 @@ public class AdminDashboardVO {
     private Long pendingShipCount;
     @Schema(description = "待处理售后数")
     private Long pendingAfterSaleCount;
+    @Schema(description = "今日退款金额（分）")
+    private Long todayRefundAmount;
+    @Schema(description = "今日退款笔数")
+    private Long todayRefundCount;
+    @Schema(description = "累计退款金额（分）")
+    private Long totalRefundAmount;
+    @Schema(description = "最近售后")
+    private List<AdminDashboardAfterSaleVO> recentAfterSales;
     @Schema(description = "会员总数")
     private Long memberCount;
     @Schema(description = "在售商品数")

@@ -17,7 +17,7 @@ public class AuditMeta {
             Map.entry("category", "分类管理"),
             Map.entry("banner", "首页轮播"),
             Map.entry("upload", "素材上传"),
-            Map.entry("accounts", "管理员账号"),
+            Map.entry("accounts", "用户管理"),
             Map.entry("roles", "角色权限"),
             Map.entry("menus", "菜单管理"),
             Map.entry("audits", "操作审计"),

@@ -25,7 +25,7 @@ interface GoodsForm {
 }
 
 const columns: ColumnConfig[] = [
-  { prop: 'cover',        label: '封面', width: 86, slot: 'cover' },
+  { prop: 'cover',        label: '封面', width: 96, slot: 'cover', showOverflowTooltip: false },
   { prop: 'name',         label: '商品', minWidth: 220 },
   { prop: 'categoryName', label: '分类', width: 110 },
   { prop: 'price',        label: '售价', width: 110, slot: 'price' },
@@ -302,7 +302,7 @@ onMounted(async () => {
                 <el-input-number v-model="row.stock" :min="0" size="small" />
               </template>
               <template #skuOps="{ row }">
-                <el-button link type="danger" @click="form.skus.splice(form.skus.indexOf(row), 1)">删除</el-button>
+                <TableAction name="删除规格" :icon="Delete" type="danger" @click="form.skus.splice(form.skus.indexOf(row), 1)" />
               </template>
             </DataTable>
             <el-button link type="primary" style="margin-top: 8px"
@@ -330,9 +330,12 @@ onMounted(async () => {
   gap: 12px;
 }
 .thumb {
+  /* 块级 + 定宽：行内元素会让 cell 的 nowrap/ellipsis 生效，图片右侧多出一串「...」 */
+  display: block;
   width: 64px;
   height: 64px;
   border-radius: 6px;
+  overflow: hidden;
 }
 .video-thumb {
   width: 120px;

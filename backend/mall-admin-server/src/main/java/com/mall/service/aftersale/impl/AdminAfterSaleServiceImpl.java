@@ -1,5 +1,6 @@
 package com.mall.service.aftersale.impl;
 
+import lombok.RequiredArgsConstructor;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.mall.common.BusinessException;
@@ -24,6 +25,7 @@ import java.time.LocalDateTime;
 import java.util.List;
 
 @Service
+@RequiredArgsConstructor
 public class AdminAfterSaleServiceImpl implements AdminAfterSaleService {
 
     private static final String PENDING = "pending";
@@ -37,15 +39,6 @@ public class AdminAfterSaleServiceImpl implements AdminAfterSaleService {
     private final GoodsSkuMapper goodsSkuMapper;
     private final GoodsMapper goodsMapper;
 
-    public AdminAfterSaleServiceImpl(AfterSaleMapper afterSaleMapper, OrderMapper orderMapper,
-                                     OrderItemMapper orderItemMapper, GoodsSkuMapper goodsSkuMapper,
-                                     GoodsMapper goodsMapper) {
-        this.afterSaleMapper = afterSaleMapper;
-        this.orderMapper = orderMapper;
-        this.orderItemMapper = orderItemMapper;
-        this.goodsSkuMapper = goodsSkuMapper;
-        this.goodsMapper = goodsMapper;
-    }
 
     public PageResult<AdminAfterSaleVO> page(int page, int size, String status, String keyword) {
         LambdaQueryWrapper<AfterSale> wrapper = new LambdaQueryWrapper<AfterSale>()

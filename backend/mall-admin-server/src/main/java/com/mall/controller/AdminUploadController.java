@@ -1,5 +1,6 @@
 package com.mall.controller;
 
+import lombok.RequiredArgsConstructor;
 import com.mall.common.Result;
 import com.mall.dto.UploadVO;
 import com.mall.service.storage.MinioStorageService;
@@ -15,13 +16,11 @@ import org.springframework.web.multipart.MultipartFile;
 @Tag(name = "管理后台-上传")
 @RestController
 @RequestMapping("/api/admin/upload")
+@RequiredArgsConstructor
 public class AdminUploadController {
 
     private final MinioStorageService storageService;
 
-    public AdminUploadController(MinioStorageService storageService) {
-        this.storageService = storageService;
-    }
 
     @Operation(summary = "上传图片或视频，返回可直接落库的地址")
     @RequirePerm({"mall:goods", "mall:category", "mall:banner"})

@@ -1,5 +1,6 @@
 package com.mall.service.goods.impl;
 
+import lombok.RequiredArgsConstructor;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.mall.common.BusinessException;
@@ -31,6 +32,7 @@ import java.util.stream.Collectors;
  * 商品域：轮播、分类、商品列表与详情。只读，不做库存与价格计算。
  */
 @Service
+@RequiredArgsConstructor
 public class GoodsServiceImpl implements GoodsService {
 
     private final BannerMapper bannerMapper;
@@ -39,14 +41,6 @@ public class GoodsServiceImpl implements GoodsService {
     private final GoodsSkuMapper goodsSkuMapper;
     private final GoodsImageMapper goodsImageMapper;
 
-    public GoodsServiceImpl(BannerMapper bannerMapper, CategoryMapper categoryMapper, GoodsMapper goodsMapper,
-                        GoodsSkuMapper goodsSkuMapper, GoodsImageMapper goodsImageMapper) {
-        this.bannerMapper = bannerMapper;
-        this.categoryMapper = categoryMapper;
-        this.goodsMapper = goodsMapper;
-        this.goodsSkuMapper = goodsSkuMapper;
-        this.goodsImageMapper = goodsImageMapper;
-    }
 
     public List<BannerVO> listBanners() {
         List<Banner> rows = bannerMapper.selectList(new LambdaQueryWrapper<Banner>()

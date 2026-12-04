@@ -1,5 +1,6 @@
 package com.mall.service.review.impl;
 
+import lombok.RequiredArgsConstructor;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.mall.common.BusinessException;
@@ -23,17 +24,13 @@ import java.util.function.Function;
 import java.util.stream.Collectors;
 
 @Service
+@RequiredArgsConstructor
 public class AdminReviewServiceImpl implements AdminReviewService {
 
     private final ReviewMapper reviewMapper;
     private final GoodsMapper goodsMapper;
     private final UserMapper userMapper;
 
-    public AdminReviewServiceImpl(ReviewMapper reviewMapper, GoodsMapper goodsMapper, UserMapper userMapper) {
-        this.reviewMapper = reviewMapper;
-        this.goodsMapper = goodsMapper;
-        this.userMapper = userMapper;
-    }
 
     public PageResult<AdminReviewVO> page(int page, int size, Integer status, String keyword) {
         LambdaQueryWrapper<Review> wrapper = new LambdaQueryWrapper<Review>()

@@ -97,7 +97,7 @@ async function save() {
     return
   }
   if (!form.value.id && !form.value.password) {
-    ElMessage.warning('新增账号必须设置口令')
+    ElMessage.warning('新增用户必须设置口令')
     return
   }
   saving.value = true
@@ -116,7 +116,7 @@ async function save() {
 }
 
 async function remove(row: AccountRow) {
-  await ElMessageBox.confirm(`确定删除账号「${row.username}」吗？`, '删除账号', { type: 'warning' })
+  await ElMessageBox.confirm(`确定删除用户「${row.username}」吗？`, '删除用户', { type: 'warning' })
   await adminAccountDelete(row.id)
   ElMessage.success('已删除')
   await load()
@@ -136,8 +136,8 @@ onMounted(async () => {
 <template>
   <PageWrap>
     <template #header>
-      <span class="page-title">管理员账号</span>
-      <el-button type="primary" :icon="Plus" @click="openCreate">新增账号</el-button>
+      <span class="page-title">用户管理</span>
+      <el-button type="primary" :icon="Plus" @click="openCreate">新增用户</el-button>
     </template>
 
     <div class="filter-bar">
@@ -171,7 +171,7 @@ onMounted(async () => {
       </template>
     </DataTable>
 
-    <BaseDialog v-model="dialogVisible" :title="form.id ? '编辑账号' : '新增账号'" width="520px"
+    <BaseDialog v-model="dialogVisible" :title="form.id ? '编辑用户' : '新增用户'" width="520px"
                 :confirm-loading="saving" confirm-text="保存" @confirm="save">
       <el-form label-width="96px">
         <el-form-item label="登录名" required>

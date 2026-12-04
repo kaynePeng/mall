@@ -31,6 +31,9 @@ public enum ErrorCode {
     ORDER_AMOUNT_ILLEGAL(3003, "订单金额异常"),
     ORDER_ADDRESS_REQUIRED(3004, "请选择收货地址"),
     ORDER_EMPTY(3005, "没有可结算的商品"),
+    ORDER_POINTS_NOT_ENOUGH(3006, "积分不足或账户不可用"),
+    ORDER_SECKILL_UNAVAILABLE(3007, "秒杀活动不存在、未开始或已结束"),
+    ORDER_SECKILL_LIMIT(3008, "已达到该秒杀活动的限购数量"),
 
     PAY_NOT_CONFIGURED(4001, "微信支付尚未配置，请在后台填写商户号与证书"),
     PAY_CREATE_FAILED(4002, "支付下单失败"),

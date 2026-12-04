@@ -20,6 +20,7 @@ interface CouponRow {
   title: string
   discount: number
   threshold?: number
+  totalQty?: number
   startTime?: string
   endTime?: string
   status?: number
@@ -32,7 +33,7 @@ const columns: ColumnConfig[] = [
   { prop: 'threshold', label: '门槛', width: 110, slot: 'threshold' },
   { prop: 'startTime', label: '生效时间', minWidth: 170 },
   { prop: 'endTime', label: '失效时间', minWidth: 170 },
-  { prop: 'issuedCount', label: '已发', width: 90 },
+  { label: '发放进度', width: 120, align: 'right', slot: 'issued' },
   { prop: 'status', label: '启用', width: 90, slot: 'status' },
   { label: '操作', align: 'center', width: 180, slot: 'ops', fixed: 'right' }
 ]
@@ -41,9 +42,10 @@ const rows = ref<CouponRow[]>([])
 const loading = ref(false)
 const dialogVisible = ref(false)
 const saving = ref(false)
-const form = ref<CouponRow>({ title: '', discount: 1000, threshold: 0, status: 1 })
+const form = ref<CouponRow>({ title: '', discount: 1000, threshold: 0, totalQty: 0, status: 1 })
 
 const yuan = (fen?: number) => `¥${((fen ?? 0) / 100).toFixed(2)}`
+const quotaText = (row: CouponRow) => (row.totalQty ? `${row.issuedCount ?? 0} / ${row.totalQty}` : `${row.issuedCount ?? 0} / 不限`)
 
 async function load() {
   loading.value = true
@@ -55,12 +57,17 @@ async function load() {
 }
 
 function openCreate() {
-  form.value = { title: '', discount: 1000, threshold: 0, status: 1, startTime: '', endTime: '' }
+  form.value = { title: '', discount: 1000, threshold: 0, totalQty: 0, status: 1, startTime: '', endTime: '' }
   dialogVisible.value = true
 }
 
 function openEdit(row: CouponRow) {
-  form.value = { ...row, discount: (row.discount || 0) / 100, threshold: (row.threshold || 0) / 100 }
+  form.value = {
+    ...row,
+    discount: (row.discount || 0) / 100,
+    threshold: (row.threshold || 0) / 100,
+    totalQty: row.totalQty || 0
+  }
   dialogVisible.value = true
 }
 
@@ -78,7 +85,8 @@ async function save() {
     await adminCouponSave({
       ...form.value,
       discount: Math.round(Number(form.value.discount) * 100),
-      threshold: Math.round(Number(form.value.threshold || 0) * 100)
+      threshold: Math.round(Number(form.value.threshold || 0) * 100),
+      totalQty: Math.round(Number(form.value.totalQty || 0))
     })
     ElMessage.success('已保存')
     dialogVisible.value = false
@@ -98,8 +106,12 @@ async function toggle(row: CouponRow, value: number) {
 }
 
 async function issue(row: CouponRow) {
+  const remain = row.totalQty ? row.totalQty - (row.issuedCount ?? 0) : 0
+  const tip = row.totalQty
+    ? `该券限量 ${row.totalQty} 张，已发 ${row.issuedCount ?? 0} 张，最多还能发 ${Math.max(0, remain)} 张。`
+    : '该券未设发放总量（不限量）。'
   const ok = await ElMessageBox.confirm(
-    `确定把「${row.title}」发放给全部正常会员吗？已领过的用户不会重复发放。`,
+    `确定把「${row.title}」发放给全部正常会员吗？已领过的用户不会重复发放。${tip}`,
     '发放优惠券',
     { type: 'warning' }
   ).then(() => true).catch(() => false)
@@ -129,6 +141,7 @@ onMounted(load)
     <DataTable :columns="columns" :data="rows" :loading="loading" :show-pager="false">
       <template #discount="{ row }">{{ yuan(row.discount) }}</template>
       <template #threshold="{ row }">{{ row.threshold ? `满 ${yuan(row.threshold)}` : '无门槛' }}</template>
+      <template #issued="{ row }">{{ quotaText(row) }}</template>
       <template #status="{ row }">
         <el-switch :model-value="row.status" :active-value="1" :inactive-value="0"
                    @change="(v: number) => toggle(row, v)" />
@@ -154,6 +167,11 @@ onMounted(load)
         <el-form-item label="使用门槛">
           <el-input v-model="form.threshold" type="number" placeholder="0 表示无门槛，单位：元">
             <template #append>元</template>
+          </el-input>
+        </el-form-item>
+        <el-form-item label="发放总量">
+          <el-input v-model="form.totalQty" type="number" placeholder="0 或不填表示不限量">
+            <template #append>张</template>
           </el-input>
         </el-form-item>
         <el-form-item label="生效时间" required>

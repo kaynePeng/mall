@@ -1,5 +1,6 @@
 package com.mall.controller;
 
+import lombok.RequiredArgsConstructor;
 import com.mall.common.PageResult;
 import com.mall.common.Result;
 import com.mall.dto.SysOperateAuditVO;
@@ -18,13 +19,11 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 @RequestMapping("/api/admin/audits")
 @RequirePerm("system:audit:view")
+@RequiredArgsConstructor
 public class AuditController {
 
     private final AuditService auditService;
 
-    public AuditController(AuditService auditService) {
-        this.auditService = auditService;
-    }
 
     @Operation(summary = "操作审计分页")
     @GetMapping

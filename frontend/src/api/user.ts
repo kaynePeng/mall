@@ -1,8 +1,16 @@
 import { http } from '@/utils/request'
-import type { Address, Coupon, Goods, PageResult, UserProfile } from './types'
+import type { Address, Coupon, Goods, PageResult, PointsLog, UserAssets, UserProfile } from './types'
 
 export function getProfile() {
   return http.get<UserProfile>('/user/profile')
+}
+
+export function getUserAssets() {
+  return http.get<UserAssets>('/user/assets')
+}
+
+export function getPointsLogs() {
+  return http.get<PointsLog[]>('/user/points/logs')
 }
 
 export function getAddressList() {

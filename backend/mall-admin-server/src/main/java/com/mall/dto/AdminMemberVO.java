@@ -21,4 +21,10 @@ public class AdminMemberVO {
     private Integer status;
     @Schema(description = "注册时间")
     private LocalDateTime createdAt;
+    @Schema(description = "会员等级：1 普通 2 银卡 3 金卡 4 钻石")
+    private Integer level;
+    @Schema(description = "会员等级名称")
+    private String levelName;
+    @Schema(description = "累计成长值")
+    private Integer growthValue;
 }

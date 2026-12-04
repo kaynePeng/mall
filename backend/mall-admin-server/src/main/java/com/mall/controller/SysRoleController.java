@@ -1,5 +1,6 @@
 package com.mall.controller;
 
+import lombok.RequiredArgsConstructor;
 import com.mall.common.Result;
 import com.mall.dto.SysRoleMenuReq;
 import com.mall.dto.SysRoleReq;
@@ -25,13 +26,11 @@ import java.util.List;
 @RestController
 @RequestMapping("/api/admin/roles")
 @RequirePerm("system:role")
+@RequiredArgsConstructor
 public class SysRoleController {
 
     private final SysRoleService adminRoleService;
 
-    public SysRoleController(SysRoleService adminRoleService) {
-        this.adminRoleService = adminRoleService;
-    }
 
     /** 角色列表；onlyEnabled=true 时只返回启用角色，供账号编辑下拉使用 */
     @Operation(summary = "角色列表")

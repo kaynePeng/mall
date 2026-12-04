@@ -1,5 +1,6 @@
 package com.mall.config;
 
+import lombok.RequiredArgsConstructor;
 import com.mall.audit.AuditInterceptor;
 import com.mall.security.AuthInterceptor;
 import org.springframework.context.annotation.Configuration;
@@ -13,15 +14,12 @@ import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
  * 审计拦截器 order=2，afterCompletion 比鉴权拦截器先跑，此时 UserContext 尚未清理。
  */
 @Configuration
+@RequiredArgsConstructor
 public class WebConfig implements WebMvcConfigurer {
 
     private final AuthInterceptor authInterceptor;
     private final AuditInterceptor auditInterceptor;
 
-    public WebConfig(AuthInterceptor authInterceptor, AuditInterceptor auditInterceptor) {
-        this.authInterceptor = authInterceptor;
-        this.auditInterceptor = auditInterceptor;
-    }
 
     @Override
     public void addInterceptors(InterceptorRegistry registry) {

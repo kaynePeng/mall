@@ -1,5 +1,6 @@
 package com.mall.schedule;
 
+import lombok.RequiredArgsConstructor;
 import com.mall.service.order.OrderService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -12,15 +13,13 @@ import org.springframework.stereotype.Component;
  *          水平扩容后改用分布式调度或数据库抢占。
  */
 @Component
+@RequiredArgsConstructor
 public class OrderCloseTask {
 
     private static final Logger log = LoggerFactory.getLogger(OrderCloseTask.class);
 
     private final OrderService orderService;
 
-    public OrderCloseTask(OrderService orderService) {
-        this.orderService = orderService;
-    }
 
     @Scheduled(fixedDelay = 60_000, initialDelay = 60_000)
     public void closeTimeoutOrders() {

@@ -77,7 +77,7 @@ npm run build
 
 - 数据库：Docker 容器 `mysql`（root/root，3306），库 `mall`，utf8mb4 + InnoDB。
 - 建表与种子：`mall-server` 的 `spring.sql.init.mode=always` 启动时执行，改 `schema.sql` / `data.sql` 必须重启商城服务；`mall-admin-server` 是 `never`，**先起 8080 再起 8081**。
-- 素材：MinIO 容器 `mall-minio`（API 9100 / 控制台 9101，malladmin / malladmin123，bucket `mall`）；图片与商品主视频都走 `POST /api/admin/upload`。
+- 素材：MinIO 容器 `minio`（API 9000 / 控制台 9001，admin / Admin@123456，bucket `mall`）；图片与商品主视频都走 `POST /api/admin/upload`。
 - 时区：`MallApplication` 已 `TimeZone.setDefault(Asia/Shanghai)`，**不要再靠 `-Duser.timezone`**；缺它 `create_time` 会少 8 小时、超时关单提前触发。
 - 本地登录：`/api/auth/login/dev` 固定 `dev_openid_local`，反复登录还是同一个账号。
 - H5 是 history 路由（`manifest.json` / `pages.json` 的 `h5.router.mode=history`、`base=/`）：地址形如 `http://localhost:5174/pages/index/index`，**不要写 `/#/pages/...`**（`platform/h5.ts` 的分享链接同此）；改这个配置要重启 dev server。生产静态托管必须配 `try_files $uri $uri/ /index.html`，否则刷新深链接 404。

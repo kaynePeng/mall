@@ -1,5 +1,6 @@
 package com.mall.audit;
 
+import lombok.RequiredArgsConstructor;
 import com.mall.entity.SysLoginLog;
 import com.mall.mapper.SysLoginLogMapper;
 import jakarta.servlet.http.HttpServletRequest;
@@ -13,15 +14,13 @@ import java.time.LocalDateTime;
  * 登录日志记账（两端共用）：admin-server 与 mall-server 各调各的，platform 区分端。
  */
 @Component
+@RequiredArgsConstructor
 public class LoginLogRecorder {
 
     private static final Logger log = LoggerFactory.getLogger(LoginLogRecorder.class);
 
     private final SysLoginLogMapper loginLogMapper;
 
-    public LoginLogRecorder(SysLoginLogMapper loginLogMapper) {
-        this.loginLogMapper = loginLogMapper;
-    }
 
     /** 记账失败不影响登录本身 */
     public void record(HttpServletRequest request, String platform, String username, String realName,

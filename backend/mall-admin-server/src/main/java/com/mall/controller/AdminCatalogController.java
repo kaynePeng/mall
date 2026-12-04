@@ -1,5 +1,6 @@
 package com.mall.controller;
 
+import lombok.RequiredArgsConstructor;
 import com.mall.common.Result;
 import com.mall.dto.AdminBannerReq;
 import com.mall.dto.AdminBannerVO;
@@ -25,13 +26,11 @@ import java.util.List;
 @Tag(name = "管理后台-分类与轮播")
 @RestController
 @RequestMapping("/api/admin")
+@RequiredArgsConstructor
 public class AdminCatalogController {
 
     private final AdminCatalogService adminCatalogService;
 
-    public AdminCatalogController(AdminCatalogService adminCatalogService) {
-        this.adminCatalogService = adminCatalogService;
-    }
 
     @RequirePerm("mall:category")
     @Operation(summary = "分类列表（含停用）")

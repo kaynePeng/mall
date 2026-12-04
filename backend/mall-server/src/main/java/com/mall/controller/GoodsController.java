@@ -1,5 +1,6 @@
 package com.mall.controller;
 
+import lombok.RequiredArgsConstructor;
 import com.mall.common.PageResult;
 import com.mall.common.Result;
 import com.mall.dto.BannerVO;
@@ -25,13 +26,11 @@ import java.util.List;
 @Tag(name = "商品")
 @RestController
 @RequestMapping("/api")
+@RequiredArgsConstructor
 public class GoodsController {
 
     private final GoodsService goodsService;
 
-    public GoodsController(GoodsService goodsService) {
-        this.goodsService = goodsService;
-    }
 
     @Operation(summary = "首页轮播")
     @GetMapping("/home/banners")

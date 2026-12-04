@@ -1,5 +1,6 @@
 package com.mall.controller;
 
+import lombok.RequiredArgsConstructor;
 import com.mall.common.Result;
 import com.mall.dto.AdminLoginReq;
 import com.mall.dto.AdminLoginResp;
@@ -19,13 +20,11 @@ import org.springframework.web.bind.annotation.RestController;
 @Tag(name = "管理后台-登录")
 @RestController
 @RequestMapping("/api/admin/auth")
+@RequiredArgsConstructor
 public class AdminAuthController {
 
     private final AdminAuthService adminAuthService;
 
-    public AdminAuthController(AdminAuthService adminAuthService) {
-        this.adminAuthService = adminAuthService;
-    }
 
     @Operation(summary = "管理员登录")
     @PostMapping("/login")

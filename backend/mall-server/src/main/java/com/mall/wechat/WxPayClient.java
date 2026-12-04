@@ -1,5 +1,6 @@
 package com.mall.wechat;
 
+import lombok.RequiredArgsConstructor;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.mall.common.BusinessException;
 import com.mall.common.ErrorCode;
@@ -37,6 +38,7 @@ import java.util.Map;
  * 私钥与平台证书都从配置路径读取；缺任何一项都不发请求，直接报 PAY_NOT_CONFIGURED。
  */
 @Component
+@RequiredArgsConstructor
 public class WxPayClient {
 
     private static final Logger log = LoggerFactory.getLogger(WxPayClient.class);
@@ -50,10 +52,6 @@ public class WxPayClient {
     private PrivateKey privateKey;
     private PublicKey platformPublicKey;
 
-    public WxPayClient(WxProperties props, ObjectMapper objectMapper) {
-        this.props = props;
-        this.objectMapper = objectMapper;
-    }
 
     /** 小程序 JSAPI 下单，返回可直接给 uni.requestPayment 的参数 */
     public PayVO jsapi(String orderNo, String description, int totalFen, String openid, String clientIp) {

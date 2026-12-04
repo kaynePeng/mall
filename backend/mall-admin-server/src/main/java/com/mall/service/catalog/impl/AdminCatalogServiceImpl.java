@@ -1,5 +1,6 @@
 package com.mall.service.catalog.impl;
 
+import lombok.RequiredArgsConstructor;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.mall.common.BusinessException;
 import com.mall.common.ErrorCode;
@@ -24,17 +25,13 @@ import java.util.Objects;
  * 后台分类与首页轮播维护。两者都是「排序 + 启停 + 图片」的小表，放一个 service 里够用。
  */
 @Service
+@RequiredArgsConstructor
 public class AdminCatalogServiceImpl implements AdminCatalogService {
 
     private final CategoryMapper categoryMapper;
     private final BannerMapper bannerMapper;
     private final GoodsMapper goodsMapper;
 
-    public AdminCatalogServiceImpl(CategoryMapper categoryMapper, BannerMapper bannerMapper, GoodsMapper goodsMapper) {
-        this.categoryMapper = categoryMapper;
-        this.bannerMapper = bannerMapper;
-        this.goodsMapper = goodsMapper;
-    }
 
     public List<AdminCategoryVO> listCategories() {
         return categoryMapper.selectList(new LambdaQueryWrapper<Category>()

@@ -1,5 +1,6 @@
 package com.mall.controller;
 
+import lombok.RequiredArgsConstructor;
 import com.mall.common.PageResult;
 import com.mall.common.Result;
 import com.mall.dto.AddressReq;
@@ -7,6 +8,8 @@ import com.mall.dto.AddressVO;
 import com.mall.dto.CouponVO;
 import com.mall.dto.GoodsVO;
 import com.mall.dto.UserVO;
+import com.mall.dto.UserAssetsVO;
+import com.mall.dto.PointsLogVO;
 import com.mall.security.UserContext;
 import com.mall.service.user.UserService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -23,21 +26,33 @@ import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
 
+import java.util.List;
+
 @Tag(name = "用户")
 @RestController
 @RequestMapping("/api/user")
+@RequiredArgsConstructor
 public class UserController {
 
     private final UserService userService;
 
-    public UserController(UserService userService) {
-        this.userService = userService;
-    }
 
     @Operation(summary = "用户资料")
     @GetMapping("/profile")
     public Result<UserVO> profile() {
         return Result.ok(userService.profile(UserContext.requireUserId()));
+    }
+
+    @Operation(summary = "用户资产：积分与可用券数")
+    @GetMapping("/assets")
+    public Result<UserAssetsVO> assets() {
+        return Result.ok(userService.assets(UserContext.requireUserId()));
+    }
+
+    @Operation(summary = "积分流水")
+    @GetMapping("/points/logs")
+    public Result<List<PointsLogVO>> pointsLogs() {
+        return Result.ok(userService.pointsLogs(UserContext.requireUserId()));
     }
 
     @Operation(summary = "收货地址列表")

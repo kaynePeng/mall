@@ -17,6 +17,8 @@ public class AdminCouponVO {
     private Integer discount;
     @Schema(description = "使用门槛（分）")
     private Integer threshold;
+    @Schema(description = "发放总量（张），0 表示不限")
+    private Integer totalQty;
     @Schema(description = "生效时间")
     private LocalDateTime startTime;
     @Schema(description = "失效时间")

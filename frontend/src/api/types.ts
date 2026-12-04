@@ -101,6 +101,9 @@ export interface Order {
   items: OrderItem[]
   totalAmount: number
   discountAmount?: number
+  pointsUsed?: number
+  pointsDiscount?: number
+  seckillId?: string
   payAmount: number
   createdAt: string
   payTime?: string
@@ -117,6 +120,50 @@ export interface UserProfile {
   nickname: string
   avatar: string
   phone?: string
+}
+
+export interface UserAssets {
+  points: number
+  couponCount: number
+  /** 1 普通 2 银卡 3 金卡 4 钻石 */
+  memberLevel: number
+  memberLevelName: string
+  growthValue: number
+  nextLevelName?: string
+  nextLevelGrowth?: number
+  /** 当前等级内的成长进度，0-100 */
+  growthProgress: number
+  pointsRate: number
+}
+
+export interface SeckillItem {
+  id: string
+  goodsId: string
+  skuId?: string
+  name: string
+  cover: string
+  spec?: string
+  originalPrice: number
+  seckillPrice: number
+  stock: number
+  sold: number
+  perUserLimit: number
+  startTime: string
+  endTime: string
+  status: 'live' | 'upcoming' | 'ended'
+}
+
+export interface SeckillList {
+  serverTime: string
+  list: SeckillItem[]
+}
+
+export interface PointsLog {
+  id: string
+  changePoints: number
+  type: 'earn' | 'spend' | 'refund'
+  remark?: string
+  createTime: string
 }
 
 export interface ReviewItem {

@@ -6,10 +6,11 @@ import { useCartStore } from '@/stores/cart'
 import { useUserStore } from '@/stores/user'
 import { createOrder } from '@/api/order'
 import { payOrder, queryPayResult } from '@/api/pay'
-import { getAddressList, getCouponList } from '@/api/user'
+import { getAddressList, getCouponList, getUserAssets } from '@/api/user'
+import { getGoodsDetail } from '@/api/goods'
 import { TEXT_PRIMARY } from '@/constants/theme'
 import { fenToYuan } from '@/utils/format'
-import type { Address, CartItem, Coupon, Order } from '@/api/types'
+import type { Address, CartItem, Coupon, Order, UserAssets } from '@/api/types'
 
 const cart = useCartStore()
 const user = useUserStore()
@@ -21,6 +22,12 @@ const submitting = ref(false)
 const coupons = ref<Coupon[]>([])
 const selectedCouponId = ref('')
 const couponVisible = ref(false)
+const assets = ref<UserAssets>({
+  points: 0, couponCount: 0, memberLevel: 1, memberLevelName: '普通会员', growthValue: 0,
+  nextLevelName: '银卡会员', nextLevelGrowth: 500, growthProgress: 0, pointsRate: 1
+})
+const usePoints = ref(false)
+const seckillId = ref('')
 
 const totalAmount = computed(() =>
   items.value.reduce((sum, item) => sum + item.price * item.quantity, 0)
@@ -38,7 +45,12 @@ const selectedCoupon = computed(
 const discountAmount = computed(() =>
   Math.min(totalAmount.value, selectedCoupon.value?.discount ?? 0)
 )
-const payAmount = computed(() => Math.max(0, totalAmount.value - discountAmount.value))
+const afterCoupon = computed(() => Math.max(0, totalAmount.value - discountAmount.value))
+const maxPointsDiscount = computed(() =>
+  Math.min(assets.value.points, Math.floor(afterCoupon.value * 0.5))
+)
+const pointsDiscount = computed(() => (usePoints.value ? maxPointsDiscount.value : 0))
+const payAmount = computed(() => Math.max(0, afterCoupon.value - pointsDiscount.value))
 
 function couponReason(coupon: Coupon) {
   return `满 ${fenToYuan(coupon.threshold)} 元可用`
@@ -66,11 +78,37 @@ function clearCoupon() {
   couponVisible.value = false
 }
 
-onLoad(async () => {
+function onPointsToggle(event: Event) {
+  usePoints.value = Boolean((event as unknown as { detail?: { value?: boolean } }).detail?.value)
+}
+
+onLoad(async (options) => {
+  seckillId.value = String(options?.seckillId ?? '')
   if (user.isLogin) {
     await cart.load().catch(() => void 0)
   }
-  items.value = cart.checkedItems
+  if (seckillId.value) {
+    const goods = await getGoodsDetail(String(options?.goodsId ?? ''))
+    const skuId = String(options?.skuId ?? '')
+    const sku = goods.skus.find((s) => s.id === skuId)
+    const seckillPrice = Number(options?.price ?? 0)
+    const seckillQty = Math.max(1, Number(options?.quantity ?? 1))
+    items.value = [
+      {
+        id: `seckill-${seckillId.value}`,
+        goodsId: goods.id,
+        skuId: sku?.id,
+        name: goods.name,
+        cover: goods.cover,
+        spec: sku?.spec,
+        price: seckillPrice,
+        quantity: seckillQty,
+        checked: true
+      }
+    ]
+  } else {
+    items.value = cart.checkedItems
+  }
   // 地址页选择后通过全局事件回传
   uni.$on('address:selected', onAddressSelected)
   if (user.isLogin) {
@@ -79,6 +117,10 @@ onLoad(async () => {
     coupons.value = (await getCouponList('valid').catch(() => [] as Coupon[])).filter(
       (c) => c.status === 'valid'
     )
+    assets.value = await getUserAssets().catch(() => ({
+      points: 0, couponCount: 0, memberLevel: 1, memberLevelName: '普通会员', growthValue: 0,
+      nextLevelName: '银卡会员', nextLevelGrowth: 500, growthProgress: 0, pointsRate: 1
+    }))
     autoSelectCoupon()
   }
 })
@@ -120,6 +162,8 @@ async function submit() {
       items: items.value.map((i) => ({ goodsId: i.goodsId, skuId: i.skuId, quantity: i.quantity })),
       addressId: address.value.id,
       couponId: selectedCouponId.value || undefined,
+      seckillId: seckillId.value || undefined,
+      usePoints: usePoints.value,
       remark: remark.value || undefined
     })
   } catch (err) {
@@ -200,6 +244,20 @@ async function submit() {
         <text class="row__arrow">›</text>
       </view>
       <view class="row">
+        <text class="row__label">积分抵扣</text>
+        <view class="row__points">
+          <text class="row__points-text">
+            {{ assets.points > 0 ? `可用 ${assets.points} 积分，本单最多抵 ¥${fenToYuan(maxPointsDiscount)}` : '暂无积分' }}
+          </text>
+          <switch
+            v-if="assets.points > 0"
+            :checked="usePoints"
+            color="#FF327E"
+            @change="onPointsToggle"
+          />
+        </view>
+      </view>
+      <view class="row">
         <text class="row__label">支付方式</text>
         <text class="row__value">微信支付</text>
       </view>
@@ -218,6 +276,10 @@ async function submit() {
       <view v-if="discountAmount > 0" class="summary__row">
         <text>优惠券</text>
         <text class="summary__discount">-¥{{ fenToYuan(discountAmount) }}</text>
+      </view>
+      <view v-if="pointsDiscount > 0" class="summary__row">
+        <text>积分抵扣</text>
+        <text class="summary__discount">-¥{{ fenToYuan(pointsDiscount) }}</text>
       </view>
       <view class="summary__row">
         <text>运费</text>
@@ -428,11 +490,29 @@ async function submit() {
   text-align: right;
 }
 
+.row__points {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 12rpx;
+}
+
+.row__points-text {
+  font-size: 24rpx;
+  color: $text-secondary;
+}
+
 .summary {
-  margin: 0 $page-padding 160rpx;
+  margin: 0 $page-padding 16rpx;
   display: flex;
   flex-direction: column;
   gap: 16rpx;
+}
+
+.page {
+  padding-bottom: calc(140rpx + constant(safe-area-inset-bottom));
+  padding-bottom: calc(140rpx + env(safe-area-inset-bottom));
 }
 
 .summary__title {

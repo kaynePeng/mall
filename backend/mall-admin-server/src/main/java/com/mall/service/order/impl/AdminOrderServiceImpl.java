@@ -12,12 +12,19 @@ import com.mall.dto.AdminOrderVO;
 import com.mall.dto.AdminShipReq;
 import com.mall.entity.Order;
 import com.mall.entity.OrderItem;
+import com.mall.entity.OrderPromotion;
+import com.mall.entity.PointsLog;
 import com.mall.entity.UserCoupon;
 import com.mall.mapper.GoodsSkuMapper;
 import com.mall.mapper.OrderItemMapper;
 import com.mall.mapper.OrderMapper;
+import com.mall.mapper.OrderPromotionMapper;
+import com.mall.mapper.PointsAccountMapper;
+import com.mall.mapper.PointsLogMapper;
+import com.mall.mapper.SeckillActivityMapper;
 import com.mall.mapper.UserCouponMapper;
 import com.mall.service.order.AdminOrderService;
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -29,6 +36,7 @@ import java.util.function.Function;
 import java.util.stream.Collectors;
 
 @Service
+@RequiredArgsConstructor
 public class AdminOrderServiceImpl implements AdminOrderService {
 
     private static final String STATUS_PAID = "paid";
@@ -40,14 +48,10 @@ public class AdminOrderServiceImpl implements AdminOrderService {
     private final OrderItemMapper orderItemMapper;
     private final GoodsSkuMapper goodsSkuMapper;
     private final UserCouponMapper couponMapper;
-
-    public AdminOrderServiceImpl(OrderMapper orderMapper, OrderItemMapper orderItemMapper,
-                                 GoodsSkuMapper goodsSkuMapper, UserCouponMapper couponMapper) {
-        this.orderMapper = orderMapper;
-        this.orderItemMapper = orderItemMapper;
-        this.goodsSkuMapper = goodsSkuMapper;
-        this.couponMapper = couponMapper;
-    }
+    private final SeckillActivityMapper seckillMapper;
+    private final OrderPromotionMapper promotionMapper;
+    private final PointsAccountMapper pointsAccountMapper;
+    private final PointsLogMapper pointsLogMapper;
 
     public PageResult<AdminOrderVO> page(int page, int size, String status, String keyword,
                                          LocalDate startDate, LocalDate endDate) {
@@ -118,6 +122,27 @@ public class AdminOrderServiceImpl implements AdminOrderService {
             coupon.setStatus("valid");
             coupon.setOrderId(null);
             couponMapper.updateById(coupon);
+        }
+        OrderPromotion promotion = promotionMapper.selectOne(new LambdaQueryWrapper<OrderPromotion>()
+                .eq(OrderPromotion::getOrderId, id).last("limit 1"));
+        if (promotion != null) {
+            if (promotion.getSeckillId() != null) {
+                int qty = orderItemMapper.selectList(new LambdaQueryWrapper<OrderItem>()
+                                .eq(OrderItem::getOrderId, id)).stream()
+                        .mapToInt(i -> i.getQuantity() == null ? 0 : i.getQuantity()).sum();
+                seckillMapper.restoreStock(promotion.getSeckillId(), qty);
+            }
+            if (promotion.getPointsUsed() != null && promotion.getPointsUsed() > 0) {
+                pointsAccountMapper.ensureAccount(order.getUserId());
+                pointsAccountMapper.add(order.getUserId(), promotion.getPointsUsed());
+                PointsLog log = new PointsLog();
+                log.setUserId(order.getUserId());
+                log.setOrderId(id);
+                log.setChangePoints(promotion.getPointsUsed());
+                log.setType("refund");
+                log.setRemark("后台关单退回积分");
+                pointsLogMapper.insert(log);
+            }
         }
     }
 

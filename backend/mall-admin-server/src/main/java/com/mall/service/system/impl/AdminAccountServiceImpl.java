@@ -1,5 +1,6 @@
 package com.mall.service.system.impl;
 
+import lombok.RequiredArgsConstructor;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
@@ -28,6 +29,7 @@ import java.util.List;
  * 角色关系存 sys_admin_roles（一个账号可挂多个角色，不挂即超级管理员）。
  */
 @Service
+@RequiredArgsConstructor
 public class AdminAccountServiceImpl implements AdminAccountService {
 
     private static final DateTimeFormatter TIME_FMT = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
@@ -36,12 +38,6 @@ public class AdminAccountServiceImpl implements AdminAccountService {
     private final SysAdminRoleMapper adminRoleMapper;
     private final SysRoleMapper roleMapper;
 
-    public AdminAccountServiceImpl(SysAdminMapper adminMapper, SysAdminRoleMapper adminRoleMapper,
-                               SysRoleMapper roleMapper) {
-        this.adminMapper = adminMapper;
-        this.adminRoleMapper = adminRoleMapper;
-        this.roleMapper = roleMapper;
-    }
 
     public PageResult<AdminAccountVO> page(long page, long pageSize, String keyword) {
         LambdaQueryWrapper<SysAdmin> w = new LambdaQueryWrapper<SysAdmin>()

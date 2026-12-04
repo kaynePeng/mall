@@ -1,5 +1,6 @@
 package com.mall.config;
 
+import lombok.RequiredArgsConstructor;
 import com.mall.audit.AuditInterceptor;
 import com.mall.security.AdminAuthInterceptor;
 import com.mall.security.AdminPermInterceptor;
@@ -13,19 +14,13 @@ import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
  * 顺序：鉴权(0) → 权限判定(1) → 审计(2)。afterCompletion 逆序执行，所以审计落库时管理员上下文还在。
  */
 @Configuration
+@RequiredArgsConstructor
 public class WebConfig implements WebMvcConfigurer {
 
     private final AdminAuthInterceptor adminAuthInterceptor;
     private final AdminPermInterceptor adminPermInterceptor;
     private final AuditInterceptor auditInterceptor;
 
-    public WebConfig(AdminAuthInterceptor adminAuthInterceptor,
-                     AdminPermInterceptor adminPermInterceptor,
-                     AuditInterceptor auditInterceptor) {
-        this.adminAuthInterceptor = adminAuthInterceptor;
-        this.adminPermInterceptor = adminPermInterceptor;
-        this.auditInterceptor = auditInterceptor;
-    }
 
     @Override
     public void addInterceptors(InterceptorRegistry registry) {

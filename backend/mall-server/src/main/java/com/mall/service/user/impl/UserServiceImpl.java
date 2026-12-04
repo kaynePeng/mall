@@ -10,9 +10,14 @@ import com.mall.dto.AddressVO;
 import com.mall.dto.CouponVO;
 import com.mall.dto.GoodsVO;
 import com.mall.dto.UserVO;
+import com.mall.dto.UserAssetsVO;
+import com.mall.dto.PointsLogVO;
+import com.mall.dto.MemberLevelVO;
 import com.mall.entity.Address;
 import com.mall.entity.Favorite;
 import com.mall.entity.Goods;
+import com.mall.entity.PointsAccount;
+import com.mall.entity.PointsLog;
 import com.mall.entity.User;
 import com.mall.entity.UserCoupon;
 import com.mall.mapper.AddressMapper;
@@ -20,8 +25,12 @@ import com.mall.mapper.FavoriteMapper;
 import com.mall.mapper.GoodsMapper;
 import com.mall.mapper.UserCouponMapper;
 import com.mall.mapper.UserMapper;
+import com.mall.mapper.PointsAccountMapper;
+import com.mall.mapper.PointsLogMapper;
 import com.mall.service.goods.GoodsService;
+import com.mall.service.member.MemberLevelService;
 import com.mall.service.user.UserService;
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -32,6 +41,7 @@ import java.util.List;
  * 用户域：资料、收货地址、优惠券。所有读写都限定在当前登录用户范围内。
  */
 @Service
+@RequiredArgsConstructor
 public class UserServiceImpl implements UserService {
 
     private final UserMapper userMapper;
@@ -40,16 +50,9 @@ public class UserServiceImpl implements UserService {
     private final FavoriteMapper favoriteMapper;
     private final GoodsMapper goodsMapper;
     private final GoodsService goodsService;
-
-    public UserServiceImpl(UserMapper userMapper, AddressMapper addressMapper, UserCouponMapper couponMapper,
-                           FavoriteMapper favoriteMapper, GoodsMapper goodsMapper, GoodsService goodsService) {
-        this.userMapper = userMapper;
-        this.addressMapper = addressMapper;
-        this.couponMapper = couponMapper;
-        this.favoriteMapper = favoriteMapper;
-        this.goodsMapper = goodsMapper;
-        this.goodsService = goodsService;
-    }
+    private final PointsAccountMapper pointsAccountMapper;
+    private final PointsLogMapper pointsLogMapper;
+    private final MemberLevelService memberLevelService;
 
     public UserVO profile(Long userId) {
         User user = userMapper.selectById(userId);
@@ -62,6 +65,43 @@ public class UserServiceImpl implements UserService {
         vo.setAvatar(user.getAvatar());
         vo.setPhone(user.getPhone());
         return vo;
+    }
+
+    public UserAssetsVO assets(Long userId) {
+        PointsAccount account = pointsAccountMapper.selectOne(new LambdaQueryWrapper<PointsAccount>()
+                .eq(PointsAccount::getUserId, userId).last("limit 1"));
+        long couponCount = couponMapper.selectCount(new LambdaQueryWrapper<UserCoupon>()
+                .eq(UserCoupon::getUserId, userId)
+                .eq(UserCoupon::getStatus, "valid")
+                .gt(UserCoupon::getEndTime, LocalDateTime.now()));
+        UserAssetsVO vo = new UserAssetsVO();
+        vo.setPoints(account == null || account.getPoints() == null ? 0 : account.getPoints());
+        vo.setCouponCount((int) couponCount);
+        MemberLevelVO level = memberLevelService.current(userId);
+        vo.setMemberLevel(level.getLevel());
+        vo.setMemberLevelName(level.getLevelName());
+        vo.setGrowthValue(level.getGrowthValue());
+        vo.setNextLevelName(level.getNextLevelName());
+        vo.setNextLevelGrowth(level.getNextLevelGrowth());
+        vo.setGrowthProgress(level.getGrowthProgress());
+        vo.setPointsRate(level.getPointsRate());
+        return vo;
+    }
+
+    public List<PointsLogVO> pointsLogs(Long userId) {
+        return pointsLogMapper.selectList(new LambdaQueryWrapper<PointsLog>()
+                        .eq(PointsLog::getUserId, userId)
+                        .orderByDesc(PointsLog::getId)
+                        .last("limit 50"))
+                .stream().map(log -> {
+                    PointsLogVO vo = new PointsLogVO();
+                    vo.setId(String.valueOf(log.getId()));
+                    vo.setChangePoints(log.getChangePoints());
+                    vo.setType(log.getType());
+                    vo.setRemark(log.getRemark());
+                    vo.setCreateTime(log.getCreateTime());
+                    return vo;
+                }).toList();
     }
 
     public List<AddressVO> listAddresses(Long userId) {
@@ -112,10 +152,20 @@ public class UserServiceImpl implements UserService {
 
     public List<CouponVO> listCoupons(Long userId, String status) {
         LocalDateTime now = LocalDateTime.now();
-        List<UserCoupon> rows = couponMapper.selectList(new LambdaQueryWrapper<UserCoupon>()
-                .eq(UserCoupon::getUserId, userId)
-                .eq(status != null && !status.isBlank(), UserCoupon::getStatus, status)
-                .orderByAsc(UserCoupon::getEndTime));
+        LambdaQueryWrapper<UserCoupon> query = new LambdaQueryWrapper<UserCoupon>()
+                .eq(UserCoupon::getUserId, userId);
+        // 库里没有定时任务把过期券刷成 expired，过期是实时算的，
+        // 所以过滤必须带时间条件，否则已过期的券会被查进「可使用」
+        if ("valid".equals(status)) {
+            query.eq(UserCoupon::getStatus, "valid").gt(UserCoupon::getEndTime, now);
+        } else if ("expired".equals(status)) {
+            query.and(w -> w.eq(UserCoupon::getStatus, "expired")
+                    .or(x -> x.eq(UserCoupon::getStatus, "valid").le(UserCoupon::getEndTime, now)));
+        } else if (status != null && !status.isBlank()) {
+            query.eq(UserCoupon::getStatus, status);
+        }
+        query.orderByAsc(UserCoupon::getEndTime);
+        List<UserCoupon> rows = couponMapper.selectList(query);
         return rows.stream().map(c -> {
             CouponVO vo = new CouponVO();
             vo.setId(String.valueOf(c.getId()));

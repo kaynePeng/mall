@@ -28,6 +28,10 @@ public class AdminCouponReq {
     @Min(value = 0, message = "门槛不能为负数")
     private Integer threshold;
 
+    @Schema(description = "发放总量（张），0 表示不限")
+    @Min(value = 0, message = "发放总量不能为负数")
+    private Integer totalQty;
+
     @Schema(description = "生效时间", requiredMode = Schema.RequiredMode.REQUIRED)
     @NotNull(message = "请选择生效时间")
     private LocalDateTime startTime;

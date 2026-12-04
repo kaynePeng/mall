@@ -129,7 +129,13 @@ function copyTracking() {
 
     <view class="card logistics" v-if="order.trackingNo">
       <view class="meta__row"><text>物流公司</text><text>{{ order.company }}</text></view>
-      <view class="meta__row"><text>物流单号</text><text selectable @tap="copyTracking">{{ order.trackingNo }}　复制</text></view>
+      <view class="meta__row">
+        <text>物流单号</text>
+        <view class="meta__value">
+          <text class="meta__no" selectable @tap="copyTracking">{{ order.trackingNo }}</text>
+          <text class="meta__copy" @tap="copyTracking">复制</text>
+        </view>
+      </view>
       <view class="meta__row" v-if="order.shipTime"><text>发货时间</text><text>{{ order.shipTime }}</text></view>
       <view class="meta__row" v-if="order.shipRemark"><text>发货备注</text><text>{{ order.shipRemark }}</text></view>
     </view>
@@ -153,6 +159,7 @@ function copyTracking() {
       <view class="meta__row" v-if="order.payTime"><text>支付时间</text><text>{{ order.payTime }}</text></view>
       <view class="meta__row"><text>商品总额</text><PriceTag :value="order.totalAmount" :size="28" /></view>
       <view class="meta__row" v-if="order.discountAmount"><text>优惠金额</text><text>-¥{{ (order.discountAmount / 100).toFixed(2) }}</text></view>
+      <view class="meta__row" v-if="order.pointsUsed"><text>其中积分抵扣</text><text>{{ order.pointsUsed }} 积分 · -¥{{ ((order.pointsDiscount ?? 0) / 100).toFixed(2) }}</text></view>
       <view class="meta__row"><text>实付金额</text><PriceTag :value="order.payAmount" :size="28" /></view>
     </view>
 
@@ -251,10 +258,44 @@ function copyTracking() {
 
 .meta__row {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   justify-content: space-between;
+  gap: 24rpx;
   font-size: 26rpx;
   color: $text-secondary;
+}
+
+/* 标签不换行、值占满剩余宽度并右对齐；值过长（备注、物流名）时整体换行，不把标签顶出屏幕 */
+.meta__row > text:first-child { flex-shrink: 0; }
+.meta__row > text:last-child {
+  flex: 1;
+  min-width: 0;
+  text-align: right;
+  word-break: break-all;
+}
+
+.meta__value {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 16rpx;
+}
+
+.meta__no {
+  color: $text-primary;
+  word-break: break-all;
+}
+
+/* 复制：独立点按区，不再和单号拼成一段文字（长单号会把它挤到看不见） */
+.meta__copy {
+  flex-shrink: 0;
+  padding: 4rpx 16rpx;
+  border: 1rpx solid $brand-color-border;
+  border-radius: $radius-pill;
+  font-size: 24rpx;
+  color: $brand-color-deep;
 }
 
 .actions {

@@ -2,17 +2,42 @@
 import { computed, ref } from 'vue'
 import { onShow } from '@dcloudio/uni-app'
 import { useUserStore } from '@/stores/user'
-import { getCouponList } from '@/api/user'
+import { getUserAssets } from '@/api/user'
 import { APP_NAME } from '@/config'
 
 const user = useUserStore()
 const couponCount = ref(0)
+const points = ref(0)
+const levelName = ref('普通会员')
+const growthValue = ref(0)
+const growthProgress = ref(0)
+const nextLevelName = ref('')
+const nextLevelGrowth = ref(0)
+
+const emptyAssets = {
+  points: 0, couponCount: 0, memberLevel: 1, memberLevelName: '普通会员', growthValue: 0,
+  nextLevelName: '银卡会员', nextLevelGrowth: 500, growthProgress: 0, pointsRate: 1
+}
 
 onShow(async () => {
   user.restore()
-  if (!user.isLogin) return
-  const coupons = await getCouponList('valid').catch(() => [])
-  couponCount.value = coupons.length
+  if (!user.isLogin) {
+    couponCount.value = 0
+    points.value = 0
+    levelName.value = '普通会员'
+    growthValue.value = 0
+    growthProgress.value = 0
+    nextLevelName.value = ''
+    return
+  }
+  const assets = await getUserAssets().catch(() => emptyAssets)
+  couponCount.value = assets.couponCount
+  points.value = assets.points
+  levelName.value = assets.memberLevelName
+  growthValue.value = assets.growthValue
+  growthProgress.value = assets.growthProgress
+  nextLevelName.value = assets.nextLevelName || ''
+  nextLevelGrowth.value = assets.nextLevelGrowth || 0
 })
 
 const orderEntries = [
@@ -23,6 +48,8 @@ const orderEntries = [
 ]
 
 const tools = [
+  { key: 'member', label: '会员等级', icon: '👑', url: '/pagesUser/member/index' },
+  { key: 'points', label: '积分明细', icon: '⭐', url: '/pagesUser/points/index' },
   { key: 'coupon', label: '优惠券', icon: '🎟️', url: '/pagesUser/coupon/index' },
   { key: 'afterSale', label: '我的售后', icon: '🛠️', url: '/pagesOrder/after-sale/list/index' },
   { key: 'address', label: '收货地址', icon: '📍', url: '/pagesUser/address/index' },
@@ -55,17 +82,44 @@ function goTool(url: string) {
         <image v-if="user.profile?.avatar" class="avatar" :src="user.profile.avatar" mode="aspectFill" />
         <view v-else class="avatar avatar--text">{{ avatarText }}</view>
         <view class="hero__info">
-          <text class="hero__name">{{ user.isLogin ? displayName : '点击登录' }}</text>
+          <view class="hero__name-row">
+            <text class="hero__name">{{ user.isLogin ? displayName : '点击登录' }}</text>
+            <text v-if="user.isLogin" class="hero__level">{{ levelName }}</text>
+          </view>
           <text class="hero__desc">{{ user.isLogin ? '欢迎回来，今天也要开心呀' : '登录后查看订单与优惠' }}</text>
         </view>
         <text v-if="!user.isLogin" class="hero__login">登录 ›</text>
       </view>
     </view>
 
-    <view class="assets" @tap="goTool('/pagesUser/coupon/index')">
+    <view class="assets">
       <view class="assets__item">
-        <text class="assets__num">{{ couponCount }}</text>
+        <text class="assets__num">{{ points }}</text>
+        <text class="assets__label">可用积分</text>
+      </view>
+      <view class="assets__item" @tap="goTool('/pagesUser/coupon/index')">
+        <view class="assets__num-wrap">
+          <text class="assets__num">{{ couponCount }}</text>
+          <view v-if="couponCount > 0" class="dot" />
+        </view>
         <text class="assets__label">可用优惠券</text>
+      </view>
+      <view class="assets__item" @tap="goTool('/pagesUser/member/index')">
+        <text class="assets__num assets__num--level">{{ levelName }}</text>
+        <text class="assets__label">会员等级</text>
+      </view>
+    </view>
+
+    <view v-if="user.isLogin" class="vip" @tap="goTool('/pagesUser/member/index')">
+      <view class="vip__head">
+        <text class="vip__title">{{ levelName }}</text>
+        <text class="vip__btn">会员权益 ›</text>
+      </view>
+      <text class="vip__desc">
+        成长值 {{ growthValue }}{{ nextLevelName ? ` · 距${nextLevelName}还差 ${Math.max(0, nextLevelGrowth - growthValue)}` : ' · 已是最高等级' }}
+      </text>
+      <view class="vip__track">
+        <view class="vip__bar" :style="{ width: `${growthProgress}%` }" />
       </view>
     </view>
 
@@ -88,7 +142,10 @@ function goTool(url: string) {
       </view>
       <view class="services__grid">
         <view v-for="item in tools" :key="item.key" class="services__item" @tap="goTool(item.url)">
-          <text class="services__icon">{{ item.icon }}</text>
+          <view class="services__icon-wrap">
+            <text class="services__icon">{{ item.icon }}</text>
+            <view v-if="item.key === 'coupon' && couponCount > 0" class="badge">{{ couponCount }}</view>
+          </view>
           <text class="services__label">{{ item.label }}</text>
         </view>
       </view>
@@ -149,10 +206,24 @@ function goTool(url: string) {
   gap: 8rpx;
 }
 
+.hero__name-row {
+  display: flex;
+  align-items: center;
+  gap: 12rpx;
+}
+
 .hero__name {
   font-size: 36rpx;
   font-weight: 700;
   color: $text-inverse;
+}
+
+.hero__level {
+  font-size: 20rpx;
+  color: #f6e0ad;
+  border: 1rpx solid rgba(246, 224, 173, 0.6);
+  border-radius: $radius-pill;
+  padding: 2rpx 12rpx;
 }
 
 .hero__desc {
@@ -193,6 +264,26 @@ function goTool(url: string) {
   font-variant-numeric: tabular-nums;
 }
 
+.assets__num-wrap {
+  position: relative;
+  display: inline-block;
+}
+
+/* 有可用券时飘红点：券是后台静默发的，不给提示用户不会进来看 */
+.dot {
+  position: absolute;
+  top: 4rpx;
+  right: -14rpx;
+  width: 14rpx;
+  height: 14rpx;
+  border-radius: 50%;
+  background: $accent-hot;
+}
+
+.assets__num--level {
+  font-size: 26rpx;
+}
+
 .assets__label {
   font-size: 22rpx;
   color: $text-placeholder;
@@ -200,24 +291,42 @@ function goTool(url: string) {
 
 .vip {
   margin: 20rpx $page-padding 0;
-  padding: 20rpx 24rpx;
+  padding: 22rpx 24rpx;
   border-radius: $radius-md;
   background: linear-gradient(90deg, #2c2c2c, #4a3a2a);
   display: flex;
+  flex-direction: column;
+  gap: 12rpx;
+}
+
+.vip__head {
+  display: flex;
   align-items: center;
-  gap: 16rpx;
+  justify-content: space-between;
 }
 
 .vip__title {
-  font-size: 26rpx;
+  font-size: 28rpx;
   font-weight: 700;
   color: #f6e0ad;
 }
 
 .vip__desc {
-  flex: 1;
-  font-size: 20rpx;
+  font-size: 22rpx;
   color: rgba(246, 224, 173, 0.75);
+}
+
+.vip__track {
+  height: 8rpx;
+  border-radius: $radius-pill;
+  background: rgba(246, 224, 173, 0.25);
+  overflow: hidden;
+}
+
+.vip__bar {
+  height: 100%;
+  border-radius: $radius-pill;
+  background: #f6e0ad;
 }
 
 .vip__btn {
@@ -225,7 +334,7 @@ function goTool(url: string) {
   color: #f6e0ad;
   border: 1rpx solid #f6e0ad;
   border-radius: $radius-pill;
-  padding: 6rpx 18rpx;
+  padding: 4rpx 16rpx;
 }
 
 .card {
@@ -293,6 +402,26 @@ function goTool(url: string) {
 .services__icon {
   font-size: 40rpx;
   color: $text-secondary;
+}
+
+.services__icon-wrap {
+  position: relative;
+  display: inline-block;
+}
+
+.badge {
+  position: absolute;
+  top: -10rpx;
+  right: -24rpx;
+  min-width: 28rpx;
+  height: 28rpx;
+  padding: 0 6rpx;
+  border-radius: $radius-pill;
+  background: $accent-hot;
+  color: $text-inverse;
+  font-size: 18rpx;
+  line-height: 28rpx;
+  text-align: center;
 }
 
 .services__label {

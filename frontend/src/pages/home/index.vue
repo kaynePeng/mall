@@ -1,16 +1,26 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
-import { onLoad, onPullDownRefresh, onReachBottom, onShareAppMessage, onShareTimeline } from '@dcloudio/uni-app'
+import { computed, onUnmounted, ref } from 'vue'
+import { onLoad, onPullDownRefresh, onReachBottom, onShareAppMessage, onShareTimeline, onShow } from '@dcloudio/uni-app'
 import GoodsCard from '@/components/GoodsCard.vue'
 import EmptyState from '@/components/EmptyState.vue'
 import PriceTag from '@/components/PriceTag.vue'
 import { getBannerList, getCategoryList, getGoodsList } from '@/api/goods'
+import { getSeckillList } from '@/api/seckill'
+import { getCouponList } from '@/api/user'
+import { useUserStore } from '@/stores/user'
 import { APP_NAME } from '@/config'
-import type { Banner, Category, Goods, PageResult } from '@/api/types'
+import { parseServerTime, splitCountdown } from '@/utils/time'
+import { fenToYuan } from '@/utils/format'
+import type { Banner, Category, Coupon, Goods, PageResult, SeckillItem } from '@/api/types'
+
+const user = useUserStore()
+const couponCount = ref(0)
 
 const banners = ref<Banner[]>([])
 const channels = ref<{ id: string; name: string }[]>([{ id: '', name: '为你推荐' }])
 const activeChannel = ref('')
+const scrollLeft = ref(0)
+const currentScrollLeft = ref(0)
 const goods = ref<Goods[]>([])
 const page = ref(1)
 const finished = ref(false)
@@ -18,6 +28,38 @@ const loading = ref(false)
 
 const newGoods = computed(() => goods.value.slice(4, 7))
 const feedGoods = computed(() => goods.value.slice(3))
+
+const seckillItems = ref<SeckillItem[]>([])
+const seckillServerBase = ref(0)
+const seckillLocalBase = ref(0)
+const tick = ref(0)
+let seckillTimer: ReturnType<typeof setInterval> | undefined
+
+const seckillNow = computed(() => {
+  tick.value
+  return seckillServerBase.value + (Date.now() - seckillLocalBase.value)
+})
+
+const seckillHeadline = computed(() => {
+  const live = seckillItems.value.find((i) => i.status === 'live')
+  if (live) return { label: '距结束', target: parseServerTime(live.endTime) }
+  const upcoming = seckillItems.value.find((i) => i.status === 'upcoming')
+  if (upcoming) return { label: '即将开始', target: parseServerTime(upcoming.startTime) }
+  return { label: '', target: 0 }
+})
+
+const seckillCountdown = computed(() =>
+  splitCountdown(seckillHeadline.value.target - seckillNow.value)
+)
+
+async function loadSeckill() {
+  const data = await getSeckillList().catch(() => null)
+  if (!data) return
+  seckillItems.value = data.list.slice(0, 4)
+  seckillServerBase.value = parseServerTime(data.serverTime)
+  seckillLocalBase.value = Date.now()
+  tick.value += 1
+}
 
 async function loadGoods(reset = true) {
   if (loading.value) return
@@ -50,8 +92,32 @@ async function loadData() {
   await loadGoods()
 }
 
-onLoad(loadData)
-onPullDownRefresh(loadData)
+async function loadCoupons() {
+  user.restore()
+  if (!user.isLogin) {
+    couponCount.value = 0
+    return
+  }
+  couponCount.value = (await getCouponList('valid').catch(() => [] as Coupon[])).length
+}
+
+onLoad(() => {
+  loadData()
+  loadSeckill()
+  seckillTimer = setInterval(() => {
+    tick.value += 1
+  }, 1000)
+})
+// 首页是 tabBar 页，从券页/下单页切回来不会走 onLoad，券条要靠 onShow 刷新
+onShow(() => loadCoupons())
+onPullDownRefresh(() => {
+  loadData()
+  loadSeckill()
+  loadCoupons()
+})
+onUnmounted(() => {
+  if (seckillTimer) clearInterval(seckillTimer)
+})
 onReachBottom(() => {
   if (!finished.value) loadGoods(false)
 })
@@ -67,10 +133,34 @@ onShareTimeline(() => ({
   imageUrl: banners.value[0]?.image || ''
 }))
 
+function onChannelScroll(e: { detail: { scrollLeft: number } }) {
+  currentScrollLeft.value = e.detail.scrollLeft
+}
+
 function switchChannel(id: string) {
   if (id === activeChannel.value) return
   activeChannel.value = id
   loadGoods()
+  if (!id) {
+    scrollLeft.value = 0
+    currentScrollLeft.value = 0
+    return
+  }
+  centerActiveChannel(id)
+}
+
+function centerActiveChannel(id: string) {
+  const query = uni.createSelectorQuery()
+  query.select('.channels__scroll').boundingClientRect()
+  query.select(`#channel-${id}`).boundingClientRect()
+  query.exec((res) => {
+    const svRect = res[0] as { left: number; width: number } | null
+    const itemRect = res[1] as { left: number; width: number } | null
+    if (!svRect || !itemRect) return
+    const svCenter = svRect.left + svRect.width / 2
+    const itemCenter = itemRect.left + itemRect.width / 2
+    scrollLeft.value = Math.max(0, currentScrollLeft.value + itemCenter - svCenter)
+  })
 }
 
 function goSearch() {
@@ -81,8 +171,30 @@ function goCart() {
   uni.switchTab({ url: '/pages/cart/index' })
 }
 
+function goCoupons() {
+  uni.navigateTo({ url: '/pagesUser/coupon/index' })
+}
+
 function goDetail(id: string) {
   uni.navigateTo({ url: `/pagesGoods/detail/index?id=${id}` })
+}
+
+function goSeckillPage() {
+  uni.navigateTo({ url: '/pagesGoods/seckill/index' })
+}
+
+function buySeckill(item: SeckillItem) {
+  if (item.status !== 'live' || item.stock <= 0) {
+    uni.showToast({ title: item.status === 'upcoming' ? '秒杀即将开始' : '本场已结束', icon: 'none' })
+    return
+  }
+  const query = [
+    `seckillId=${item.id}`,
+    `goodsId=${item.goodsId}`,
+    `price=${item.seckillPrice}`,
+    item.skuId ? `skuId=${item.skuId}` : ''
+  ].filter(Boolean).join('&')
+  uni.navigateTo({ url: `/pagesOrder/confirm/index?${query}` })
 }
 </script>
 
@@ -97,12 +209,21 @@ function goDetail(id: string) {
         </view>
         <text class="hero__cart" @tap="goCart">🛒</text>
       </view>
-      <scroll-view class="channels" scroll-x :show-scrollbar="false">
-        <view v-for="item in channels" :key="item.id || 'all'" class="channels__item"
-          :class="{ 'channels__item--active': item.id === activeChannel }" @tap="switchChannel(item.id)">
-          {{ item.name }}
+      <view class="channels">
+        <view class="channels__item channels__item--fixed"
+          :class="{ 'channels__item--active': activeChannel === '' }" @tap="switchChannel('')">
+          为你推荐
         </view>
-      </scroll-view>
+        <scroll-view class="channels__scroll" scroll-x :show-scrollbar="false"
+          :scroll-left="scrollLeft" scroll-with-animation @scroll="onChannelScroll">
+          <view v-for="item in channels.slice(1)" :key="item.id"
+            :id="`channel-${item.id}`" class="channels__item"
+            :class="{ 'channels__item--active': item.id === activeChannel }" @tap="switchChannel(item.id)">
+            {{ item.name }}
+          </view>
+        </scroll-view>
+        <view class="channels__fade channels__fade--right" />
+      </view>
     </view>
 
     <swiper v-if="banners.length" class="banner" circular autoplay :interval="4000" indicator-dots
@@ -111,6 +232,40 @@ function goDetail(id: string) {
         <image class="banner__image" :src="item.image" mode="aspectFill" />
       </swiper-item>
     </swiper>
+
+    <view v-if="couponCount" class="coupon-bar" @tap="goCoupons">
+      <text class="coupon-bar__tag">券</text>
+      <text class="coupon-bar__text">你有 {{ couponCount }} 张优惠券待使用</text>
+      <text class="coupon-bar__more">去使用 ›</text>
+    </view>
+
+    <view v-if="seckillItems.length" class="section">
+      <view class="section__head" @tap="goSeckillPage">
+        <view class="section__left">
+          <text class="section__title">限时秒杀</text>
+          <view v-if="seckillHeadline.target" class="countdown">
+            <text class="section__sub">{{ seckillHeadline.label }}</text>
+            <text class="countdown__num">{{ seckillCountdown.h }}</text>
+            <text class="countdown__sep">:</text>
+            <text class="countdown__num">{{ seckillCountdown.m }}</text>
+            <text class="countdown__sep">:</text>
+            <text class="countdown__num">{{ seckillCountdown.s }}</text>
+          </view>
+        </view>
+        <text class="section__more">全部 ›</text>
+      </view>
+      <scroll-view class="flash" scroll-x :show-scrollbar="false">
+        <view v-for="item in seckillItems" :key="item.id" class="flash__item" @tap="buySeckill(item)">
+          <image class="flash__cover" :src="item.cover" mode="aspectFill" />
+          <text class="flash__name ellipsis-2">{{ item.name }}</text>
+          <view class="flash__price">
+            <PriceTag :value="item.seckillPrice" :size="28" />
+            <text class="flash__origin">¥{{ fenToYuan(item.originalPrice) }}</text>
+          </view>
+          <text class="flash__sales">已抢 {{ item.sold }} 件</text>
+        </view>
+      </scroll-view>
+    </view>
 
     <view v-if="newGoods.length" class="section">
       <view class="section__head">
@@ -192,7 +347,36 @@ function goDetail(id: string) {
 
 .channels {
   margin-top: 18rpx;
+  display: flex;
+  align-items: center;
   white-space: nowrap;
+  position: relative;
+}
+
+.channels__scroll {
+  flex: 1 1 0;
+  width: 0;
+  min-width: 0;
+  white-space: nowrap;
+}
+
+.channels__item--fixed {
+  flex-shrink: 0;
+  position: relative;
+  z-index: 1;
+  background: $brand-color-deep;
+  margin-right: 16rpx;
+}
+
+.channels__fade {
+  flex-shrink: 0;
+  width: 56rpx;
+  align-self: stretch;
+  pointer-events: none;
+}
+
+.channels__fade--right {
+  background: linear-gradient(90deg, rgba(224, 31, 107, 0) 0%, $brand-color-deep 100%);
 }
 
 .channels__item {
@@ -233,6 +417,43 @@ function goDetail(id: string) {
   width: 100%;
   height: 100%;
   background: $bg-image;
+}
+
+.coupon-bar {
+  margin: 16rpx $page-padding 0;
+  padding: 14rpx 20rpx;
+  display: flex;
+  align-items: center;
+  gap: 12rpx;
+  background: $brand-color-weak;
+  border: 1rpx solid $brand-color-border;
+  border-radius: $radius-pill;
+}
+
+.coupon-bar__tag {
+  flex-shrink: 0;
+  width: 34rpx;
+  height: 34rpx;
+  line-height: 34rpx;
+  text-align: center;
+  border-radius: 8rpx;
+  background: $brand-color-deep;
+  color: $text-inverse;
+  font-size: 20rpx;
+  font-weight: 700;
+}
+
+.coupon-bar__text {
+  flex: 1;
+  min-width: 0;
+  font-size: 24rpx;
+  color: $brand-color-deep;
+}
+
+.coupon-bar__more {
+  flex-shrink: 0;
+  font-size: 22rpx;
+  color: $brand-color-deep;
 }
 
 .quick {

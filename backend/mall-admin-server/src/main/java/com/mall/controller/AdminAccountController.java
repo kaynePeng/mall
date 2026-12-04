@@ -1,5 +1,6 @@
 package com.mall.controller;
 
+import lombok.RequiredArgsConstructor;
 import com.mall.common.PageResult;
 import com.mall.common.Result;
 import com.mall.dto.AdminAccountReq;
@@ -23,13 +24,11 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 @RequestMapping("/api/admin/accounts")
 @RequirePerm("system:account")
+@RequiredArgsConstructor
 public class AdminAccountController {
 
     private final AdminAccountService adminAccountService;
 
-    public AdminAccountController(AdminAccountService adminAccountService) {
-        this.adminAccountService = adminAccountService;
-    }
 
     @Operation(summary = "账号分页列表")
     @GetMapping

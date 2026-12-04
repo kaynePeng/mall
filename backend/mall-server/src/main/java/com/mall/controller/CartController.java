@@ -1,5 +1,6 @@
 package com.mall.controller;
 
+import lombok.RequiredArgsConstructor;
 import com.mall.common.Result;
 import com.mall.dto.CartAddReq;
 import com.mall.dto.CartItemVO;
@@ -24,13 +25,11 @@ import java.util.Map;
 @Tag(name = "购物车")
 @RestController
 @RequestMapping("/api/cart")
+@RequiredArgsConstructor
 public class CartController {
 
     private final CartService cartService;
 
-    public CartController(CartService cartService) {
-        this.cartService = cartService;
-    }
 
     @Operation(summary = "购物车列表")
     @GetMapping("/list")

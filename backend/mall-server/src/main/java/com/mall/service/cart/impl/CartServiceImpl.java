@@ -1,5 +1,6 @@
 package com.mall.service.cart.impl;
 
+import lombok.RequiredArgsConstructor;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.mall.common.BusinessException;
 import com.mall.common.ErrorCode;
@@ -25,6 +26,7 @@ import java.util.stream.Collectors;
  * 购物车：服务端按商品与规格的实际价格组装条目，不信任前端传的价格。
  */
 @Service
+@RequiredArgsConstructor
 public class CartServiceImpl implements CartService {
 
     private static final int MAX_QUANTITY = 99;
@@ -33,11 +35,6 @@ public class CartServiceImpl implements CartService {
     private final GoodsMapper goodsMapper;
     private final GoodsSkuMapper goodsSkuMapper;
 
-    public CartServiceImpl(CartMapper cartMapper, GoodsMapper goodsMapper, GoodsSkuMapper goodsSkuMapper) {
-        this.cartMapper = cartMapper;
-        this.goodsMapper = goodsMapper;
-        this.goodsSkuMapper = goodsSkuMapper;
-    }
 
     public List<CartItemVO> list(Long userId) {
         List<Cart> rows = cartMapper.selectList(new LambdaQueryWrapper<Cart>()

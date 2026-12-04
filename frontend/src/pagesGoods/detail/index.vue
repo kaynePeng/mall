@@ -3,11 +3,12 @@ import { computed, ref } from 'vue'
 import { onLoad, onShareAppMessage, onShareTimeline } from '@dcloudio/uni-app'
 import PriceTag from '@/components/PriceTag.vue'
 import { getGoodsDetail, getGoodsReviews } from '@/api/goods'
+import { getGoodsSeckill } from '@/api/seckill'
 import { addFavorite, checkFavorite, removeFavorite } from '@/api/user'
 import { useCartStore } from '@/stores/cart'
 import { getToken } from '@/utils/auth'
 import { formatSales } from '@/utils/format'
-import type { GoodsDetail, GoodsReviews, GoodsSku } from '@/api/types'
+import type { GoodsDetail, GoodsReviews, GoodsSku, SeckillItem } from '@/api/types'
 
 const id = ref('')
 const detail = ref<GoodsDetail | null>(null)
@@ -19,6 +20,7 @@ const sheetMode = ref<'cart' | 'buy'>('cart')
 const activeTab = ref<'desc' | 'params' | 'service'>('desc')
 const favorite = ref(false)
 const reviews = ref<GoodsReviews | null>(null)
+const seckill = ref<SeckillItem | null>(null)
 
 onLoad(async (query) => {
   id.value = (query?.id as string) || ''
@@ -28,6 +30,10 @@ onLoad(async (query) => {
     const data = await getGoodsDetail(id.value)
     detail.value = data
     currentSku.value = data.skus?.[0] ?? null
+    seckill.value = await getGoodsSeckill(id.value).catch(() => null)
+    if (seckill.value?.skuId) {
+      currentSku.value = data.skus.find((s) => s.id === seckill.value?.skuId) ?? currentSku.value
+    }
     if (getToken()) {
       favorite.value = await checkFavorite(id.value).catch(() => false)
     }
@@ -37,7 +43,15 @@ onLoad(async (query) => {
   }
 })
 
-const currentPrice = computed(() => currentSku.value?.price ?? detail.value?.price ?? 0)
+const seckillActive = computed(() =>
+  !!seckill.value &&
+  seckill.value.status === 'live' &&
+  seckill.value.stock > 0 &&
+  (!seckill.value.skuId || seckill.value.skuId === currentSku.value?.id)
+)
+const currentPrice = computed(() =>
+  seckillActive.value ? seckill.value!.seckillPrice : currentSku.value?.price ?? detail.value?.price ?? 0
+)
 const couponCut = computed(() => {
   const origin = detail.value?.originPrice || 0
   return origin > currentPrice.value ? origin - currentPrice.value : 0
@@ -84,6 +98,22 @@ async function confirmSheet() {
   if (!item) return
   if (!getToken()) {
     uni.navigateTo({ url: '/pagesUser/login/index' })
+    return
+  }
+  if (seckillActive.value && sheetMode.value === 'buy' && seckill.value) {
+    if (quantity.value > seckill.value.perUserLimit || quantity.value > seckill.value.stock) {
+      uni.showToast({ title: '超过秒杀限购或剩余库存', icon: 'none' })
+      return
+    }
+    const query = [
+      `seckillId=${seckill.value.id}`,
+      `goodsId=${detail.value!.id}`,
+      `price=${seckill.value.seckillPrice}`,
+      `quantity=${quantity.value}`,
+      currentSku.value?.id ? `skuId=${currentSku.value.id}` : ''
+    ].filter(Boolean).join('&')
+    sheetVisible.value = false
+    uni.navigateTo({ url: `/pagesOrder/confirm/index?${query}` })
     return
   }
   try {
@@ -137,9 +167,18 @@ async function toggleFavorite() {
       <view class="price-block__top">
         <view class="price-block__left">
           <PriceTag :value="currentPrice" :size="52" />
-          <text v-if="detail.originPrice" class="price-block__origin">¥{{ (detail.originPrice / 100).toFixed(2) }}</text>
+          <text v-if="seckillActive" class="price-block__origin">
+            ¥{{ ((currentSku?.price ?? detail.price) / 100).toFixed(2) }}
+          </text>
+          <text v-else-if="detail.originPrice" class="price-block__origin">¥{{ (detail.originPrice / 100).toFixed(2) }}</text>
         </view>
         <text class="price-block__sales">已售 {{ formatSales(detail.sales) }}</text>
+      </view>
+      <view v-if="seckillActive" class="seckill-strip">
+        <text class="seckill-strip__tag">秒杀</text>
+        <text class="seckill-strip__text">
+          限时秒杀价，剩余 {{ seckill?.stock }} 件，每人限购 {{ seckill?.perUserLimit }} 件
+        </text>
       </view>
       <view v-if="couponCut > 0" class="coupon-strip" @tap="openSheet('buy')">
         <text class="coupon-strip__tag">惠</text>
@@ -217,7 +256,7 @@ async function toggleFavorite() {
     </view>
 
     <view class="actions safe-bottom">
-      <view class="actions__icon" @tap="toggleFavorite">
+      <view class="actions__icon" :class="{ 'actions__icon--active': favorite }" @tap="toggleFavorite">
         <text class="actions__glyph">{{ favorite ? '♥' : '♡' }}</text>
         <text class="actions__text">收藏</text>
       </view>
@@ -308,6 +347,30 @@ async function toggleFavorite() {
 .price-block__sales {
   font-size: 22rpx;
   color: $text-placeholder;
+}
+
+.seckill-strip {
+  margin-top: 14rpx;
+  padding: 14rpx 18rpx;
+  border-radius: $radius-sm;
+  background: linear-gradient(90deg, #fff0f5, #ffe0eb);
+  display: flex;
+  align-items: center;
+  gap: 12rpx;
+}
+
+.seckill-strip__tag {
+  padding: 2rpx 12rpx;
+  border-radius: 6rpx;
+  background: $brand-color;
+  color: #fff;
+  font-size: 20rpx;
+}
+
+.seckill-strip__text {
+  flex: 1;
+  font-size: 22rpx;
+  color: $brand-color-deep;
 }
 
 .coupon-strip {
@@ -568,11 +631,22 @@ async function toggleFavorite() {
 
 .actions__glyph {
   font-size: 34rpx;
+  color: $text-placeholder;
+  transition: color 0.2s ease;
 }
 
 .actions__text {
   font-size: 20rpx;
   color: $text-placeholder;
+  transition: color 0.2s ease;
+}
+
+.actions__icon--active .actions__glyph {
+  color: $brand-color;
+}
+
+.actions__icon--active .actions__text {
+  color: $brand-color-deep;
 }
 
 .actions__add,

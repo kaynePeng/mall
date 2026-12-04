@@ -1,5 +1,6 @@
 package com.mall.service.goods.impl;
 
+import lombok.RequiredArgsConstructor;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.mall.common.BusinessException;
@@ -32,6 +33,7 @@ import java.util.Set;
  * 后台商品维护：上下架、图片/视频、规格价格与库存。C 端只读，写入口全在这里。
  */
 @Service
+@RequiredArgsConstructor
 public class AdminGoodsServiceImpl implements AdminGoodsService {
 
     private final GoodsMapper goodsMapper;
@@ -39,13 +41,6 @@ public class AdminGoodsServiceImpl implements AdminGoodsService {
     private final GoodsSkuMapper goodsSkuMapper;
     private final CategoryMapper categoryMapper;
 
-    public AdminGoodsServiceImpl(GoodsMapper goodsMapper, GoodsImageMapper goodsImageMapper,
-                             GoodsSkuMapper goodsSkuMapper, CategoryMapper categoryMapper) {
-        this.goodsMapper = goodsMapper;
-        this.goodsImageMapper = goodsImageMapper;
-        this.goodsSkuMapper = goodsSkuMapper;
-        this.categoryMapper = categoryMapper;
-    }
 
     public PageResult<AdminGoodsVO> page(int page, int pageSize, String keyword, Long categoryId, Integer status) {
         Page<Goods> result = goodsMapper.selectPage(new Page<>(page, pageSize),

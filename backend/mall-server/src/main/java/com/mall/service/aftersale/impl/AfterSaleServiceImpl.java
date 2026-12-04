@@ -1,5 +1,6 @@
 package com.mall.service.aftersale.impl;
 
+import lombok.RequiredArgsConstructor;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.mall.common.BusinessException;
@@ -21,6 +22,7 @@ import java.util.List;
 import java.util.concurrent.ThreadLocalRandom;
 
 @Service
+@RequiredArgsConstructor
 public class AfterSaleServiceImpl implements AfterSaleService {
 
     private static final DateTimeFormatter NO_FORMAT = DateTimeFormatter.ofPattern("yyyyMMddHHmmss");
@@ -30,10 +32,6 @@ public class AfterSaleServiceImpl implements AfterSaleService {
     private final AfterSaleMapper afterSaleMapper;
     private final OrderMapper orderMapper;
 
-    public AfterSaleServiceImpl(AfterSaleMapper afterSaleMapper, OrderMapper orderMapper) {
-        this.afterSaleMapper = afterSaleMapper;
-        this.orderMapper = orderMapper;
-    }
 
     /** V1.0 只做整单售后，退款金额取订单实付，不接受前端传入 */
     @Transactional

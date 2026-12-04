@@ -1,8 +1,12 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { Search } from '@element-plus/icons-vue'
+import { Search, View, Check, Close, Box, Money } from '@element-plus/icons-vue'
 import PageWrap from '../components/PageWrap.vue'
+import BaseDialog from '../components/BaseDialog.vue'
+import DataTable from '../components/DataTable.vue'
+import TableAction from '../components/TableAction.vue'
+import type { ColumnConfig } from '../components/table.types'
 import { DEFAULT_PAGE_SIZE } from '../utils/constants'
 import { adminAfterSaleAction, adminAfterSaleDetail, adminAfterSaleList } from '../api'
 
@@ -36,6 +40,16 @@ const statusMap: Record<string, { label: string; type: 'warning' | 'primary' | '
 }
 
 const typeMap: Record<string, string> = { refund_only: '仅退款', return_refund: '退货退款' }
+const columns: ColumnConfig[] = [
+  { prop: 'afterSaleNo', label: '售后单号', minWidth: 190 },
+  { prop: 'orderNo', label: '订单号', minWidth: 190 },
+  { prop: 'type', label: '类型', width: 100, slot: 'type' },
+  { prop: 'amount', label: '退款金额', width: 110, slot: 'amount', align: 'right' },
+  { prop: 'receiverName', label: '买家', width: 150, slot: 'buyer' },
+  { prop: 'status', label: '状态', width: 100, slot: 'status', align: 'center' },
+  { prop: 'createTime', label: '申请时间', width: 180 },
+  { label: '操作', width: 180, fixed: 'right', align: 'center', slot: 'actions' }
+]
 const reasonMap: Record<string, string> = {
   quality: '商品质量问题',
   wrong_item: '发错货 / 少件',
@@ -138,56 +152,29 @@ onMounted(load)
       <el-button @click="reset">重置</el-button>
     </div>
 
-    <el-table v-loading="loading" :data="rows" border stripe>
-      <el-table-column prop="afterSaleNo" label="售后单号" min-width="170" />
-      <el-table-column prop="orderNo" label="订单号" min-width="170" />
-      <el-table-column label="类型" width="100">
-        <template #default="{ row }">{{ typeMap[row.type] }}</template>
-      </el-table-column>
-      <el-table-column label="退款金额" width="110">
-        <template #default="{ row }">{{ yuan(row.amount) }}</template>
-      </el-table-column>
-      <el-table-column label="买家" width="150">
-        <template #default="{ row }">
-          <div>{{ row.receiverName || '-' }}</div>
-          <div class="muted">{{ row.receiverPhone || '-' }}</div>
-        </template>
-      </el-table-column>
-      <el-table-column label="状态" width="100">
-        <template #default="{ row }">
-          <el-tag :type="statusOf(row.status).type">{{ statusOf(row.status).label }}</el-tag>
-        </template>
-      </el-table-column>
-      <el-table-column prop="createTime" label="申请时间" width="180" />
-      <el-table-column label="操作" width="190" fixed="right">
-        <template #default="{ row }">
-          <el-button link type="primary" @click="openDetail(row)">详情</el-button>
-          <el-button v-if="row.status === 'pending'" link type="success" @click="runAction(row, 'approve')">通过</el-button>
-          <el-button v-if="row.status === 'pending'" link type="danger" @click="runAction(row, 'reject')">拒绝</el-button>
-          <el-button v-if="row.status === 'approved' && row.type === 'return_refund'" link type="warning" @click="runAction(row, 'receive')">收货</el-button>
-          <el-button
-            v-if="(row.status === 'approved' && row.type === 'refund_only') || row.status === 'returned'"
-            link
-            type="success"
-            @click="runAction(row, 'refund')"
-          >登记退款</el-button>
-        </template>
-      </el-table-column>
-    </el-table>
+    <DataTable v-model:page="page" v-model:size="size" :columns="columns" :data="rows" :loading="loading"
+               :total="total" show-pager @change="load">
+      <template #type="{ row }">{{ typeMap[row.type] }}</template>
+      <template #amount="{ row }">{{ yuan(row.amount) }}</template>
+      <template #buyer="{ row }">
+        <div>{{ row.receiverName || '-' }}</div>
+        <div class="muted">{{ row.receiverPhone || '-' }}</div>
+      </template>
+      <template #status="{ row }">
+        <el-tag :type="statusOf(row.status).type">{{ statusOf(row.status).label }}</el-tag>
+      </template>
+      <template #actions="{ row }">
+        <TableAction name="详情" :icon="View" @click="openDetail(row)" />
+        <TableAction v-if="row.status === 'pending'" name="通过" :icon="Check" type="success" @click="runAction(row, 'approve')" />
+        <TableAction v-if="row.status === 'pending'" name="拒绝" :icon="Close" type="danger" @click="runAction(row, 'reject')" />
+        <TableAction v-if="row.status === 'approved' && row.type === 'return_refund'" name="确认收货" :icon="Box"
+                     type="warning" @click="runAction(row, 'receive')" />
+        <TableAction v-if="(row.status === 'approved' && row.type === 'refund_only') || row.status === 'returned'"
+                     name="登记退款" :icon="Money" type="success" @click="runAction(row, 'refund')" />
+      </template>
+    </DataTable>
 
-    <div class="pager">
-      <el-pagination
-        v-model:current-page="page"
-        v-model:page-size="size"
-        :page-sizes="[10, 20, 50]"
-        :total="total"
-        layout="total, sizes, prev, pager, next"
-        @size-change="search"
-        @current-change="load"
-      />
-    </div>
-
-    <el-dialog v-model="detailVisible" title="售后详情" width="680px">
+    <BaseDialog v-model="detailVisible" title="售后详情" width="680px">
       <div v-loading="detailLoading">
         <template v-if="current">
           <el-descriptions :column="2" border>
@@ -211,7 +198,7 @@ onMounted(load)
       <template #footer>
         <el-button @click="detailVisible = false">关闭</el-button>
       </template>
-    </el-dialog>
+    </BaseDialog>
   </PageWrap>
 </template>
 
@@ -225,10 +212,5 @@ onMounted(load)
 .muted {
   font-size: 12px;
   color: var(--ui-text-3);
-}
-.pager {
-  display: flex;
-  justify-content: flex-end;
-  margin-top: 14px;
 }
 </style>

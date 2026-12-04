@@ -1,5 +1,6 @@
 package com.mall.controller;
 
+import lombok.RequiredArgsConstructor;
 import com.mall.common.PageResult;
 import com.mall.common.Result;
 import com.mall.dto.AfterSaleApplyReq;
@@ -20,13 +21,11 @@ import org.springframework.web.bind.annotation.RestController;
 @Tag(name = "售后")
 @RestController
 @RequestMapping("/api/after-sale")
+@RequiredArgsConstructor
 public class AfterSaleController {
 
     private final AfterSaleService afterSaleService;
 
-    public AfterSaleController(AfterSaleService afterSaleService) {
-        this.afterSaleService = afterSaleService;
-    }
 
     @Operation(summary = "申请售后")
     @PostMapping("/apply")

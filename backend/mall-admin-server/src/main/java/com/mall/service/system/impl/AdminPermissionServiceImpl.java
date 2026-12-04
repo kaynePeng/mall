@@ -1,5 +1,6 @@
 package com.mall.service.system.impl;
 
+import lombok.RequiredArgsConstructor;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.mall.common.BusinessException;
 import com.mall.common.ErrorCode;
@@ -28,6 +29,7 @@ import java.util.stream.Collectors;
  * 一个角色都没挂的账号视为超级管理员，拥有全部菜单与权限码 "*"。
  */
 @Service
+@RequiredArgsConstructor
 public class AdminPermissionServiceImpl implements AdminPermissionService {
 
     private final SysAdminMapper sysAdminMapper;
@@ -36,15 +38,6 @@ public class AdminPermissionServiceImpl implements AdminPermissionService {
     private final SysRoleMenuMapper sysRoleMenuMapper;
     private final SysMenuMapper sysMenuMapper;
 
-    public AdminPermissionServiceImpl(SysAdminMapper sysAdminMapper, SysAdminRoleMapper sysAdminRoleMapper,
-                                  SysRoleMapper sysRoleMapper, SysRoleMenuMapper sysRoleMenuMapper,
-                                  SysMenuMapper sysMenuMapper) {
-        this.sysAdminMapper = sysAdminMapper;
-        this.sysAdminRoleMapper = sysAdminRoleMapper;
-        this.sysRoleMapper = sysRoleMapper;
-        this.sysRoleMenuMapper = sysRoleMenuMapper;
-        this.sysMenuMapper = sysMenuMapper;
-    }
 
     public SysAdmin requireAdmin(Long adminId) {
         SysAdmin admin = adminId == null ? null : sysAdminMapper.selectById(adminId);

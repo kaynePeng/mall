@@ -1,5 +1,6 @@
 package com.mall.service.pay.impl;
 
+import lombok.RequiredArgsConstructor;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.mall.common.BusinessException;
 import com.mall.common.ErrorCode;
@@ -23,6 +24,7 @@ import java.util.Map;
  * 支付域：下单只生成预支付参数，支付结果一律以微信回调为准。
  */
 @Service
+@RequiredArgsConstructor
 public class PayServiceImpl implements PayService {
 
     private static final Logger log = LoggerFactory.getLogger(PayServiceImpl.class);
@@ -32,13 +34,6 @@ public class PayServiceImpl implements PayService {
     private final OrderService orderService;
     private final WxPayClient wxPayClient;
 
-    public PayServiceImpl(OrderMapper orderMapper, UserMapper userMapper, OrderService orderService,
-                      WxPayClient wxPayClient) {
-        this.orderMapper = orderMapper;
-        this.userMapper = userMapper;
-        this.orderService = orderService;
-        this.wxPayClient = wxPayClient;
-    }
 
     public PayVO prepay(Long userId, PayReq req, String clientIp) {
         Order order = orderMapper.selectById(req.getOrderId());

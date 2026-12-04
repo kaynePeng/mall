@@ -1,5 +1,6 @@
 package com.mall.controller;
 
+import lombok.RequiredArgsConstructor;
 import com.mall.common.PageResult;
 import com.mall.common.Result;
 import com.mall.dto.AdminAfterSaleAuditReq;
@@ -21,13 +22,11 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 @RequestMapping("/api/admin/after-sales")
 @RequirePerm("mall:after-sale")
+@RequiredArgsConstructor
 public class AdminAfterSaleController {
 
     private final AdminAfterSaleService adminAfterSaleService;
 
-    public AdminAfterSaleController(AdminAfterSaleService adminAfterSaleService) {
-        this.adminAfterSaleService = adminAfterSaleService;
-    }
 
     @Operation(summary = "售后分页列表")
     @GetMapping

@@ -1,5 +1,6 @@
 package com.mall.security;
 
+import lombok.RequiredArgsConstructor;
 import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
 import org.springframework.core.annotation.AnnotatedElementUtils;
@@ -20,6 +21,7 @@ import java.util.Set;
  * 新增不需要权限的管理端接口时，往 WHITELIST 里加一行并写清理由。
  */
 @Component
+@RequiredArgsConstructor
 public class AdminPermCoverageCheck implements ApplicationRunner {
 
     /** 确实不该带权限码的接口：登录入口、菜单下发、当前账号信息 */
@@ -32,9 +34,6 @@ public class AdminPermCoverageCheck implements ApplicationRunner {
 
     private final RequestMappingHandlerMapping handlerMapping;
 
-    public AdminPermCoverageCheck(RequestMappingHandlerMapping handlerMapping) {
-        this.handlerMapping = handlerMapping;
-    }
 
     @Override
     public void run(ApplicationArguments args) {

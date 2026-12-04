@@ -28,6 +28,15 @@ public class OrderVO {
     @Schema(description = "优惠金额（分）")
     private Integer discountAmount;
 
+    @Schema(description = "秒杀活动 id")
+    private String seckillId;
+
+    @Schema(description = "使用积分数量")
+    private Integer pointsUsed;
+
+    @Schema(description = "积分抵扣金额（分）")
+    private Integer pointsDiscount;
+
     @Schema(description = "应付金额（分）")
     private Integer payAmount;
 

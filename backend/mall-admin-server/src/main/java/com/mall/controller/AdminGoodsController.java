@@ -1,5 +1,6 @@
 package com.mall.controller;
 
+import lombok.RequiredArgsConstructor;
 import com.mall.common.PageResult;
 import com.mall.common.Result;
 import com.mall.dto.AdminGoodsDetailVO;
@@ -24,13 +25,11 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 @RequestMapping("/api/admin/goods")
 @RequirePerm("mall:goods")
+@RequiredArgsConstructor
 public class AdminGoodsController {
 
     private final AdminGoodsService adminGoodsService;
 
-    public AdminGoodsController(AdminGoodsService adminGoodsService) {
-        this.adminGoodsService = adminGoodsService;
-    }
 
     @Operation(summary = "商品分页列表（含已下架）")
     @GetMapping("/list")

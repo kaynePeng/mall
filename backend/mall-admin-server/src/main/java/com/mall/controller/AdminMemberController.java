@@ -1,5 +1,6 @@
 package com.mall.controller;
 
+import lombok.RequiredArgsConstructor;
 import com.mall.common.PageResult;
 import com.mall.common.Result;
 import com.mall.dto.AdminMemberVO;
@@ -18,13 +19,11 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 @RequestMapping("/api/admin/members")
 @RequirePerm("mall:member")
+@RequiredArgsConstructor
 public class AdminMemberController {
 
     private final AdminMemberService adminMemberService;
 
-    public AdminMemberController(AdminMemberService adminMemberService) {
-        this.adminMemberService = adminMemberService;
-    }
 
     @Operation(summary = "会员分页列表")
     @GetMapping

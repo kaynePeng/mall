@@ -1,8 +1,9 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { Search } from '@element-plus/icons-vue'
+import { Search, View, Van, CircleClose } from '@element-plus/icons-vue'
 import PageWrap from '../components/PageWrap.vue'
+import TableAction from '../components/TableAction.vue'
 import { DEFAULT_PAGE_SIZE } from '../utils/constants'
 import { adminOrderClose, adminOrderDetail, adminOrderList, adminOrderRemark, adminOrderShip } from '../api'
 
@@ -212,11 +213,11 @@ onMounted(load)
         </template>
       </el-table-column>
       <el-table-column prop="createTime" label="下单时间" width="180" />
-      <el-table-column label="操作" width="200" fixed="right">
+      <el-table-column label="操作" width="110" fixed="right" align="center">
         <template #default="{ row }">
-          <el-button link type="primary" @click="openDetail(row)">详情</el-button>
-          <el-button v-if="row.status === 'paid'" link type="success" @click="openShip(row)">发货</el-button>
-          <el-button v-if="row.status === 'unpaid'" link type="danger" @click="closeOrder(row)">关闭</el-button>
+          <TableAction name="订单详情" :icon="View" @click="openDetail(row)" />
+          <TableAction v-if="row.status === 'paid'" name="发货" :icon="Van" type="success" @click="openShip(row)" />
+          <TableAction v-if="row.status === 'unpaid'" name="关闭订单" :icon="CircleClose" type="danger" @click="closeOrder(row)" />
         </template>
       </el-table-column>
     </el-table>

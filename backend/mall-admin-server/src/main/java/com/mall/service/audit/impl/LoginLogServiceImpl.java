@@ -1,5 +1,6 @@
 package com.mall.service.audit.impl;
 
+import lombok.RequiredArgsConstructor;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.mall.audit.LoginLogRecorder;
@@ -28,6 +29,7 @@ import java.util.Map;
  * 登录日志：登录时记账 + 分页查询 + 看板统计。
  */
 @Service
+@RequiredArgsConstructor
 public class LoginLogServiceImpl implements LoginLogService {
 
     private static final String SUCCESS = "成功";
@@ -38,10 +40,6 @@ public class LoginLogServiceImpl implements LoginLogService {
     private final SysLoginLogMapper loginLogMapper;
     private final LoginLogRecorder loginLogRecorder;
 
-    public LoginLogServiceImpl(SysLoginLogMapper loginLogMapper, LoginLogRecorder loginLogRecorder) {
-        this.loginLogMapper = loginLogMapper;
-        this.loginLogRecorder = loginLogRecorder;
-    }
 
     /** 登录日志落库失败不阻断登录 */
     public void record(HttpServletRequest request, String username, String realName, boolean success, String message) {

@@ -1,5 +1,6 @@
 package com.mall.controller;
 
+import lombok.RequiredArgsConstructor;
 import com.mall.common.Result;
 import com.mall.dto.ReviewSubmitReq;
 import com.mall.security.UserContext;
@@ -15,13 +16,11 @@ import org.springframework.web.bind.annotation.RestController;
 @Tag(name = "商品评价-提交")
 @RestController
 @RequestMapping("/api/reviews")
+@RequiredArgsConstructor
 public class ReviewController {
 
     private final ReviewService reviewService;
 
-    public ReviewController(ReviewService reviewService) {
-        this.reviewService = reviewService;
-    }
 
     @Operation(summary = "提交订单商品评价")
     @PostMapping

@@ -1,5 +1,6 @@
 package com.mall.controller;
 
+import lombok.RequiredArgsConstructor;
 import com.mall.common.Result;
 import com.mall.dto.GoodsReviewVO;
 import com.mall.security.PublicApi;
@@ -15,13 +16,11 @@ import org.springframework.web.bind.annotation.RestController;
 @Tag(name = "商品评价-列表")
 @RestController
 @RequestMapping("/api")
+@RequiredArgsConstructor
 public class GoodsReviewController {
 
     private final ReviewService reviewService;
 
-    public GoodsReviewController(ReviewService reviewService) {
-        this.reviewService = reviewService;
-    }
 
     @Operation(summary = "商品评价列表与评分汇总")
     @GetMapping("/goods/{id}/reviews")

@@ -73,22 +73,15 @@ npm run type-check
 npm run build
 ```
 
-- H5 走 history 路由（`frontend/src/manifest.json` 与 `pages.json` 的 `h5.router.mode = history`、`base = /`），页面地址形如 `http://localhost:5174/pages/index/index`，**不要再写 `/#/pages/...`**（`platform/h5.ts` 的分享链接也按此拼）。开发服务器自带 SPA 回退；生产静态托管（Nginx 等）必须配 `try_files $uri $uri/ /index.html`，否则刷新或直接打开深链接会 404。改完这个配置要重启 dev server 才生效。
-- 数据库：Docker 容器 `mysql`（root/root，3306），库 `mall`，utf8mb4 + InnoDB。
-- 业务时间统一东八区：`MallApplication` 里 `TimeZone.setDefault(Asia/Shanghai)`，容器/进程默认是 UTC 时不加这个会让 `create_time` 少 8 小时、超时关单提前触发。别再靠命令行 `-Duser.timezone` 兜。
-- 本地联调登录 `/api/auth/login/dev` 固定用 `dev_openid_local`，反复登录是同一个账号，购物车和订单不会每次刷新就丢。
-- 建表与种子由 `mall-server` 的 `spring.sql.init.mode=always` 启动时执行，改 `schema.sql` / `data.sql` 需重启商城服务生效；`mall-admin-server` 是 `mode: never`，**先起 8080 再起 8081**。
-- 素材上传存 MinIO（容器 `mall-minio`，API 9100 / 控制台 9101，账号 malladmin / malladmin123，bucket `mall`）；管理后台的图片、商品主视频都走 `POST /api/admin/upload`。
-- 管理端鉴权：`admins` 表 + `scope=admin` 的 JWT，只认 `/api/admin/**`；C 端 token 调管理接口会 401，反向也一样——`AuthInterceptor` 会拒绝带 `scope=admin` 的凭证，管理端 token 不能当 C 端用户身份用。
-- 后端由用户在 IDEA 以调试模式运行，**Agent 不要擅自杀掉用户的 Java / Node 进程**。
-- 默认只做本地 `git commit`，**禁止自行 push**，除非用户明确要求。
+### 本地环境（跑不起来、数据不对，九成是这几条）
 
-- 管理端系统管理只做了两页，接口在 `mall-admin-server`：管理员账号 `GET/POST /api/admin/accounts`、`PUT/DELETE /api/admin/accounts/{id}`（口令沿用 `PasswordHasher` 的 PBKDF2）；菜单维护 `GET /api/admin/menus/tree`（含停用）+ `POST/PUT/DELETE /api/admin/menus`。`admin/src/views/system/{adminAccount,adminMenu}` 是这两页，其他历史遗留页（用户 / 部门 / 字典 / 菜单维护）代码还在但没有后端接口，别接侧栏。
-- 管理端账号测试改库后，`admins` 表口令必须是 PBKDF2 格式（`迭代$盐$摘要`，Base64），别手写明文。
-- 管理端系统管理有三页，表统一走 `sys_` 前缀：`sys_admins`、`sys_menus`（权限码存 `perm` 列）、`sys_roles`、`sys_admin_roles`（账号↔角色）、`sys_role_menus`（角色↔菜单）。接口在 `mall-admin-server`：账号 `GET/POST /api/admin/accounts`、`PUT/DELETE /api/admin/accounts/{id}`（含 `roleIds`，口令沿用 `PasswordHasher` 的 PBKDF2）；菜单 `GET /api/admin/menus/tree`（含停用）+ `POST/PUT/DELETE /api/admin/menus`；角色 `GET/POST /api/admin/roles`、`PUT/DELETE /api/admin/roles/{id}`、`GET/PUT /api/admin/roles/{id}/menus`（覆盖式授权）。权限链路：账号无角色 = 超级管理员（`*`，菜单不过滤）；有角色时 `/api/admin/menus` 只返回授权菜单并集（含祖先），`permissions` 为这些菜单 `perm` 的汇总。页面 `admin/src/views/system/{adminAccount,adminMenu,role}`；其他历史遗留页（用户 / 部门 / 字典 / 菜单维护）代码还在但无后端接口，不要挂到侧栏。
-- 接口级权限（**自研，不引 Spring Security**）：`security/RequirePerm` 注解 + `security/AdminPermInterceptor`（`HandlerInterceptor`，order=1，紧跟 `AdminAuthInterceptor`）判定，方法级注解优先、类级兜底，任一权限码命中即通过，超级管理员（无角色，权限码 `*`）直接放行。权限码与菜单 `perm` 一一对应（`mall:goods` / `mall:category` / `mall:banner` / `system:account` / `system:menu` / `system:role` / `system:audit:view` / `system:login:view`）；权限码每请求解析一次并缓存在 `AdminContext`（`cachePermissions` / `cachedPermissions`），请求结束清理。拒绝时抛 `PermissionDeniedException`，由 `AdminPermDeniedHandler` 回 HTTP 403 + 统一结构（`admin` 前端依赖该文案）。**安全底线**：`security/AdminPermCoverageCheck`（`ApplicationRunner`）启动时扫描所有 `/api/admin/**` handler，缺 `@RequirePerm` 又不在其 `WHITELIST` 的接口直接抛异常拦启动；新增不需要权限的接口必须往白名单里加一行并写理由，新增受控接口必须同时给对应菜单配 `perm`，否则有角色的人永远拿不到权限。
-- 管理后台是**菜单驱动动态路由**：`sys_menus` 表 → `GET /api/admin/menus`（只含启用项）返回树 → 前端 `admin/src/router/index.ts` 用 `import.meta.glob` 按 `component`（相对 `src/views`）注册路由，侧栏由 `components/SidebarMenu.vue` 渲染。加页面 = 新增 views 文件 + 库里插一行菜单，不用改 router；图标名走 `utils/icons.ts` 全量 Element Plus 图标，直接填组件名（如 User）。`sys_menus.visible`（1 显示 / 0 隐藏）控制的只是侧栏：隐藏页照样注册路由，适合「详情页」这类只能从列表点进去的页面（如操作审计详情）。
-- 操作审计 / 登录日志（按 mall 约定精简，**两端共用一张表**）：表 `sys_operate_audits`、`sys_login_logs` 都是**只追加**，不带 `update_time/deleted`，`platform` 列区分端（`admin` 管理后台 / `mall` 小程序与 H5）。实体、mapper、`audit/AuditWrapFilter`、`audit/AuditInterceptor`、`audit/AuditMeta`、`audit/LoginLogRecorder` 都在 `mall-common`，两个服务都靠它写库；操作人由各端实现 `AuditOperatorResolver`（后台读 `AdminContext`+`sys_admins`，C 端读 `UserContext`+`users`，登录名用 openid），匿名请求不记。写入时机：`AuditInterceptor.afterCompletion` 同步单条 insert（慢操作 2000ms 记 `slow=1`），模块名走 `AuditMeta` 的 URI 首段映射；`X-Current-Page` 请求头由前端 `api/http.ts` 自动带上，记进 `page`；`app.audit.record-get` 后台为 true（GET 也记），C 端默认 false（只记写操作、跳登录与支付回调）。登录记账：后台在 `AdminAuthService.login`，C 端在 `AuthService.bind`（微信/H5/dev 三个入口，成功与停用都记），写失败不阻断登录。接口：`/api/admin/audits`（`system:audit:view`，`DELETE /clean` 要 `system:audit:clean`）、`/api/admin/login-logs`（`system:login:view`，另有 `/board`），均支持 `platform` 过滤（空=两端合计）。分页参数是 `size`（不是 `pageSize`）。注意 `system:audit:clean` 没有对应菜单承载，`permissions()` 只汇总菜单 perm，所以只有超级管理员能清理。
+- 数据库：Docker 容器 `mysql`（root/root，3306），库 `mall`，utf8mb4 + InnoDB。
+- 建表与种子：`mall-server` 的 `spring.sql.init.mode=always` 启动时执行，改 `schema.sql` / `data.sql` 必须重启商城服务；`mall-admin-server` 是 `never`，**先起 8080 再起 8081**。
+- 素材：MinIO 容器 `mall-minio`（API 9100 / 控制台 9101，malladmin / malladmin123，bucket `mall`）；图片与商品主视频都走 `POST /api/admin/upload`。
+- 时区：`MallApplication` 已 `TimeZone.setDefault(Asia/Shanghai)`，**不要再靠 `-Duser.timezone`**；缺它 `create_time` 会少 8 小时、超时关单提前触发。
+- 本地登录：`/api/auth/login/dev` 固定 `dev_openid_local`，反复登录还是同一个账号。
+- H5 是 history 路由（`manifest.json` / `pages.json` 的 `h5.router.mode=history`、`base=/`）：地址形如 `http://localhost:5174/pages/index/index`，**不要写 `/#/pages/...`**（`platform/h5.ts` 的分享链接同此）；改这个配置要重启 dev server。生产静态托管必须配 `try_files $uri $uri/ /index.html`，否则刷新深链接 404。
+- 进程与提交：后端由用户在 IDEA 调试运行，**不要擅自杀掉用户的 Java / Node 进程**；默认只做本地 `git commit`，**禁止自行 push**。
 
 ## 2. 数据库规范（硬约束）
 
@@ -151,6 +144,18 @@ npm run build
 - 分页档位统一引用 `PAGE_SIZES = [10, 20, 50, 100]` 与 `DEFAULT_PAGE_SIZE = 10`（`utils/constants.ts`），禁止写死。
 - **是否类开关绑数字 `1/0`**（`:active-value="1" :inactive-value="0"`），不绑 `true/false`，也不绑字典字符串。
 - 按钮级权限优先用 `v-if="auth.hasPerm('权限码')"`；`v-permission` 指令只在 `mounted` 时移除元素，权限变化后不会"复活"，因此只适合静态按钮（现存 `AuditList.vue` 的清理按钮）。
+
+## 7. 管理端服务（`mall-admin-server`）
+
+系统管理五张表统一 `sys_` 前缀：`sys_admins`、`sys_menus`（权限码存 `perm`）、`sys_roles`、`sys_admin_roles`（账号↔角色）、`sys_role_menus`（角色↔菜单）。页面在 `admin/src/views/system/{adminAccount,adminMenu,role}`，接口全在 `mall-admin-server`。
+
+- 鉴权：`sys_admins` + `scope=admin` 的 JWT，只认 `/api/admin/**`；C 端 token 与管理端 token 不能互用（`AuthInterceptor` 会拒绝 `scope=admin` 的凭证）。手工改库时口令必须是 PBKDF2（`迭代$盐$摘要`，Base64，统一走 `PasswordHasher`），别写明文。
+- 接口：账号 `GET/POST /api/admin/accounts`、`PUT/DELETE /api/admin/accounts/{id}`（含 `roleIds`）；菜单 `GET /api/admin/menus/tree`（含停用）+ `POST/PUT/DELETE /api/admin/menus`；角色 `GET/POST /api/admin/roles`、`PUT/DELETE /api/admin/roles/{id}`、`GET/PUT /api/admin/roles/{id}/menus`（覆盖式授权）。
+- 权限链路：账号无角色 = 超级管理员（`*`，菜单不过滤）；有角色时 `/api/admin/menus` 只返回授权菜单并集（含祖先），`permissions` 是这些菜单 `perm` 的汇总。
+- 接口级权限是自研的（**不引 Spring Security，也不写 SpEL 的 `@PreAuthorize`**）：controller 标 `@RequirePerm`，多个码任一命中即通过，拒绝回 HTTP 403 + 统一结构（前端依赖该文案）。**新增受控接口必须同时给对应菜单配 `perm`**，否则有角色的人永远拿不到权限；确实要公开的接口加进 `AdminPermCoverageCheck` 的 `WHITELIST` 并写理由，漏标注解会在启动时被拦下。
+- 权限码与菜单 `perm` 一一对应：`mall:goods` / `mall:category` / `mall:banner` / `system:account` / `system:menu` / `system:role` / `system:audit:view` / `system:login:view`。
+- 菜单驱动动态路由：`sys_menus` → `GET /api/admin/menus` → `router/index.ts` 用 `import.meta.glob` 按 `component`（相对 `src/views`）注册。**加页面 = 写 views 文件 + 库里插一行菜单，不用改 router**；图标填 Element Plus 组件名（如 `User`）。`visible=0` 只是从侧栏隐藏，路由照样注册（详情页靠这个）。
+- 操作审计与登录日志：`sys_operate_audits`、`sys_login_logs` 两张表**只追加**（无 `update_time/deleted` 列），`platform` 区分 `admin` / `mall`。写入逻辑与实体都在 `mall-common` 的 `audit/`，两个服务共用，别各写一套；匿名请求不记，后台连 GET 也记、C 端只记写操作与登录/支付回调。接口 `/api/admin/audits`（`system:audit:view`，`DELETE /clean` 要 `system:audit:clean`）、`/api/admin/login-logs`（`system:login:view`，另有 `/board`），都支持 `platform` 过滤，**分页参数是 `size`**（不是 `pageSize`）。`system:audit:clean` 没有菜单承载，只有超级管理员能清理。
 
 
 

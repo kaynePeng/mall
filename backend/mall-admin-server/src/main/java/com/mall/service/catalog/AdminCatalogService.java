@@ -18,9 +18,13 @@ public interface AdminCatalogService {
 
     void updateCategoryStatus(Long id, Integer status);
 
+    void deleteCategory(Long id);
+
     List<AdminBannerVO> listBanners();
 
     Long saveBanner(AdminBannerReq req);
 
     void updateBannerStatus(Long id, Integer status);
+
+    void deleteBanner(Long id);
 }

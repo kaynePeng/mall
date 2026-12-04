@@ -1,6 +1,7 @@
 package com.mall.service.order;
 
 import com.mall.common.PageResult;
+import com.mall.dto.AdminOrderRemarkReq;
 import com.mall.dto.AdminOrderVO;
 import com.mall.dto.AdminShipReq;
 
@@ -14,4 +15,8 @@ public interface AdminOrderService {
     AdminOrderVO detail(Long id);
 
     void ship(Long id, AdminShipReq req);
+
+    void close(Long id);
+
+    void remark(Long id, AdminOrderRemarkReq req);
 }

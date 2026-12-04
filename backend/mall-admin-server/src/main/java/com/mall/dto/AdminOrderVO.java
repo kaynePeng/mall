@@ -43,6 +43,9 @@ public class AdminOrderVO {
     @Schema(description = "买家备注")
     private String remark;
 
+    @Schema(description = "后台备注")
+    private String adminRemark;
+
     @Schema(description = "微信支付交易号")
     private String transactionId;
 

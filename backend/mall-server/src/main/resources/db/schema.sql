@@ -152,8 +152,26 @@ CREATE TABLE IF NOT EXISTS addresses (
     KEY idx_user_id (user_id)
 ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COMMENT = '收货地址';
 
+CREATE TABLE IF NOT EXISTS coupon_templates (
+    id          BIGINT      NOT NULL AUTO_INCREMENT COMMENT '主键',
+    title       VARCHAR(64) NOT NULL COMMENT '券名称',
+    discount    INT         NOT NULL COMMENT '抵扣金额（分）',
+    threshold   INT         NOT NULL DEFAULT 0 COMMENT '使用门槛（分），0 表示无门槛',
+    start_time  DATETIME    NOT NULL COMMENT '生效时间',
+    end_time    DATETIME    NOT NULL COMMENT '失效时间',
+    status      TINYINT     NOT NULL DEFAULT 1 COMMENT '状态：1 启用 0 停用',
+    create_time DATETIME    NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+    update_time DATETIME    NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
+    created_by  VARCHAR(32) DEFAULT NULL COMMENT '创建人',
+    updated_by  VARCHAR(32) DEFAULT NULL COMMENT '修改人',
+    deleted     TINYINT     NOT NULL DEFAULT 0 COMMENT '逻辑删除：0 未删除 1 已删除',
+    PRIMARY KEY (id),
+    KEY idx_status (status)
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COMMENT = '优惠券模板';
+
 CREATE TABLE IF NOT EXISTS user_coupons (
     id          BIGINT      NOT NULL AUTO_INCREMENT COMMENT '主键',
+    template_id BIGINT      DEFAULT NULL COMMENT '券模板 id，后台发放时写入',
     user_id     BIGINT      NOT NULL COMMENT '所属用户 id',
     title       VARCHAR(64) NOT NULL COMMENT '券名称',
     discount    INT         NOT NULL COMMENT '抵扣金额（分）',
@@ -184,6 +202,7 @@ CREATE TABLE IF NOT EXISTS orders (
     receiver_phone  VARCHAR(20)  DEFAULT NULL COMMENT '收货电话',
     receiver_address VARCHAR(255) DEFAULT NULL COMMENT '收货地址快照',
     remark          VARCHAR(255) DEFAULT NULL COMMENT '买家备注',
+    admin_remark    VARCHAR(255) DEFAULT NULL COMMENT '后台备注',
     company         VARCHAR(32)  DEFAULT NULL COMMENT '物流公司',
     tracking_no     VARCHAR(64)  DEFAULT NULL COMMENT '物流单号',
     ship_time       DATETIME     DEFAULT NULL COMMENT '发货时间',
@@ -245,6 +264,28 @@ CREATE TABLE IF NOT EXISTS favorites (
     KEY idx_user_id (user_id),
     KEY idx_goods_id (goods_id)
 ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COMMENT = '商品收藏';
+
+CREATE TABLE IF NOT EXISTS reviews (
+    id            BIGINT       NOT NULL AUTO_INCREMENT COMMENT '主键',
+    user_id       BIGINT       NOT NULL COMMENT '评价用户 id',
+    order_id      BIGINT       NOT NULL COMMENT '关联订单 id',
+    order_item_id BIGINT       NOT NULL COMMENT '关联订单行 id',
+    goods_id      BIGINT       NOT NULL COMMENT '商品 id',
+    rating        TINYINT      NOT NULL COMMENT '评分 1-5 星',
+    content       VARCHAR(500) NOT NULL COMMENT '评价内容',
+    images        VARCHAR(1000) DEFAULT NULL COMMENT '晒图 URL，逗号分隔',
+    reply         VARCHAR(500) DEFAULT NULL COMMENT '商家回复',
+    status        TINYINT      NOT NULL DEFAULT 1 COMMENT '状态：1 显示 0 隐藏',
+    create_time   DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+    update_time   DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
+    created_by    VARCHAR(64)  DEFAULT NULL COMMENT '创建人',
+    updated_by    VARCHAR(64)  DEFAULT NULL COMMENT '修改人',
+    deleted       TINYINT      NOT NULL DEFAULT 0 COMMENT '逻辑删除：0 未删除 1 已删除',
+    PRIMARY KEY (id),
+    UNIQUE KEY uk_order_item (order_item_id),
+    KEY idx_goods_id (goods_id),
+    KEY idx_user_id (user_id)
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COMMENT = '商品评价';
 
 CREATE TABLE IF NOT EXISTS order_items (
     id          BIGINT       NOT NULL AUTO_INCREMENT COMMENT '主键',

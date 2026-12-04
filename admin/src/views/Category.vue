@@ -1,29 +1,32 @@
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
-import { ElMessage } from 'element-plus'
-import { Plus, EditPen } from '@element-plus/icons-vue'
+import { computed, onMounted, ref } from 'vue'
+import { ElMessage, ElMessageBox } from 'element-plus'
+import { Delete, EditPen, Plus } from '@element-plus/icons-vue'
 import PageWrap from '../components/PageWrap.vue'
 import DataTable from '../components/DataTable.vue'
 import BaseDialog from '../components/BaseDialog.vue'
 import TableAction from '../components/TableAction.vue'
 import type { ColumnConfig } from '../components/table.types'
-import { adminCategoryList, adminCategorySave, adminCategoryStatus } from '../api'
+import { adminCategoryDelete, adminCategoryList, adminCategorySave, adminCategoryStatus } from '../api'
 
-interface CategoryRow { id?: number; name: string; icon?: string; sort?: number; status?: number }
+interface CategoryRow { id?: number; parentId?: number; name: string; icon?: string; sort?: number; status?: number }
 
 const columns: ColumnConfig[] = [
   { prop: 'id',     label: 'ID',       width: 90 },
   { prop: 'name',   label: '分类名称', minWidth: 180 },
+  { prop: 'parentId', label: '层级', width: 120, slot: 'level' },
   { prop: 'sort',   label: '排序',     width: 100 },
   { prop: 'status', label: '启用',     width: 100, slot: 'status' },
-  { label: '操作',  align: 'center',   width: 100, slot: 'ops', fixed: 'right' }
+  { label: '操作',  align: 'center',   width: 140, slot: 'ops', fixed: 'right' }
 ]
 
 const rows = ref<CategoryRow[]>([])
 const loading = ref(false)
 const dialogVisible = ref(false)
 const saving = ref(false)
-const form = ref<CategoryRow>({ name: '', icon: '', sort: 0, status: 1 })
+const form = ref<CategoryRow>({ parentId: 0, name: '', icon: '', sort: 0, status: 1 })
+const parentOptions = computed(() => rows.value.filter((r) => (r.parentId || 0) === 0))
+const parentName = (parentId?: number) => parentId ? (rows.value.find((r) => r.id === parentId)?.name || `#${parentId}`) : '一级'
 
 async function load() {
   loading.value = true
@@ -35,12 +38,12 @@ async function load() {
 }
 
 function openCreate() {
-  form.value = { name: '', icon: '', sort: 0, status: 1 }
+  form.value = { parentId: 0, name: '', icon: '', sort: 0, status: 1 }
   dialogVisible.value = true
 }
 
 function openEdit(row: CategoryRow) {
-  form.value = { ...row }
+  form.value = { ...row, parentId: row.parentId || 0 }
   dialogVisible.value = true
 }
 
@@ -69,6 +72,13 @@ async function toggle(row: CategoryRow, value: number) {
   }
 }
 
+async function remove(row: CategoryRow) {
+  await ElMessageBox.confirm(`确定删除分类「${row.name}」吗？分类下有商品或子分类时不能删除。`, '删除分类', { type: 'warning' })
+  await adminCategoryDelete(row.id as number)
+  ElMessage.success('已删除')
+  await load()
+}
+
 onMounted(load)
 </script>
 
@@ -80,18 +90,29 @@ onMounted(load)
     </template>
 
     <DataTable :columns="columns" :data="rows" :loading="loading" :show-pager="false">
+      <template #level="{ row }">
+        <el-tag v-if="row.parentId" size="small" type="info">{{ parentName(row.parentId) }}</el-tag>
+        <el-tag v-else size="small">一级</el-tag>
+      </template>
       <template #status="{ row }">
         <el-switch :model-value="row.status" :active-value="1" :inactive-value="0"
                    @change="(v: number) => toggle(row, v)" />
       </template>
       <template #ops="{ row }">
         <TableAction name="编辑" :icon="EditPen" @click="openEdit(row)" />
+        <TableAction name="删除" :icon="Delete" type="danger" @click="remove(row)" />
       </template>
     </DataTable>
 
     <BaseDialog v-model="dialogVisible" title="分类" width="460px"
                 :confirm-loading="saving" confirm-text="保存" @confirm="save">
       <el-form label-width="90px">
+        <el-form-item label="上级分类">
+          <el-select v-model="form.parentId" placeholder="一级分类" clearable>
+            <el-option label="一级分类" :value="0" />
+            <el-option v-for="p in parentOptions" :key="p.id" :label="p.name" :value="p.id as number" />
+          </el-select>
+        </el-form-item>
         <el-form-item label="名称" required><el-input v-model="form.name" /></el-form-item>
         <el-form-item label="图标地址"><el-input v-model="form.icon" placeholder="可留空" /></el-form-item>
         <el-form-item label="排序"><el-input-number v-model="form.sort" :min="0" /></el-form-item>

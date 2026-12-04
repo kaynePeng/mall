@@ -2,6 +2,7 @@ package com.mall.controller;
 
 import com.mall.common.PageResult;
 import com.mall.common.Result;
+import com.mall.dto.AdminOrderRemarkReq;
 import com.mall.dto.AdminOrderVO;
 import com.mall.dto.AdminShipReq;
 import com.mall.security.RequirePerm;
@@ -55,6 +56,20 @@ public class AdminOrderController {
     @PutMapping("/{id}/ship")
     public Result<Void> ship(@PathVariable Long id, @Valid @RequestBody AdminShipReq req) {
         adminOrderService.ship(id, req);
+        return Result.ok();
+    }
+
+    @Operation(summary = "关闭待付款订单")
+    @PutMapping("/{id}/close")
+    public Result<Void> close(@PathVariable Long id) {
+        adminOrderService.close(id);
+        return Result.ok();
+    }
+
+    @Operation(summary = "保存后台备注")
+    @PutMapping("/{id}/remark")
+    public Result<Void> remark(@PathVariable Long id, @Valid @RequestBody AdminOrderRemarkReq req) {
+        adminOrderService.remark(id, req);
         return Result.ok();
     }
 }

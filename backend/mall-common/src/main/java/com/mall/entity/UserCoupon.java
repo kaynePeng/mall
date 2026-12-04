@@ -21,6 +21,8 @@ public class UserCoupon {
     @TableId(type = IdType.AUTO)
     @Schema(description = "主键")
     private Long id;
+    @Schema(description = "券模板 id，后台发放时写入")
+    private Long templateId;
     @Schema(description = "所属用户 id")
     private Long userId;
     @Schema(description = "券名称")

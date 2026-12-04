@@ -97,6 +97,13 @@ INSERT IGNORE INTO sys_menus (id, parent_id, title, path, component, icon, perm,
 (7, 0, '订单管理', '/order', 'Order', 'Tickets', 'mall:order', 1, 15, 1),
 (8, 0, '售后管理', '/after-sale', 'AfterSale', 'RefreshLeft', 'mall:after-sale', 1, 17, 1);
 
+-- 经营看板 / 会员 / 优惠券 / 评价
+INSERT IGNORE INTO sys_menus (id, parent_id, title, path, component, icon, perm, visible, sort, status) VALUES
+(14, 0, '经营看板', '/dashboard', 'Dashboard', 'DataLine', 'mall:dashboard', 1, 5, 1),
+(11, 0, '会员管理', '/member', 'Member', 'UserFilled', 'mall:member', 1, 12, 1),
+(15, 0, '优惠券', '/coupon', 'Coupon', 'Discount', 'mall:coupon', 1, 25, 1),
+(16, 0, '评价管理', '/review', 'Review', 'ChatDotRound', 'mall:review', 1, 18, 1);
+
 INSERT IGNORE INTO sys_menus (id, parent_id, title, path, component, icon, sort, status, perm) VALUES
 (9, 4, '角色权限', '/system/role', 'system/role/index', 'Lock', 43, 1, 'system:role');
 

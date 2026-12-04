@@ -32,8 +32,10 @@ http.interceptors.response.use(
   (err) => {
     if (err.response?.status === 401) {
       localStorage.removeItem('app_token')
-      if (!location.hash.startsWith('#/login')) {
-        location.hash = '#/login'
+      // 路由是 createWebHistory（无 #），改 hash 不会跳转，只会往地址栏尾部挂个 '#'。
+      // shortcut: 按部署在根路径处理（vite base=/），改子路径部署时要同步这里。
+      if (location.pathname !== '/login') {
+        location.href = '/login'
       }
     } else {
       ElMessage.error(err.response?.data?.message || err.message || '网络异常')

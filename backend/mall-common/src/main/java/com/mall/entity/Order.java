@@ -41,6 +41,8 @@ public class Order {
     private String receiverAddress;
     @Schema(description = "买家备注")
     private String remark;
+    @Schema(description = "后台备注")
+    private String adminRemark;
     @Schema(description = "物流公司")
     private String company;
     @Schema(description = "物流单号")

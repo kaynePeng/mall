@@ -2,12 +2,12 @@
 import { computed, ref } from 'vue'
 import { onLoad, onShareAppMessage, onShareTimeline } from '@dcloudio/uni-app'
 import PriceTag from '@/components/PriceTag.vue'
-import { getGoodsDetail } from '@/api/goods'
+import { getGoodsDetail, getGoodsReviews } from '@/api/goods'
 import { addFavorite, checkFavorite, removeFavorite } from '@/api/user'
 import { useCartStore } from '@/stores/cart'
 import { getToken } from '@/utils/auth'
 import { formatSales } from '@/utils/format'
-import type { GoodsDetail, GoodsSku } from '@/api/types'
+import type { GoodsDetail, GoodsReviews, GoodsSku } from '@/api/types'
 
 const id = ref('')
 const detail = ref<GoodsDetail | null>(null)
@@ -18,6 +18,7 @@ const sheetVisible = ref(false)
 const sheetMode = ref<'cart' | 'buy'>('cart')
 const activeTab = ref<'desc' | 'params' | 'service'>('desc')
 const favorite = ref(false)
+const reviews = ref<GoodsReviews | null>(null)
 
 onLoad(async (query) => {
   id.value = (query?.id as string) || ''
@@ -30,6 +31,7 @@ onLoad(async (query) => {
     if (getToken()) {
       favorite.value = await checkFavorite(id.value).catch(() => false)
     }
+    reviews.value = await getGoodsReviews(id.value).catch(() => null)
   } catch {
     uni.showToast({ title: '商品加载失败', icon: 'none' })
   }
@@ -171,6 +173,22 @@ async function toggleFavorite() {
       <view class="row">
         <text class="row__label">服务</text>
         <text class="row__value">7 天无理由 · 正品保障</text>
+      </view>
+    </view>
+
+    <view class="card reviews-card" v-if="reviews && reviews.total">
+      <view class="reviews__head">
+        <text class="reviews__title">商品评价（{{ reviews.total }}）</text>
+        <text class="reviews__score">{{ reviews.average.toFixed(1) }} 分</text>
+      </view>
+      <view v-for="item in reviews.list.slice(0, 3)" :key="item.id" class="review">
+        <view class="review__user">
+          <image v-if="item.avatar" class="review__avatar" :src="item.avatar" mode="aspectFill" />
+          <text class="review__name">{{ item.nickname || '匿名用户' }}</text>
+          <text class="review__stars">{{ '★'.repeat(item.rating) }}</text>
+        </view>
+        <text class="review__content">{{ item.content }}</text>
+        <text v-if="item.reply" class="review__reply">商家回复：{{ item.reply }}</text>
       </view>
     </view>
 
@@ -380,6 +398,77 @@ async function toggleFavorite() {
 .page {
   padding-bottom: calc(130rpx + env(safe-area-inset-bottom));
   box-sizing: border-box;
+}
+
+.reviews-card {
+  margin: 0 $page-padding 16rpx;
+  display: flex;
+  flex-direction: column;
+  gap: 20rpx;
+}
+
+.reviews__head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+}
+
+.reviews__title {
+  font-size: 28rpx;
+  font-weight: 600;
+}
+
+.reviews__score {
+  font-size: 26rpx;
+  color: $brand-color-deep;
+}
+
+.review {
+  display: flex;
+  flex-direction: column;
+  gap: 8rpx;
+  padding-bottom: 18rpx;
+  border-bottom: 1rpx solid $border-color;
+}
+
+.review:last-child {
+  border-bottom: 0;
+  padding-bottom: 0;
+}
+
+.review__user {
+  display: flex;
+  align-items: center;
+  gap: 10rpx;
+}
+
+.review__avatar {
+  width: 40rpx;
+  height: 40rpx;
+  border-radius: 50%;
+}
+
+.review__name {
+  font-size: 24rpx;
+  color: $text-secondary;
+}
+
+.review__stars {
+  font-size: 24rpx;
+  color: $brand-color-deep;
+}
+
+.review__content {
+  font-size: 26rpx;
+  line-height: 38rpx;
+}
+
+.review__reply {
+  font-size: 24rpx;
+  color: $text-secondary;
+  background: $bg-page;
+  border-radius: $radius-sm;
+  padding: 10rpx 14rpx;
 }
 
 .tabs-card {

@@ -1,14 +1,14 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
-import { ElMessage } from 'element-plus'
-import { Plus, EditPen } from '@element-plus/icons-vue'
+import { ElMessage, ElMessageBox } from 'element-plus'
+import { Delete, EditPen, Plus } from '@element-plus/icons-vue'
 import PageWrap from '../components/PageWrap.vue'
 import DataTable from '../components/DataTable.vue'
 import BaseDialog from '../components/BaseDialog.vue'
 import TableAction from '../components/TableAction.vue'
 import RemoteSelect from '../components/RemoteSelect.vue'
 import type { ColumnConfig } from '../components/table.types'
-import { adminBannerList, adminBannerSave, adminBannerStatus, adminUpload, adminGoodsList } from '../api'
+import { adminBannerDelete, adminBannerList, adminBannerSave, adminBannerStatus, adminUpload, adminGoodsList } from '../api'
 
 interface BannerRow { id?: number; image: string; link?: string | number; sort?: number; status?: number }
 
@@ -17,7 +17,7 @@ const columns: ColumnConfig[] = [
   { prop: 'link',   label: '跳转商品', minWidth: 160, slot: 'link' },
   { prop: 'sort',   label: '排序',     width: 100 },
   { prop: 'status', label: '启用',     width: 100, slot: 'status' },
-  { label: '操作',  align: 'center',   width: 100, slot: 'ops', fixed: 'right' }
+  { label: '操作',  align: 'center',   width: 140, slot: 'ops', fixed: 'right' }
 ]
 
 const rows = ref<BannerRow[]>([])
@@ -93,6 +93,13 @@ async function toggle(row: BannerRow, value: number) {
   }
 }
 
+async function remove(row: BannerRow) {
+  await ElMessageBox.confirm('确定删除这张轮播图吗？删除后无法恢复。', '删除轮播', { type: 'warning' })
+  await adminBannerDelete(row.id as number)
+  ElMessage.success('已删除')
+  await load()
+}
+
 onMounted(async () => {
   await Promise.all([load(), loadGoodsNames()])
 })
@@ -118,6 +125,7 @@ onMounted(async () => {
       </template>
       <template #ops="{ row }">
         <TableAction name="编辑" :icon="EditPen" @click="openEdit(row)" />
+        <TableAction name="删除" :icon="Delete" type="danger" @click="remove(row)" />
       </template>
     </DataTable>
 

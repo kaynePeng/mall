@@ -68,9 +68,11 @@ export const adminGoodsDelete = (id) => http.delete(`/admin/goods/${id}`)
 export const adminCategoryList = () => http.get('/admin/category/list')
 export const adminCategorySave = (data) => http.post('/admin/category', data)
 export const adminCategoryStatus = (id, status) => http.put(`/admin/category/${id}/status`, null, { params: { status } })
+export const adminCategoryDelete = (id) => http.delete(`/admin/category/${id}`)
 export const adminBannerList = () => http.get('/admin/banner/list')
 export const adminBannerSave = (data) => http.post('/admin/banner', data)
 export const adminBannerStatus = (id, status) => http.put(`/admin/banner/${id}/status`, null, { params: { status } })
+export const adminBannerDelete = (id) => http.delete(`/admin/banner/${id}`)
 export const adminUpload = (file) => {
   const form = new FormData()
   form.append('file', file)
@@ -81,6 +83,25 @@ export const adminUpload = (file) => {
 export const adminOrderList = (params) => http.get('/admin/orders', { params })
 export const adminOrderDetail = (id) => http.get(`/admin/orders/${id}`)
 export const adminOrderShip = (id, data) => http.put(`/admin/orders/${id}/ship`, data)
+export const adminOrderClose = (id) => http.put(`/admin/orders/${id}/close`)
+export const adminOrderRemark = (id, data) => http.put(`/admin/orders/${id}/remark`, data)
+
+/* ---------- 商城管理：会员 / 优惠券 / 评价 / 看板 ---------- */
+export const adminMemberList = (params) => http.get('/admin/members', { params })
+export const adminMemberStatus = (id, status) => http.put(`/admin/members/${id}/status`, null, { params: { status } })
+
+export const adminCouponList = () => http.get('/admin/coupons')
+export const adminCouponSave = (data) => http.post('/admin/coupons', data)
+export const adminCouponStatus = (id, status) => http.put(`/admin/coupons/${id}/status`, null, { params: { status } })
+export const adminCouponDelete = (id) => http.delete(`/admin/coupons/${id}`)
+export const adminCouponIssue = (id, data = {}) => http.post(`/admin/coupons/${id}/issue`, data)
+
+export const adminReviewList = (params) => http.get('/admin/reviews', { params })
+export const adminReviewStatus = (id, status) => http.put(`/admin/reviews/${id}/status`, null, { params: { status } })
+export const adminReviewReply = (id, reply) => http.put(`/admin/reviews/${id}/reply`, { reply })
+export const adminReviewDelete = (id) => http.delete(`/admin/reviews/${id}`)
+
+export const adminDashboard = () => http.get('/admin/dashboard')
 
 export const adminAfterSaleList = (params) => http.get('/admin/after-sales', { params })
 export const adminAfterSaleDetail = (id) => http.get(`/admin/after-sales/${id}`)

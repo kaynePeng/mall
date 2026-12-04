@@ -10,6 +10,7 @@ import com.mall.security.RequirePerm;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -54,6 +55,14 @@ public class AdminCatalogController {
         return Result.ok();
     }
 
+    @RequirePerm("mall:category")
+    @Operation(summary = "删除分类")
+    @DeleteMapping("/category/{id}")
+    public Result<Void> deleteCategory(@PathVariable Long id) {
+        adminCatalogService.deleteCategory(id);
+        return Result.ok();
+    }
+
     @RequirePerm("mall:banner")
     @Operation(summary = "轮播列表（含停用）")
     @GetMapping("/banner/list")
@@ -73,6 +82,14 @@ public class AdminCatalogController {
     @PutMapping("/banner/{id}/status")
     public Result<Void> updateBannerStatus(@PathVariable Long id, @RequestParam Integer status) {
         adminCatalogService.updateBannerStatus(id, status);
+        return Result.ok();
+    }
+
+    @RequirePerm("mall:banner")
+    @Operation(summary = "删除轮播")
+    @DeleteMapping("/banner/{id}")
+    public Result<Void> deleteBanner(@PathVariable Long id) {
+        adminCatalogService.deleteBanner(id);
         return Result.ok();
     }
 }

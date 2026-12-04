@@ -82,6 +82,7 @@ export interface Coupon {
 export type OrderStatus = 'unpaid' | 'paid' | 'shipped' | 'completed' | 'closed'
 
 export interface OrderItem {
+  id: string
   goodsId: string
   skuId?: string
   spec?: string
@@ -89,6 +90,8 @@ export interface OrderItem {
   cover: string
   price: number
   quantity: number
+  /** 1 已评价 0 未评价 */
+  reviewed?: number
 }
 
 export interface Order {
@@ -114,4 +117,20 @@ export interface UserProfile {
   nickname: string
   avatar: string
   phone?: string
+}
+
+export interface ReviewItem {
+  id: string
+  nickname?: string
+  avatar?: string
+  rating: number
+  content: string
+  reply?: string
+  createdAt: string
+}
+
+export interface GoodsReviews {
+  total: number
+  average: number
+  list: ReviewItem[]
 }

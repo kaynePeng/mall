@@ -7,12 +7,16 @@ import com.mall.common.BusinessException;
 import com.mall.common.ErrorCode;
 import com.mall.common.PageResult;
 import com.mall.dto.AdminOrderItemVO;
+import com.mall.dto.AdminOrderRemarkReq;
 import com.mall.dto.AdminOrderVO;
 import com.mall.dto.AdminShipReq;
 import com.mall.entity.Order;
 import com.mall.entity.OrderItem;
+import com.mall.entity.UserCoupon;
+import com.mall.mapper.GoodsSkuMapper;
 import com.mall.mapper.OrderItemMapper;
 import com.mall.mapper.OrderMapper;
+import com.mall.mapper.UserCouponMapper;
 import com.mall.service.order.AdminOrderService;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -29,13 +33,20 @@ public class AdminOrderServiceImpl implements AdminOrderService {
 
     private static final String STATUS_PAID = "paid";
     private static final String STATUS_SHIPPED = "shipped";
+    private static final String STATUS_UNPAID = "unpaid";
+    private static final String STATUS_CLOSED = "closed";
 
     private final OrderMapper orderMapper;
     private final OrderItemMapper orderItemMapper;
+    private final GoodsSkuMapper goodsSkuMapper;
+    private final UserCouponMapper couponMapper;
 
-    public AdminOrderServiceImpl(OrderMapper orderMapper, OrderItemMapper orderItemMapper) {
+    public AdminOrderServiceImpl(OrderMapper orderMapper, OrderItemMapper orderItemMapper,
+                                 GoodsSkuMapper goodsSkuMapper, UserCouponMapper couponMapper) {
         this.orderMapper = orderMapper;
         this.orderItemMapper = orderItemMapper;
+        this.goodsSkuMapper = goodsSkuMapper;
+        this.couponMapper = couponMapper;
     }
 
     public PageResult<AdminOrderVO> page(int page, int size, String status, String keyword,
@@ -82,6 +93,42 @@ public class AdminOrderServiceImpl implements AdminOrderService {
         }
     }
 
+    @Transactional
+    public void close(Long id) {
+        Order order = requireOrder(id);
+        if (!STATUS_UNPAID.equals(order.getStatus())) {
+            throw new BusinessException(ErrorCode.ORDER_STATUS_ILLEGAL, "仅待付款订单可关闭");
+        }
+        int updated = orderMapper.update(null, new UpdateWrapper<Order>()
+                .eq("id", id)
+                .eq("status", STATUS_UNPAID)
+                .set("status", STATUS_CLOSED)
+                .set("close_time", LocalDateTime.now()));
+        if (updated == 0) {
+            throw new BusinessException(ErrorCode.ORDER_STATUS_ILLEGAL, "订单状态已变化，请刷新后重试");
+        }
+        orderItemMapper.selectList(new LambdaQueryWrapper<OrderItem>().eq(OrderItem::getOrderId, id)).forEach(item -> {
+            if (item.getSkuId() != null) {
+                goodsSkuMapper.restoreStock(item.getSkuId(), item.getQuantity());
+            }
+        });
+        UserCoupon coupon = couponMapper.selectOne(new LambdaQueryWrapper<UserCoupon>()
+                .eq(UserCoupon::getOrderId, id).eq(UserCoupon::getStatus, "used").last("limit 1"));
+        if (coupon != null) {
+            coupon.setStatus("valid");
+            coupon.setOrderId(null);
+            couponMapper.updateById(coupon);
+        }
+    }
+
+    @Transactional
+    public void remark(Long id, AdminOrderRemarkReq req) {
+        requireOrder(id);
+        orderMapper.update(null, new UpdateWrapper<Order>()
+                .eq("id", id)
+                .set("admin_remark", req.getAdminRemark() == null ? null : req.getAdminRemark().trim()));
+    }
+
     private Order requireOrder(Long id) {
         Order order = orderMapper.selectById(id);
         if (order == null) {
@@ -103,6 +150,7 @@ public class AdminOrderServiceImpl implements AdminOrderService {
         vo.setReceiverPhone(order.getReceiverPhone());
         vo.setReceiverAddress(order.getReceiverAddress());
         vo.setRemark(order.getRemark());
+        vo.setAdminRemark(order.getAdminRemark());
         vo.setTransactionId(order.getTransactionId());
         vo.setCompany(order.getCompany());
         vo.setTrackingNo(order.getTrackingNo());

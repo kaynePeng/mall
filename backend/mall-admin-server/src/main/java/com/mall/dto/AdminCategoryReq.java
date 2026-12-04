@@ -15,6 +15,9 @@ public class AdminCategoryReq {
     @NotBlank(message = "请填写分类名称")
     private String name;
 
+    @Schema(description = "父分类 id，0 或空表示一级分类")
+    private Long parentId;
+
     @Schema(description = "图标地址，可空")
     private String icon;
 

@@ -10,6 +10,9 @@ public class AdminCategoryVO {
     @Schema(description = "分类 id")
     private Long id;
 
+    @Schema(description = "父分类 id，0 表示一级分类")
+    private Long parentId;
+
     @Schema(description = "分类名称")
     private String name;
 

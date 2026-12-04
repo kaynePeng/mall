@@ -16,6 +16,7 @@ import com.mall.entity.Goods;
 import com.mall.entity.GoodsSku;
 import com.mall.entity.Order;
 import com.mall.entity.OrderItem;
+import com.mall.entity.Review;
 import com.mall.entity.UserCoupon;
 import com.mall.mapper.AddressMapper;
 import com.mall.mapper.CartMapper;
@@ -23,6 +24,7 @@ import com.mall.mapper.GoodsMapper;
 import com.mall.mapper.GoodsSkuMapper;
 import com.mall.mapper.OrderItemMapper;
 import com.mall.mapper.OrderMapper;
+import com.mall.mapper.ReviewMapper;
 import com.mall.mapper.UserCouponMapper;
 import com.mall.service.order.OrderService;
 import org.slf4j.Logger;
@@ -35,6 +37,8 @@ import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
+import java.util.stream.Collectors;
 import java.util.concurrent.ThreadLocalRandom;
 
 /**
@@ -58,13 +62,14 @@ public class OrderServiceImpl implements OrderService {
     private final AddressMapper addressMapper;
     private final UserCouponMapper couponMapper;
     private final CartMapper cartMapper;
+    private final ReviewMapper reviewMapper;
 
     @Value("${app.order.unpaid-timeout-minutes:30}")
     private long unpaidTimeoutMinutes;
 
     public OrderServiceImpl(OrderMapper orderMapper, OrderItemMapper orderItemMapper, GoodsMapper goodsMapper,
                         GoodsSkuMapper goodsSkuMapper, AddressMapper addressMapper, UserCouponMapper couponMapper,
-                        CartMapper cartMapper) {
+                        CartMapper cartMapper, ReviewMapper reviewMapper) {
         this.orderMapper = orderMapper;
         this.orderItemMapper = orderItemMapper;
         this.goodsMapper = goodsMapper;
@@ -72,6 +77,7 @@ public class OrderServiceImpl implements OrderService {
         this.addressMapper = addressMapper;
         this.couponMapper = couponMapper;
         this.cartMapper = cartMapper;
+        this.reviewMapper = reviewMapper;
     }
 
     @Transactional
@@ -292,6 +298,7 @@ public class OrderServiceImpl implements OrderService {
 
         List<OrderItemVO> list = items.stream().map(i -> {
             OrderItemVO itemVO = new OrderItemVO();
+            itemVO.setId(String.valueOf(i.getId()));
             itemVO.setGoodsId(String.valueOf(i.getGoodsId()));
             itemVO.setSkuId(i.getSkuId() == null ? null : String.valueOf(i.getSkuId()));
             itemVO.setSpec(i.getSkuSpec());
@@ -301,6 +308,12 @@ public class OrderServiceImpl implements OrderService {
             itemVO.setQuantity(i.getQuantity());
             return itemVO;
         }).toList();
+        Set<Long> reviewedIds = reviewMapper.selectList(new LambdaQueryWrapper<Review>()
+                        .in(Review::getOrderItemId,
+                                items.isEmpty() ? List.of(-1L) : items.stream().map(OrderItem::getId).toList())
+                        .select(Review::getOrderItemId))
+                .stream().map(Review::getOrderItemId).collect(Collectors.toSet());
+        list.forEach(i -> i.setReviewed(reviewedIds.contains(Long.valueOf(i.getId())) ? 1 : 0));
         vo.setItems(list);
 
         AddressVO address = new AddressVO();

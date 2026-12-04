@@ -65,6 +65,11 @@ async function cancel() {
   }
 }
 
+function goReview() {
+  if (!order.value) return
+  uni.navigateTo({ url: `/pagesOrder/review/index?orderId=${order.value.id}` })
+}
+
 function goAfterSale() {  if (!order.value) return
   uni.navigateTo({ url: `/pagesOrder/after-sale/index?orderId=${order.value.id}` })
 }
@@ -158,6 +163,7 @@ function copyTracking() {
       </template>
       <template v-else>
         <view v-if="canAfterSale" class="actions__btn" @tap="goAfterSale">申请售后</view>
+        <view v-if="order.status === 'completed'" class="actions__btn" @tap="goReview">评价商品</view>
         <view v-if="order.status === 'shipped'" class="actions__btn actions__btn--primary" @tap="onConfirmReceipt">确认收货</view>
         <view v-if="order.status === 'completed' || order.status === 'closed'" class="actions__btn" @tap="buyAgain">再次购买</view>
       </template>

@@ -1,0 +1,93 @@
+package com.mall.service.dashboard.impl;
+
+import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.mall.dto.AdminDashboardVO;
+import com.mall.dto.AdminOrderVO;
+import com.mall.dto.AdminSalesDayVO;
+import com.mall.entity.AfterSale;
+import com.mall.entity.Goods;
+import com.mall.entity.Order;
+import com.mall.entity.User;
+import com.mall.mapper.AfterSaleMapper;
+import com.mall.mapper.GoodsMapper;
+import com.mall.mapper.OrderMapper;
+import com.mall.mapper.UserMapper;
+import com.mall.service.dashboard.AdminDashboardService;
+import org.springframework.stereotype.Service;
+
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
+
+@Service
+public class AdminDashboardServiceImpl implements AdminDashboardService {
+
+    private static final List<String> PAID_STATUSES = List.of("paid", "shipped", "completed");
+
+    private final OrderMapper orderMapper;
+    private final AfterSaleMapper afterSaleMapper;
+    private final UserMapper userMapper;
+    private final GoodsMapper goodsMapper;
+
+    public AdminDashboardServiceImpl(OrderMapper orderMapper, AfterSaleMapper afterSaleMapper,
+                                     UserMapper userMapper, GoodsMapper goodsMapper) {
+        this.orderMapper = orderMapper;
+        this.afterSaleMapper = afterSaleMapper;
+        this.userMapper = userMapper;
+        this.goodsMapper = goodsMapper;
+    }
+
+    public AdminDashboardVO overview() {
+        LocalDateTime todayStart = LocalDate.now().atStartOfDay();
+        List<Order> todayPaid = orderMapper.selectList(new LambdaQueryWrapper<Order>()
+                .in(Order::getStatus, PAID_STATUSES)
+                .ge(Order::getPayTime, todayStart));
+        AdminDashboardVO vo = new AdminDashboardVO();
+        vo.setTodayOrderCount((long) todayPaid.size());
+        vo.setTodayAmount(todayPaid.stream().mapToLong(o -> o.getPayAmount() == null ? 0 : o.getPayAmount()).sum());
+        vo.setPendingShipCount(orderMapper.selectCount(new LambdaQueryWrapper<Order>()
+                .eq(Order::getStatus, "paid")));
+        vo.setPendingAfterSaleCount(afterSaleMapper.selectCount(new LambdaQueryWrapper<AfterSale>()
+                .eq(AfterSale::getStatus, "pending")));
+        vo.setMemberCount(userMapper.selectCount(new LambdaQueryWrapper<User>()));
+        vo.setGoodsCount(goodsMapper.selectCount(new LambdaQueryWrapper<Goods>().eq(Goods::getStatus, 1)));
+
+        LocalDate trendStart = LocalDate.now().minusDays(6);
+        List<Order> trendOrders = orderMapper.selectList(new LambdaQueryWrapper<Order>()
+                .in(Order::getStatus, PAID_STATUSES)
+                .ge(Order::getPayTime, trendStart.atStartOfDay()));
+        Map<LocalDate, List<Order>> byDay = trendOrders.stream()
+                .filter(o -> o.getPayTime() != null)
+                .collect(Collectors.groupingBy(o -> o.getPayTime().toLocalDate()));
+        List<AdminSalesDayVO> trend = new ArrayList<>();
+        for (int i = 0; i < 7; i++) {
+            LocalDate day = trendStart.plusDays(i);
+            List<Order> rows = byDay.getOrDefault(day, List.of());
+            AdminSalesDayVO item = new AdminSalesDayVO();
+            item.setDate(day);
+            item.setOrderCount((long) rows.size());
+            item.setAmount(rows.stream().mapToLong(o -> o.getPayAmount() == null ? 0 : o.getPayAmount()).sum());
+            trend.add(item);
+        }
+        vo.setTrend(trend);
+
+        vo.setRecentOrders(orderMapper.selectList(new LambdaQueryWrapper<Order>()
+                        .orderByDesc(Order::getId).last("limit 8"))
+                .stream().map(this::toOrderVO).toList());
+        return vo;
+    }
+
+    private AdminOrderVO toOrderVO(Order order) {
+        AdminOrderVO vo = new AdminOrderVO();
+        vo.setId(String.valueOf(order.getId()));
+        vo.setOrderNo(order.getOrderNo());
+        vo.setStatus(order.getStatus());
+        vo.setPayAmount(order.getPayAmount());
+        vo.setReceiverName(order.getReceiverName());
+        vo.setCreateTime(order.getCreateTime());
+        return vo;
+    }
+}

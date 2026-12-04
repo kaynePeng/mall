@@ -1,0 +1,24 @@
+package com.mall.dto;
+
+import io.swagger.v3.oas.annotations.media.Schema;
+import lombok.Data;
+
+import java.time.LocalDateTime;
+
+@Schema(description = "后台会员信息")
+@Data
+public class AdminMemberVO {
+
+    @Schema(description = "用户 id")
+    private Long id;
+    @Schema(description = "昵称")
+    private String nickname;
+    @Schema(description = "手机号")
+    private String phone;
+    @Schema(description = "头像")
+    private String avatar;
+    @Schema(description = "状态：1 正常 0 停用")
+    private Integer status;
+    @Schema(description = "注册时间")
+    private LocalDateTime createdAt;
+}

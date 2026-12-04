@@ -1,10 +1,10 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
-import { ElMessage } from 'element-plus'
+import { ElMessage, ElMessageBox } from 'element-plus'
 import { Search } from '@element-plus/icons-vue'
 import PageWrap from '../components/PageWrap.vue'
 import { DEFAULT_PAGE_SIZE } from '../utils/constants'
-import { adminOrderDetail, adminOrderList, adminOrderShip } from '../api'
+import { adminOrderClose, adminOrderDetail, adminOrderList, adminOrderRemark, adminOrderShip } from '../api'
 
 interface OrderItem {
   goodsId: string
@@ -28,6 +28,7 @@ interface OrderRow {
   receiverPhone: string
   receiverAddress: string
   remark?: string
+  adminRemark?: string
   transactionId?: string
   company?: string
   trackingNo?: string
@@ -141,6 +142,26 @@ async function submitShip() {
   }
 }
 
+async function closeOrder(row: OrderRow) {
+  const ok = await ElMessageBox.confirm(
+    '关闭后会释放库存和优惠券，且无法恢复。确定关闭该待付款订单吗？',
+    '关闭订单',
+    { type: 'warning' }
+  ).then(() => true).catch(() => false)
+  if (!ok) return
+  await adminOrderClose(row.id)
+  ElMessage.success('订单已关闭')
+  await load()
+  if (currentOrder.value?.id === row.id) currentOrder.value = await adminOrderDetail(row.id)
+}
+
+async function saveRemark() {
+  if (!currentOrder.value) return
+  await adminOrderRemark(currentOrder.value.id, { adminRemark: currentOrder.value.adminRemark || '' })
+  ElMessage.success('备注已保存')
+  await load()
+}
+
 onMounted(load)
 </script>
 
@@ -191,10 +212,11 @@ onMounted(load)
         </template>
       </el-table-column>
       <el-table-column prop="createTime" label="下单时间" width="180" />
-      <el-table-column label="操作" width="150" fixed="right">
+      <el-table-column label="操作" width="200" fixed="right">
         <template #default="{ row }">
           <el-button link type="primary" @click="openDetail(row)">详情</el-button>
           <el-button v-if="row.status === 'paid'" link type="success" @click="openShip(row)">发货</el-button>
+          <el-button v-if="row.status === 'unpaid'" link type="danger" @click="closeOrder(row)">关闭</el-button>
         </template>
       </el-table-column>
     </el-table>
@@ -223,6 +245,11 @@ onMounted(load)
             <el-descriptions-item label="电话">{{ currentOrder.receiverPhone }}</el-descriptions-item>
             <el-descriptions-item label="地址" :span="2">{{ currentOrder.receiverAddress }}</el-descriptions-item>
             <el-descriptions-item label="买家备注" :span="2">{{ currentOrder.remark || '无' }}</el-descriptions-item>
+            <el-descriptions-item label="后台备注" :span="2">
+              <el-input v-model="currentOrder.adminRemark" maxlength="255" placeholder="内部备注，用户不可见">
+                <template #append><el-button @click="saveRemark">保存</el-button></template>
+              </el-input>
+            </el-descriptions-item>
             <el-descriptions-item label="下单时间">{{ currentOrder.createTime }}</el-descriptions-item>
             <el-descriptions-item label="支付时间">{{ currentOrder.payTime || '-' }}</el-descriptions-item>
             <el-descriptions-item label="支付交易号" :span="2">{{ currentOrder.transactionId || '-' }}</el-descriptions-item>

@@ -48,6 +48,7 @@
         { "path": "confirm/index", "style": { "navigationBarTitleText": "确认订单" } },
         { "path": "list/index", "style": { "navigationBarTitleText": "我的订单" } },
         { "path": "detail/index", "style": { "navigationBarTitleText": "订单详情" } },
+        { "path": "review/index", "style": { "navigationBarTitleText": "商品评价" } },
         { "path": "after-sale/index", "style": { "navigationBarTitleText": "申请售后" } },
         { "path": "after-sale/list/index", "style": { "navigationBarTitleText": "我的售后" } },
         { "path": "after-sale/detail/index", "style": { "navigationBarTitleText": "售后详情" } }

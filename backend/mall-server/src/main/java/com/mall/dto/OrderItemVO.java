@@ -7,6 +7,9 @@ import lombok.Data;
 @Data
 public class OrderItemVO {
 
+    @Schema(description = "订单行 id")
+    private String id;
+
     @Schema(description = "商品 id")
     private String goodsId;
 
@@ -27,4 +30,7 @@ public class OrderItemVO {
 
     @Schema(description = "数量")
     private Integer quantity;
+
+    @Schema(description = "是否已评价：1 是 0 否")
+    private Integer reviewed;
 }

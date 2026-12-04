@@ -1,5 +1,5 @@
 import { http } from '@/utils/request'
-import type { Banner, Category, Goods, GoodsDetail, PageResult } from './types'
+import type { Banner, Category, Goods, GoodsDetail, GoodsReviews, PageResult } from './types'
 
 export function getBannerList() {
   return http.get<Banner[]>('/home/banners')
@@ -24,4 +24,8 @@ export function getGoodsList(params: {
 
 export function getGoodsDetail(id: string) {
   return http.get<GoodsDetail>(`/goods/${id}`)
+}
+
+export function getGoodsReviews(id: string) {
+  return http.get<GoodsReviews>(`/goods/${id}/reviews`)
 }

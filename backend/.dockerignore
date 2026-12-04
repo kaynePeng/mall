@@ -1,0 +1,9 @@
+target
+**/target
+*.log
+log
+.idea
+*.iml
+.git
+.gitignore
+docs

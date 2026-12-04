@@ -89,7 +89,9 @@ C 端主链路：浏览 → 搜索 → 加购 → 选券 / 积分抵扣 → 下�
 
 ```
 mall/
-├─ frontend/            # uni-app 前端（小程序 + H5），H5 端口 5174
+├─ docker-compose.yml   # 一键部署：MySQL / MinIO / 两个后端 / H5 / 后台
+├─ .env.example         # 端口、口令的可选覆盖项
+├─ frontend/            # uni-app 前端（小程序 + H5），H5 端口 5174；含 Dockerfile + nginx.conf
 │  └─ src/
 │     ├─ api/           # 接口层，按业务域拆分（goods/cart/order/user/pay/seckill/review）
 │     ├─ components/    # NavBar / PriceTag / GoodsCard / EmptyState
@@ -100,8 +102,8 @@ mall/
 │     ├─ platform/      # 多端差异隔离（登录、支付、分享）
 │     ├─ stores/        # Pinia
 │     └─ pages.json     # 页面与分包配置
-├─ admin/               # 管理后台前端（Vue3 + Element Plus），端口 5175
-├─ backend/             # Maven 父工程
+├─ admin/               # 管理后台前端（Vue3 + Element Plus），端口 5175；含 Dockerfile + nginx.conf
+├─ backend/             # Maven 父工程；Dockerfile 两阶段构建两个服务镜像
 │  ├─ mall-common/      # Result/异常、entity、mapper、JWT、审计
 │  ├─ mall-server/      # 商城服务 8080，负责建表与种子
 │  └─ mall-admin-server/# 管理后台服务 8081
@@ -155,6 +157,51 @@ npm run dev             # http://localhost:5175
 | 后台接口 | http://localhost:8081 | `/api/admin/**` |
 
 H5 登录：手机号 + 验证码，任意 11 位手机号首次登录会自动建号；dev 环境固定验证码 `123456`（登录页会自动填入）。dev 环境另有 `POST /api/auth/login/dev` 联调登录。种子数据里的会员、订单、优惠券挂在演示用户上，登录后看到空数据属正常。
+
+## Docker 一键部署
+
+整栈 6 个容器（MySQL、MinIO、商城服务、后台服务、H5、运营后台），本机不需要装 JDK / Maven / Node。
+
+```powershell
+docker compose up -d --build
+```
+
+首次会下载 Maven 依赖、构建两个前端，约 10 分钟；Maven 本地仓库已挂成 BuildKit cache，之后改代码重建只剩编译。日常 `docker compose up -d` 秒级起停。
+
+**镜像**：后端一个 Dockerfile 两个阶段，Maven 只编译一次，产出两个「一个镜像只跑一个 jar」的镜像；两个前端各一个镜像，自带 nginx。
+
+| 镜像 | 内容 | 说明 |
+| --- | --- | --- |
+| `mall-server:latest` | 商城服务 | 监听 8080，只经 H5 的 nginx 对外 |
+| `mall-admin-server:latest` | 后台服务 | 监听 8081，等商城服务 healthy 后才起（建表在商城服务） |
+| `mall-h5:latest` | H5 静态站 | nginx 反代 `/api` 与 `/minio/` |
+| `mall-admin-web:latest` | 运营后台 | 同上，反代到 8081 |
+
+**访问地址**
+
+| 端 | 地址 | 说明 |
+| --- | --- | --- |
+| 商城 H5 | http://localhost:8088 | history 路由，深链接可直接刷新 |
+| 运营后台 | http://localhost:8089 | `admin` / `admin123` |
+| MinIO 控制台 | http://localhost:9003 | `admin` / `Admin@123456` |
+| MySQL | 127.0.0.1:3307 | root / root，库 `mall` |
+
+端口刻意避开了本机常见的 3306 / 9000，可与本地开发容器共存；要改就复制 `.env.example` 为 `.env` 再调。素材地址由 `MINIO_PUBLIC_BASE_URL` 决定（默认走 H5 的 `/minio/` 反代），换成局域网 IP 或域名时改这一项，否则手机 / 别的机器看不到图片。
+
+**几个实现细节（排查时用得上）**
+
+- **进程信号**：`ENTRYPOINT ["sh","-c","exec java $JAVA_OPTS -jar ..."]`，`exec` 让 java 顶替 sh 成为 PID 1，`docker stop` 的 SIGTERM 能到 JVM，实测 0.4 秒完成 Spring 优雅关闭；不写 `exec` 会干等 10 秒再被 SIGKILL。
+- **堆大小**：两个服务默认 `-Xmx768m` / `-Xmx384m`，容器没有设 `mem_limit`。要调就在 compose 的 `environment` 里覆盖 `JAVA_OPTS`，不用重建镜像；如果同时加了 `mem_limit`，堆要留出约 25% 余量给元空间和线程栈，否则会被内核 OOM killer 直接杀死（`ExitCode 137`，日志里没有任何 Java 异常）。
+- **反向代理**：两个 nginx 都用 `resolver 127.0.0.11` 按请求解析上游，后端容器重建换 IP 也不会 502；`/minio/` 那段 `set` 必须写在 `rewrite ... break` 前面，否则变量为空会报 `invalid URL prefix`。
+- **MinIO 镜像**：Docker Hub 的 `minio/minio` 在国内镜像站常拉不到，默认用 quay 的固定 tag，可用 `MINIO_IMAGE` 覆盖。
+
+```powershell
+docker compose logs -f mall-server   # 看建表与种子日志
+docker compose down                  # 停栈，保留数据卷
+docker compose down -v               # 连同 MySQL / MinIO 数据一起删
+```
+
+注意：这是**演示与联调栈**，跑的是 dev profile（开放 `/api/auth/login/dev`、短信固定 `123456`、默认管理员口令 `admin123`）。种子数据里的商品图指向 `127.0.0.1:9000` 且对象不在新数据卷里，图片会 404 —— 用后台「素材上传」重传，或把现有 MinIO 素材导入后统一 `MINIO_PUBLIC_BASE_URL`。真上生产要换密钥、关 dev 开关、加 HTTPS 与网关限流。
 
 ## 常用命令
 

@@ -1,0 +1,145 @@
+package com.mall.service.system.impl;
+
+import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.core.toolkit.Wrappers;
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.mall.common.BusinessException;
+import com.mall.common.ErrorCode;
+import com.mall.common.PageResult;
+import com.mall.dto.AdminAccountReq;
+import com.mall.dto.AdminAccountVO;
+import com.mall.entity.SysAdmin;
+import com.mall.entity.SysAdminRole;
+import com.mall.entity.SysRole;
+import com.mall.mapper.SysAdminMapper;
+import com.mall.mapper.SysAdminRoleMapper;
+import com.mall.mapper.SysRoleMapper;
+import com.mall.security.AdminContext;
+import com.mall.service.auth.PasswordHasher;
+import com.mall.service.system.AdminAccountService;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.time.format.DateTimeFormatter;
+import java.util.List;
+
+/**
+ * 管理后台账号维护。口令沿用 PasswordHasher 的 PBKDF2 摘要，不另起一套；
+ * 角色关系存 sys_admin_roles（一个账号可挂多个角色，不挂即超级管理员）。
+ */
+@Service
+public class AdminAccountServiceImpl implements AdminAccountService {
+
+    private static final DateTimeFormatter TIME_FMT = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
+
+    private final SysAdminMapper adminMapper;
+    private final SysAdminRoleMapper adminRoleMapper;
+    private final SysRoleMapper roleMapper;
+
+    public AdminAccountServiceImpl(SysAdminMapper adminMapper, SysAdminRoleMapper adminRoleMapper,
+                               SysRoleMapper roleMapper) {
+        this.adminMapper = adminMapper;
+        this.adminRoleMapper = adminRoleMapper;
+        this.roleMapper = roleMapper;
+    }
+
+    public PageResult<AdminAccountVO> page(long page, long pageSize, String keyword) {
+        LambdaQueryWrapper<SysAdmin> w = new LambdaQueryWrapper<SysAdmin>()
+                .and(keyword != null && !keyword.isBlank(),
+                        q -> q.like(SysAdmin::getUsername, keyword).or().like(SysAdmin::getRealName, keyword))
+                .orderByAsc(SysAdmin::getId);
+        Page<SysAdmin> p = adminMapper.selectPage(new Page<>(page, pageSize), w);
+        List<AdminAccountVO> list = p.getRecords().stream().map(this::toVO).toList();
+        return PageResult.of(p.getTotal(), page, pageSize, list);
+    }
+
+    @Transactional
+    public Long save(AdminAccountReq req) {
+        boolean creating = req.getId() == null;
+        if (creating && (req.getPassword() == null || req.getPassword().isBlank())) {
+            throw new BusinessException(ErrorCode.BAD_REQUEST, "新增账号必须设置口令");
+        }
+        if (adminMapper.selectCount(new LambdaQueryWrapper<SysAdmin>()
+                .eq(SysAdmin::getUsername, req.getUsername())
+                .ne(!creating, SysAdmin::getId, req.getId())) > 0) {
+            throw new BusinessException(ErrorCode.CONFLICT, "登录名已存在");
+        }
+        SysAdmin admin = creating ? new SysAdmin() : requireAdmin(req.getId());
+        admin.setUsername(req.getUsername());
+        admin.setRealName(req.getRealName());
+        if (req.getStatus() != null) {
+            admin.setStatus(req.getStatus());
+        } else if (creating) {
+            admin.setStatus(1);
+        }
+        if (req.getPassword() != null && !req.getPassword().isBlank()) {
+            admin.setPassword(PasswordHasher.hash(req.getPassword()));
+        }
+        if (creating) {
+            adminMapper.insert(admin);
+        } else {
+            adminMapper.updateById(admin);
+        }
+        if (req.getRoleIds() != null) {
+            replaceRoles(admin.getId(), req.getRoleIds());
+        }
+        return admin.getId();
+    }
+
+    public void delete(Long id) {
+        if (id.equals(AdminContext.require())) {
+            throw new BusinessException(ErrorCode.CONFLICT, "不能删除当前登录的账号");
+        }
+        SysAdmin admin = requireAdmin(id);
+        if (admin.getStatus() != null && admin.getStatus() == 1) {
+            // shortcut: 只拦「删掉后一个可用账号都没有」的情况，多管理员场景不做角色隔离
+            long active = adminMapper.selectCount(new LambdaQueryWrapper<SysAdmin>().eq(SysAdmin::getStatus, 1));
+            if (active <= 1) {
+                throw new BusinessException(ErrorCode.CONFLICT, "至少要保留一个可用账号");
+            }
+        }
+        adminMapper.deleteById(id);
+        adminRoleMapper.selectList(Wrappers.<SysAdminRole>lambdaQuery().eq(SysAdminRole::getAdminId, id))
+                .forEach(r -> adminRoleMapper.deleteById(r.getId()));
+    }
+
+    /** 覆盖式替换角色：先清旧关系再按新列表写入，只接受库里存在的角色 id */
+    private void replaceRoles(Long adminId, List<Long> roleIds) {
+        adminRoleMapper.selectList(Wrappers.<SysAdminRole>lambdaQuery().eq(SysAdminRole::getAdminId, adminId))
+                .forEach(r -> adminRoleMapper.deleteById(r.getId()));
+        if (roleIds.isEmpty()) {
+            return;
+        }
+        List<Long> validIds = roleMapper.selectBatchIds(roleIds).stream().map(SysRole::getId).toList();
+        for (Long roleId : roleIds) {
+            if (!validIds.contains(roleId)) {
+                continue;
+            }
+            SysAdminRole rel = new SysAdminRole();
+            rel.setAdminId(adminId);
+            rel.setRoleId(roleId);
+            adminRoleMapper.insert(rel);
+        }
+    }
+
+    private SysAdmin requireAdmin(Long id) {
+        SysAdmin admin = id == null ? null : adminMapper.selectById(id);
+        if (admin == null) {
+            throw new BusinessException(ErrorCode.NOT_FOUND, "账号不存在");
+        }
+        return admin;
+    }
+
+    private AdminAccountVO toVO(SysAdmin admin) {
+        AdminAccountVO vo = new AdminAccountVO();
+        vo.setId(admin.getId());
+        vo.setUsername(admin.getUsername());
+        vo.setRealName(admin.getRealName());
+        vo.setStatus(admin.getStatus());
+        vo.setRoleIds(adminRoleMapper.selectList(Wrappers.<SysAdminRole>lambdaQuery()
+                        .eq(SysAdminRole::getAdminId, admin.getId()))
+                .stream().map(SysAdminRole::getRoleId).toList());
+        vo.setCreatedAt(admin.getCreateTime() == null ? null : admin.getCreateTime().format(TIME_FMT));
+        return vo;
+    }
+}

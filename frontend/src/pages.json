@@ -1,0 +1,128 @@
+{
+  "easycom": {
+    "autoscan": true
+  },
+  "pages": [
+    {
+      "path": "pages/home/index",
+      "style": {
+        "navigationStyle": "custom",
+        "navigationBarTitleText": "康康集市",
+        "enablePullDownRefresh": true
+      }
+    },
+    {
+      "path": "pages/category/index",
+      "style": {
+        "navigationStyle": "custom",
+        "navigationBarTitleText": "分类"
+      }
+    },
+    {
+      "path": "pages/cart/index",
+      "style": {
+        "navigationStyle": "custom",
+        "navigationBarTitleText": "购物车"
+      }
+    },
+    {
+      "path": "pages/user/index",
+      "style": {
+        "navigationStyle": "custom",
+        "navigationBarTitleText": "我的"
+      }
+    }
+  ],
+  "subPackages": [
+    {
+      "root": "pagesGoods",
+      "pages": [
+        { "path": "list/index", "style": { "navigationBarTitleText": "商品列表" } },
+        { "path": "detail/index", "style": { "navigationBarTitleText": "商品详情" } },
+        { "path": "search/index", "style": { "navigationBarTitleText": "搜索" } }
+      ]
+    },
+    {
+      "root": "pagesOrder",
+      "pages": [
+        { "path": "confirm/index", "style": { "navigationBarTitleText": "确认订单" } },
+        { "path": "list/index", "style": { "navigationBarTitleText": "我的订单" } },
+        { "path": "detail/index", "style": { "navigationBarTitleText": "订单详情" } },
+        { "path": "after-sale/index", "style": { "navigationBarTitleText": "申请售后" } },
+        { "path": "after-sale/list/index", "style": { "navigationBarTitleText": "我的售后" } },
+        { "path": "after-sale/detail/index", "style": { "navigationBarTitleText": "售后详情" } }
+      ]
+    },
+    {
+      "root": "pagesUser",
+      "pages": [
+        { "path": "login/index", "style": { "navigationStyle": "custom", "navigationBarTitleText": "登录" } },
+        { "path": "address/index", "style": { "navigationBarTitleText": "收货地址" } },
+        { "path": "address-edit/index", "style": { "navigationBarTitleText": "编辑地址" } },
+        { "path": "coupon/index", "style": { "navigationBarTitleText": "我的优惠券" } },
+        { "path": "favorite/index", "style": { "navigationBarTitleText": "我的收藏" } }
+      ]
+    }
+  ],
+  "preloadRule": {
+    "pages/home/index": {
+      "network": "all",
+      "packages": ["pagesGoods"]
+    },
+    "pages/cart/index": {
+      "network": "all",
+      "packages": ["pagesOrder"]
+    }
+  },
+  "globalStyle": {
+    "navigationBarTextStyle": "black",
+    "navigationBarTitleText": "康康集市",
+    "navigationBarBackgroundColor": "#FFFFFF",
+    "backgroundColor": "#F5F5F5",
+    // #ifdef H5
+    "rpxCalcMaxDeviceWidth": 750,
+    "rpxCalcBaseDeviceWidth": 750
+    // #endif
+  },
+  "tabBar": {
+    "color": "#8A8F99",
+    "selectedColor": "#FF327E",
+    "backgroundColor": "#FFFFFF",
+    "borderStyle": "black",
+    "list": [
+      {
+        "pagePath": "pages/home/index",
+        "text": "首页",
+        "iconPath": "static/tabbar/home.png",
+        "selectedIconPath": "static/tabbar/home-active.png"
+      },
+      {
+        "pagePath": "pages/category/index",
+        "text": "分类",
+        "iconPath": "static/tabbar/category.png",
+        "selectedIconPath": "static/tabbar/category-active.png"
+      },
+      {
+        "pagePath": "pages/cart/index",
+        "text": "购物车",
+        "iconPath": "static/tabbar/cart.png",
+        "selectedIconPath": "static/tabbar/cart-active.png"
+      },
+      {
+        "pagePath": "pages/user/index",
+        "text": "我的",
+        "iconPath": "static/tabbar/user.png",
+        "selectedIconPath": "static/tabbar/user-active.png"
+      }
+    ]
+  },
+  "h5": {
+    "title": "康康集市",
+    "router": {
+      "mode": "history",
+      "base": "/"
+    }
+  }
+}
+
+

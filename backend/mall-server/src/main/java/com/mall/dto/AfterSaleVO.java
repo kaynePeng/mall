@@ -1,0 +1,44 @@
+package com.mall.dto;
+
+import io.swagger.v3.oas.annotations.media.Schema;
+import lombok.Data;
+
+import java.time.LocalDateTime;
+
+@Schema(description = "售后单")
+@Data
+public class AfterSaleVO {
+
+    @Schema(description = "售后单 id")
+    private String id;
+    @Schema(description = "售后单号")
+    private String afterSaleNo;
+    @Schema(description = "订单 id")
+    private String orderId;
+    @Schema(description = "订单号")
+    private String orderNo;
+    @Schema(description = "订单状态")
+    private String orderStatus;
+    @Schema(description = "类型：refund_only/return_refund")
+    private String type;
+    @Schema(description = "原因编码")
+    private String reason;
+    @Schema(description = "补充描述")
+    private String description;
+    @Schema(description = "凭证图，逗号分隔")
+    private String images;
+    @Schema(description = "退款金额（分）")
+    private Integer amount;
+    @Schema(description = "状态：pending/approved/rejected/returned/refunded")
+    private String status;
+    @Schema(description = "审核备注")
+    private String auditRemark;
+    @Schema(description = "审核时间")
+    private LocalDateTime auditTime;
+    @Schema(description = "确认收到退货时间")
+    private LocalDateTime returnTime;
+    @Schema(description = "登记退款时间")
+    private LocalDateTime refundTime;
+    @Schema(description = "申请时间")
+    private LocalDateTime createTime;
+}

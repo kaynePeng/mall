@@ -1,0 +1,52 @@
+/* 表格一屏容器（全局通用）
+ *
+ * 用法：PageWrap 内先放工具区（标题/查询条件/按钮，可选，占自然高度），
+ *       再放 <div class="table-screen"><el-table height="100%">…</el-table></div>。
+ *
+ * 原理：
+ * - 利用 CSS :has() 精确匹配——只有当 PageWrap 里存在 .table-screen 时，
+ *   该页才自动成为"一页屏高度链"（容器占满主区高度、body 变 flex 纵向），
+ *   其他不包含 .table-screen 的页面完全不受影响；
+ * - .table-screen 占满剩余高度，el-table 在内部滚动（整页不滚动），
+ *   顶部加查询条件时无需调整任何数值（表格自动让位）。
+ *
+ * 约定：
+ * - el-table 必须带 height="100%" 属性，Element Plus 才会触发内部滚动；
+ * - 分页条（el-pagination）放在 .table-screen 外面（表格下方），固定底部；
+ * - 分页表格如不希望出现内部滚动条，可不套本容器（表格自适应高度 + 分页 + 整页滚动）。
+ */
+/* .page-view 是 MainLayout 里 router-view 的包装层，默认没有高度。
+   高度链必须在这一层打通：否则 .page-wrap 的 height:100% 相对「auto 高度」解析等于没设，
+   页面会按内容自然高度撑开，把 .main 撑出滚动条（表格页尤其明显）。 */
+.page-view:has(.table-screen) {
+  height: 100%;
+}
+.page-wrap:has(.table-screen) {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+}
+.page-wrap:has(.table-screen) > .page-wrap-body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.table-screen {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.table-screen .el-table { height: 100%; }
+.table-screen .el-table__inner-wrapper { height: 100%; }
+
+/* 统一组件 DataTable（内部多一层 .table-wrap）支持：分页在 .table-wrap 内，自动固定底部 */
+.table-screen .table-wrap { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.table-screen .table-wrap .table-scroll { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+
+/* 左右分栏布局（左侧列表 + 右侧卡片）支持：el-row/el-col/el-card 高度链 */
+.table-screen .el-row { height: 100%; }
+.table-screen .el-row .el-col { height: 100%; display: flex; flex-direction: column; }
+.table-screen .el-row .el-col > .el-card { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.table-screen .el-row .el-col > .el-card > .el-card__body { flex: 1; min-height: 0; display: flex; flex-direction: column; }

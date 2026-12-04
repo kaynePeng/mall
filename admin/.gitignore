@@ -1,0 +1,21 @@
+# 依赖
+node_modules/
+
+# 构建产物
+dist/
+dist-ssr/
+
+# 日志
+*.log
+
+# 编辑器 / 系统文件
+.idea/
+.vscode/
+.DS_Store
+
+# 本地环境
+*.local
+
+# 大屏免登录预览沙箱（只在本机跑 vite 用，不进仓库）
+sandbox/
+vite.config.ts.timestamp-*

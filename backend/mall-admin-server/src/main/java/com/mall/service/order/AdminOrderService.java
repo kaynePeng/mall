@@ -1,0 +1,17 @@
+package com.mall.service.order;
+
+import com.mall.common.PageResult;
+import com.mall.dto.AdminOrderVO;
+import com.mall.dto.AdminShipReq;
+
+import java.time.LocalDate;
+
+public interface AdminOrderService {
+
+    PageResult<AdminOrderVO> page(int page, int size, String status, String keyword,
+                                  LocalDate startDate, LocalDate endDate);
+
+    AdminOrderVO detail(Long id);
+
+    void ship(Long id, AdminShipReq req);
+}

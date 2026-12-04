@@ -1,0 +1,317 @@
+package com.mall.service.order.impl;
+
+import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.mall.common.BusinessException;
+import com.mall.common.ErrorCode;
+import com.mall.common.PageResult;
+import com.mall.dto.AddressVO;
+import com.mall.dto.OrderCreateReq;
+import com.mall.dto.OrderItemReq;
+import com.mall.dto.OrderItemVO;
+import com.mall.dto.OrderVO;
+import com.mall.entity.Address;
+import com.mall.entity.Cart;
+import com.mall.entity.Goods;
+import com.mall.entity.GoodsSku;
+import com.mall.entity.Order;
+import com.mall.entity.OrderItem;
+import com.mall.entity.UserCoupon;
+import com.mall.mapper.AddressMapper;
+import com.mall.mapper.CartMapper;
+import com.mall.mapper.GoodsMapper;
+import com.mall.mapper.GoodsSkuMapper;
+import com.mall.mapper.OrderItemMapper;
+import com.mall.mapper.OrderMapper;
+import com.mall.mapper.UserCouponMapper;
+import com.mall.service.order.OrderService;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.ThreadLocalRandom;
+
+/**
+ * 订单域：金额与库存一律服务端计算，状态只允许经本类的方法流转。
+ */
+@Service
+public class OrderServiceImpl implements OrderService {
+
+    private static final Logger log = LoggerFactory.getLogger(OrderServiceImpl.class);
+    private static final DateTimeFormatter NO_FORMAT = DateTimeFormatter.ofPattern("yyyyMMddHHmmss");
+    private static final String STATUS_UNPAID = "unpaid";
+    private static final String STATUS_PAID = "paid";
+    private static final String STATUS_SHIPPED = "shipped";
+    private static final String STATUS_COMPLETED = "completed";
+    private static final String STATUS_CLOSED = "closed";
+
+    private final OrderMapper orderMapper;
+    private final OrderItemMapper orderItemMapper;
+    private final GoodsMapper goodsMapper;
+    private final GoodsSkuMapper goodsSkuMapper;
+    private final AddressMapper addressMapper;
+    private final UserCouponMapper couponMapper;
+    private final CartMapper cartMapper;
+
+    @Value("${app.order.unpaid-timeout-minutes:30}")
+    private long unpaidTimeoutMinutes;
+
+    public OrderServiceImpl(OrderMapper orderMapper, OrderItemMapper orderItemMapper, GoodsMapper goodsMapper,
+                        GoodsSkuMapper goodsSkuMapper, AddressMapper addressMapper, UserCouponMapper couponMapper,
+                        CartMapper cartMapper) {
+        this.orderMapper = orderMapper;
+        this.orderItemMapper = orderItemMapper;
+        this.goodsMapper = goodsMapper;
+        this.goodsSkuMapper = goodsSkuMapper;
+        this.addressMapper = addressMapper;
+        this.couponMapper = couponMapper;
+        this.cartMapper = cartMapper;
+    }
+
+    @Transactional
+    public OrderVO create(Long userId, OrderCreateReq req) {
+        Address address = addressMapper.selectById(req.getAddressId());
+        if (address == null || !address.getUserId().equals(userId)) {
+            throw new BusinessException(ErrorCode.ORDER_ADDRESS_REQUIRED);
+        }
+
+        List<OrderItem> items = new ArrayList<>();
+        int totalAmount = 0;
+        for (OrderItemReq line : req.getItems()) {
+            Goods goods = goodsMapper.selectById(line.getGoodsId());
+            if (goods == null || goods.getStatus() == null || goods.getStatus() != 1) {
+                throw new BusinessException(ErrorCode.GOODS_NOT_FOUND);
+            }
+            GoodsSku sku = null;
+            if (line.getSkuId() != null) {
+                sku = goodsSkuMapper.selectById(line.getSkuId());
+                if (sku == null || !sku.getGoodsId().equals(goods.getId())) {
+                    throw new BusinessException(ErrorCode.SKU_NOT_FOUND);
+                }
+            }
+            int price = sku != null ? sku.getPrice() : goods.getPrice();
+            int quantity = line.getQuantity();
+            if (sku != null && (sku.getStock() == null || sku.getStock() < quantity)) {
+                throw new BusinessException(ErrorCode.GOODS_STOCK_NOT_ENOUGH, goods.getName() + " 库存不足");
+            }
+            totalAmount += price * quantity;
+
+            OrderItem item = new OrderItem();
+            item.setGoodsId(goods.getId());
+            item.setSkuId(sku == null ? null : sku.getId());
+            item.setGoodsName(goods.getName());
+            item.setSkuSpec(sku == null ? null : sku.getSpec());
+            item.setCover(goods.getCover());
+            item.setPrice(price);
+            item.setQuantity(quantity);
+            items.add(item);
+        }
+
+        int discount = 0;
+        UserCoupon coupon = null;
+        if (req.getCouponId() != null) {
+            coupon = couponMapper.selectById(req.getCouponId());
+            LocalDateTime now = LocalDateTime.now();
+            if (coupon == null || !coupon.getUserId().equals(userId)) {
+                throw new BusinessException(ErrorCode.ORDER_AMOUNT_ILLEGAL, "优惠券不可用");
+            }
+            if (!"valid".equals(coupon.getStatus()) || coupon.getEndTime().isBefore(now)
+                    || coupon.getStartTime().isAfter(now)) {
+                throw new BusinessException(ErrorCode.ORDER_AMOUNT_ILLEGAL, "优惠券已失效");
+            }
+            if (totalAmount < coupon.getThreshold()) {
+                throw new BusinessException(ErrorCode.ORDER_AMOUNT_ILLEGAL, "未达到优惠券使用门槛");
+            }
+            discount = coupon.getDiscount();
+        }
+        int payAmount = Math.max(0, totalAmount - discount);
+
+        Order order = new Order();
+        order.setOrderNo(generateOrderNo(userId));
+        order.setUserId(userId);
+        order.setStatus(STATUS_UNPAID);
+        order.setTotalAmount(totalAmount);
+        order.setDiscountAmount(discount);
+        order.setPayAmount(payAmount);
+        order.setReceiverName(address.getName());
+        order.setReceiverPhone(address.getPhone());
+        order.setReceiverAddress(address.getProvince() + address.getCity() + address.getDistrict() + address.getDetail());
+        order.setRemark(req.getRemark());
+        orderMapper.insert(order);
+
+        for (OrderItem item : items) {
+            item.setOrderId(order.getId());
+            orderItemMapper.insert(item);
+            if (item.getSkuId() != null) {
+                // 并发下 stock 不足会返回 0，抛异常让事务整体回滚
+                if (goodsSkuMapper.deductStock(item.getSkuId(), item.getQuantity()) == 0) {
+                    throw new BusinessException(ErrorCode.GOODS_STOCK_NOT_ENOUGH, item.getGoodsName() + " 库存不足");
+                }
+            }
+        }
+
+        // 下单成功即把对应购物车行逻辑删除，否则用户下次进购物车还会看到已下单的商品
+        for (OrderItem item : items) {
+            cartMapper.delete(new LambdaQueryWrapper<Cart>()
+                    .eq(Cart::getUserId, userId)
+                    .eq(Cart::getGoodsId, item.getGoodsId())
+                    .eq(item.getSkuId() != null, Cart::getSkuId, item.getSkuId()));
+        }
+
+        if (coupon != null) {
+            coupon.setStatus("used");
+            coupon.setOrderId(order.getId());
+            couponMapper.updateById(coupon);
+        }
+        log.info("创建订单 orderNo={} userId={} payAmount={}", order.getOrderNo(), userId, payAmount);
+        return toVO(order, items);
+    }
+
+    public PageResult<OrderVO> page(Long userId, String status, int page, int pageSize) {
+        Page<Order> result = orderMapper.selectPage(new Page<>(page, pageSize),
+                new LambdaQueryWrapper<Order>()
+                        .eq(Order::getUserId, userId)
+                        .eq(status != null && !status.isBlank(), Order::getStatus, status)
+                        .orderByDesc(Order::getId));
+        List<OrderVO> list = result.getRecords().stream().map(o -> toVO(o, listItems(o.getId()))).toList();
+        return PageResult.of(result.getTotal(), page, pageSize, list);
+    }
+
+    public OrderVO detail(Long userId, Long id) {
+        Order order = requireOwned(userId, id);
+        return toVO(order, listItems(id));
+    }
+
+    @Transactional
+    public void cancel(Long userId, Long id) {
+        Order order = requireOwned(userId, id);
+        if (!STATUS_UNPAID.equals(order.getStatus())) {
+            throw new BusinessException(ErrorCode.ORDER_STATUS_ILLEGAL);
+        }
+        close(order);
+    }
+
+    /** 发货由运营端触发，会员端只做确认收货 */
+    @Transactional
+    public void confirmReceipt(Long userId, Long id) {
+        Order order = requireOwned(userId, id);
+        if (!STATUS_SHIPPED.equals(order.getStatus())) {
+            throw new BusinessException(ErrorCode.ORDER_STATUS_ILLEGAL);
+        }
+        order.setStatus(STATUS_COMPLETED);
+        orderMapper.updateById(order);
+    }
+
+    /** 支付成功后由支付回调调用：只改状态与支付信息，库存已在创建订单时扣过 */
+    @Transactional
+    public void markPaid(Long orderId, String transactionId) {
+        Order order = orderMapper.selectById(orderId);
+        if (order == null || !STATUS_UNPAID.equals(order.getStatus())) {
+            return;
+        }
+        order.setStatus(STATUS_PAID);
+        order.setTransactionId(transactionId);
+        order.setPayTime(LocalDateTime.now());
+        orderMapper.updateById(order);
+        for (OrderItem item : listItems(orderId)) {
+            Goods goods = goodsMapper.selectById(item.getGoodsId());
+            if (goods != null) {
+                goods.setSales((goods.getSales() == null ? 0 : goods.getSales()) + item.getQuantity());
+                goodsMapper.updateById(goods);
+            }
+        }
+    }
+
+    /** 未支付超时关闭，定时任务调用 */
+    @Transactional
+    public int closeTimeoutOrders() {
+        LocalDateTime deadline = LocalDateTime.now().minusMinutes(unpaidTimeoutMinutes);
+        List<Order> rows = orderMapper.selectList(new LambdaQueryWrapper<Order>()
+                .eq(Order::getStatus, STATUS_UNPAID)
+                .lt(Order::getCreateTime, deadline));
+        rows.forEach(this::close);
+        return rows.size();
+    }
+
+    private void close(Order order) {
+        order.setStatus(STATUS_CLOSED);
+        order.setCloseTime(LocalDateTime.now());
+        orderMapper.updateById(order);
+        for (OrderItem item : listItems(order.getId())) {
+            if (item.getSkuId() != null) {
+                goodsSkuMapper.restoreStock(item.getSkuId(), item.getQuantity());
+            }
+        }
+        // 订单关闭后释放优惠券，避免被占死
+        UserCoupon coupon = couponMapper.selectOne(new LambdaQueryWrapper<UserCoupon>()
+                .eq(UserCoupon::getOrderId, order.getId())
+                .eq(UserCoupon::getStatus, "used")
+                .last("limit 1"));
+        if (coupon != null) {
+            coupon.setStatus("valid");
+            coupon.setOrderId(null);
+            couponMapper.updateById(coupon);
+        }
+    }
+
+    private Order requireOwned(Long userId, Long id) {
+        Order order = orderMapper.selectById(id);
+        if (order == null || !order.getUserId().equals(userId)) {
+            throw new BusinessException(ErrorCode.ORDER_NOT_FOUND);
+        }
+        return order;
+    }
+
+    private List<OrderItem> listItems(Long orderId) {
+        return orderItemMapper.selectList(new LambdaQueryWrapper<OrderItem>()
+                .eq(OrderItem::getOrderId, orderId)
+                .orderByAsc(OrderItem::getId));
+    }
+
+    private OrderVO toVO(Order order, List<OrderItem> items) {
+        OrderVO vo = new OrderVO();
+        vo.setId(String.valueOf(order.getId()));
+        vo.setOrderNo(order.getOrderNo());
+        vo.setStatus(order.getStatus());
+        vo.setTotalAmount(order.getTotalAmount());
+        vo.setDiscountAmount(order.getDiscountAmount());
+        vo.setPayAmount(order.getPayAmount());
+        vo.setCreatedAt(order.getCreateTime());
+        vo.setPayTime(order.getPayTime());
+        vo.setRemark(order.getRemark());
+        vo.setCompany(order.getCompany());
+        vo.setTrackingNo(order.getTrackingNo());
+        vo.setShipTime(order.getShipTime());
+        vo.setShipRemark(order.getShipRemark());
+
+        List<OrderItemVO> list = items.stream().map(i -> {
+            OrderItemVO itemVO = new OrderItemVO();
+            itemVO.setGoodsId(String.valueOf(i.getGoodsId()));
+            itemVO.setSkuId(i.getSkuId() == null ? null : String.valueOf(i.getSkuId()));
+            itemVO.setSpec(i.getSkuSpec());
+            itemVO.setName(i.getGoodsName());
+            itemVO.setCover(i.getCover());
+            itemVO.setPrice(i.getPrice());
+            itemVO.setQuantity(i.getQuantity());
+            return itemVO;
+        }).toList();
+        vo.setItems(list);
+
+        AddressVO address = new AddressVO();
+        address.setName(order.getReceiverName());
+        address.setPhone(order.getReceiverPhone());
+        address.setDetail(order.getReceiverAddress());
+        vo.setAddress(address);
+        return vo;
+    }
+
+    private String generateOrderNo(Long userId) {
+        return "M" + LocalDateTime.now().format(NO_FORMAT) + userId + ThreadLocalRandom.current().nextInt(1000, 9999);
+    }
+}

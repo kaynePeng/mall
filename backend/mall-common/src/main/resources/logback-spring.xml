@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<!--
+  日志配置（从 ems 的 logback-spring.xml 精简而来，两端共用，放在 mall-common 的 classpath 根）。
+  差异说明：
+  - 去掉 ems 的 ClientAbortLogFilter（那是 SSE 长连接专用，mall 没有）；
+  - 去掉 Logstash TCP appender（mall 没有引 logstash-logback-encoder，也没接 ELK）；
+  - 输出模式统一带 [REMOTE_IP] [TRACE_ID]，与 TraceIdFilter / 操作审计的 trace_id 对得上，方便串一次请求。
+  scan=true：改完配置不用重启即可生效。
+-->
+<configuration scan="true" scanPeriod="60 seconds" debug="false">
+    <!-- 项目名：mall-server = mall-backend；mall-admin-server = mall-admin-server -->
+    <springProperty scope="context" name="PROJECT_NAME" source="spring.application.name" defaultValue="mall-backend"/>
+
+    <!-- 日志根目录：相对启动目录，即 backend/log/ -->
+    <property name="LOG_HOME" value="log/"/>
+
+    <!-- 控制台输出 -->
+    <appender name="STDOUT" class="ch.qos.logback.core.ConsoleAppender">
+        <encoder class="ch.qos.logback.classic.encoder.PatternLayoutEncoder">
+            <pattern>%d{yyyy-MM-dd HH:mm:ss.SSS} [%X{REMOTE_IP}] [%X{TRACE_ID}] [%thread]-%magenta(%-4L) %green(%-5level) %cyan(%logger{28}) : %msg %n</pattern>
+        </encoder>
+    </appender>
+
+    <!-- 文件输出：按天 + 单文件 50MB 滚动，保留 30 天，总量上限 3GB -->
+    <appender name="LOG_FILE" class="ch.qos.logback.core.rolling.RollingFileAppender">
+        <file>${LOG_HOME}/${PROJECT_NAME}.log</file>
+        <rollingPolicy class="ch.qos.logback.core.rolling.SizeAndTimeBasedRollingPolicy">
+            <fileNamePattern>${LOG_HOME}/${PROJECT_NAME}-%d{yyyy-MM-dd}-%i.log</fileNamePattern>
+            <maxHistory>30</maxHistory>
+            <maxFileSize>50MB</maxFileSize>
+            <totalSizeCap>3GB</totalSizeCap>
+        </rollingPolicy>
+        <encoder class="ch.qos.logback.classic.encoder.PatternLayoutEncoder">
+            <pattern>%d{yyyy-MM-dd HH:mm:ss.SSS} [%X{REMOTE_IP}] [%X{TRACE_ID}] [%thread]-%L %-5level %logger{28} -%msg%n</pattern>
+        </encoder>
+    </appender>
+
+    <!-- 所有 profile 都是「控制台 + 文件」两份；级别用 application-*.yml 的 logging.level 调 -->
+    <root level="INFO">
+        <appender-ref ref="STDOUT"/>
+        <appender-ref ref="LOG_FILE"/>
+    </root>
+
+</configuration>

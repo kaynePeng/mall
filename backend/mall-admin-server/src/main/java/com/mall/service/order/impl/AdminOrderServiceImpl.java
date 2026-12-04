@@ -1,0 +1,145 @@
+package com.mall.service.order.impl;
+
+import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.core.conditions.update.UpdateWrapper;
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.mall.common.BusinessException;
+import com.mall.common.ErrorCode;
+import com.mall.common.PageResult;
+import com.mall.dto.AdminOrderItemVO;
+import com.mall.dto.AdminOrderVO;
+import com.mall.dto.AdminShipReq;
+import com.mall.entity.Order;
+import com.mall.entity.OrderItem;
+import com.mall.mapper.OrderItemMapper;
+import com.mall.mapper.OrderMapper;
+import com.mall.service.order.AdminOrderService;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.util.List;
+import java.util.Map;
+import java.util.function.Function;
+import java.util.stream.Collectors;
+
+@Service
+public class AdminOrderServiceImpl implements AdminOrderService {
+
+    private static final String STATUS_PAID = "paid";
+    private static final String STATUS_SHIPPED = "shipped";
+
+    private final OrderMapper orderMapper;
+    private final OrderItemMapper orderItemMapper;
+
+    public AdminOrderServiceImpl(OrderMapper orderMapper, OrderItemMapper orderItemMapper) {
+        this.orderMapper = orderMapper;
+        this.orderItemMapper = orderItemMapper;
+    }
+
+    public PageResult<AdminOrderVO> page(int page, int size, String status, String keyword,
+                                         LocalDate startDate, LocalDate endDate) {
+        LambdaQueryWrapper<Order> wrapper = new LambdaQueryWrapper<Order>()
+                .eq(status != null && !status.isBlank(), Order::getStatus, status)
+                .ge(startDate != null, Order::getCreateTime, startDate == null ? null : startDate.atStartOfDay())
+                .lt(endDate != null, Order::getCreateTime, endDate == null ? null : endDate.plusDays(1).atStartOfDay())
+                .orderByDesc(Order::getId);
+        if (keyword != null && !keyword.isBlank()) {
+            String trimmed = keyword.trim();
+            wrapper.and(w -> w.like(Order::getOrderNo, trimmed)
+                    .or().like(Order::getReceiverName, trimmed)
+                    .or().like(Order::getReceiverPhone, trimmed));
+        }
+        Page<Order> result = orderMapper.selectPage(new Page<>(page, size), wrapper);
+        List<AdminOrderVO> list = result.getRecords().stream()
+                .map(order -> toVO(order, null))
+                .toList();
+        attachItems(result.getRecords(), list);
+        return PageResult.of(result.getTotal(), result.getCurrent(), result.getSize(), list);
+    }
+
+    public AdminOrderVO detail(Long id) {
+        Order order = requireOrder(id);
+        AdminOrderVO vo = toVO(order, null);
+        attachItems(List.of(order), List.of(vo));
+        return vo;
+    }
+
+    @Transactional
+    public void ship(Long id, AdminShipReq req) {
+        requireOrder(id);
+        int updated = orderMapper.update(null, new UpdateWrapper<Order>()
+                .eq("id", id)
+                .eq("status", STATUS_PAID)
+                .set("status", STATUS_SHIPPED)
+                .set("company", req.getCompany().trim())
+                .set("tracking_no", req.getTrackingNo().trim())
+                .set("ship_time", LocalDateTime.now())
+                .set("ship_remark", req.getShipRemark() == null ? null : req.getShipRemark().trim()));
+        if (updated == 0) {
+            throw new BusinessException(ErrorCode.ORDER_STATUS_ILLEGAL, "仅待发货订单可发货");
+        }
+    }
+
+    private Order requireOrder(Long id) {
+        Order order = orderMapper.selectById(id);
+        if (order == null) {
+            throw new BusinessException(ErrorCode.ORDER_NOT_FOUND);
+        }
+        return order;
+    }
+
+    private AdminOrderVO toVO(Order order, List<AdminOrderItemVO> items) {
+        AdminOrderVO vo = new AdminOrderVO();
+        vo.setId(String.valueOf(order.getId()));
+        vo.setOrderNo(order.getOrderNo());
+        vo.setUserId(order.getUserId() == null ? null : String.valueOf(order.getUserId()));
+        vo.setStatus(order.getStatus());
+        vo.setTotalAmount(order.getTotalAmount());
+        vo.setDiscountAmount(order.getDiscountAmount());
+        vo.setPayAmount(order.getPayAmount());
+        vo.setReceiverName(order.getReceiverName());
+        vo.setReceiverPhone(order.getReceiverPhone());
+        vo.setReceiverAddress(order.getReceiverAddress());
+        vo.setRemark(order.getRemark());
+        vo.setTransactionId(order.getTransactionId());
+        vo.setCompany(order.getCompany());
+        vo.setTrackingNo(order.getTrackingNo());
+        vo.setShipTime(order.getShipTime());
+        vo.setShipRemark(order.getShipRemark());
+        vo.setCreateTime(order.getCreateTime());
+        vo.setPayTime(order.getPayTime());
+        vo.setCloseTime(order.getCloseTime());
+        vo.setItems(items);
+        return vo;
+    }
+
+    private void attachItems(List<Order> orders, List<AdminOrderVO> vos) {
+        if (orders.isEmpty()) {
+            return;
+        }
+        List<Long> ids = orders.stream().map(Order::getId).toList();
+        Map<Long, List<OrderItem>> itemMap = orderItemMapper.selectList(
+                        new LambdaQueryWrapper<OrderItem>().in(OrderItem::getOrderId, ids))
+                .stream()
+                .collect(Collectors.groupingBy(OrderItem::getOrderId, Collectors.toList()));
+        for (AdminOrderVO vo : vos) {
+            vo.setItems(itemMap.getOrDefault(Long.valueOf(vo.getId()), List.of()).stream()
+                    .map(this::toItemVO)
+                    .toList());
+        }
+    }
+
+    private AdminOrderItemVO toItemVO(OrderItem item) {
+        AdminOrderItemVO vo = new AdminOrderItemVO();
+        vo.setGoodsId(item.getGoodsId() == null ? null : String.valueOf(item.getGoodsId()));
+        vo.setSkuId(item.getSkuId() == null ? null : String.valueOf(item.getSkuId()));
+        vo.setName(item.getGoodsName());
+        vo.setSpec(item.getSkuSpec());
+        vo.setCover(item.getCover());
+        vo.setPrice(item.getPrice());
+        vo.setQuantity(item.getQuantity());
+        return vo;
+    }
+}

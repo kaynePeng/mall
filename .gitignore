@@ -1,0 +1,20 @@
+# 依赖与构建产物
+node_modules
+dist
+unpackage
+target
+*.jar
+*.war
+
+# 日志文件（logback 落在仓库根 log/、各服务的 *.log / *.err.log）
+*.log
+
+# 编辑器
+.idea
+*.iml
+.vscode/*
+!.vscode/extensions.json
+
+# 本地与系统文件
+*.local
+.DS_Store

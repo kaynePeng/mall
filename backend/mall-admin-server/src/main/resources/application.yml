@@ -1,0 +1,67 @@
+# ============================================================
+# 管理后台服务（mall-admin-server，端口 8081）
+# 与 mall-server 共用同一个 MySQL 库；建表/种子只由 mall-server 执行
+# ============================================================
+server:
+  port: ${ADMIN_SERVER_PORT:8081}
+
+spring:
+  application:
+    name: mall-admin-server
+  datasource:
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    url: jdbc:mysql://${MYSQL_HOST:localhost}:${MYSQL_PORT:3306}/${MYSQL_DB:mall}?useUnicode=true&characterEncoding=utf8&connectionCollation=utf8mb4_general_ci&serverTimezone=Asia/Shanghai&useSSL=false&allowPublicKeyRetrieval=true
+    username: ${MYSQL_USER:root}
+    password: ${MYSQL_PASSWORD:root}
+  jackson:
+    date-format: yyyy-MM-dd HH:mm:ss
+    time-zone: Asia/Shanghai
+  servlet:
+    multipart:
+      max-file-size: 200MB
+      max-request-size: 210MB
+  mvc:
+    problemdetails:
+      enabled: false
+  sql:
+    init:
+      # 表结构与种子由 mall-server 负责，这里绝不能再跑一遍
+      mode: never
+
+mybatis-plus:
+  configuration:
+    map-underscore-to-camel-case: true
+    log-impl: org.apache.ibatis.logging.slf4j.Slf4jImpl
+  global-config:
+    banner: false
+    db-config:
+      id-type: auto
+      logic-delete-field: deleted
+      logic-delete-value: 1
+      logic-not-delete-value: 0
+
+app:
+  # 管理后台请求量小，GET 查询也记审计；C 端只记写操作
+  audit:
+    record-get: true
+  jwt:
+    # 与 mall-server 必须同密钥，AdminJwtUtil 才能签发/校验一致
+    secret: ${APP_JWT_SECRET:mall-backend-secret-key-please-change-in-production-2026}
+    expire-minutes: ${APP_JWT_EXPIRE_MINUTES:120}
+  admin:
+    expire-minutes: ${ADMIN_JWT_EXPIRE_MINUTES:480}
+    bootstrap-username: ${ADMIN_BOOTSTRAP_USERNAME:admin}
+    # 本地默认 admin123，生产必须用环境变量覆盖
+    bootstrap-password: ${ADMIN_BOOTSTRAP_PASSWORD:admin123}
+  minio:
+    endpoint: ${MINIO_ENDPOINT:http://127.0.0.1:9100}
+    access-key: ${MINIO_ACCESS_KEY:malladmin}
+    secret-key: ${MINIO_SECRET_KEY:malladmin123}
+    bucket: ${MINIO_BUCKET:mall}
+    public-base-url: ${MINIO_PUBLIC_BASE_URL:}
+
+springdoc:
+  swagger-ui:
+    path: /swagger-ui.html
+  api-docs:
+    path: /v3/api-docs

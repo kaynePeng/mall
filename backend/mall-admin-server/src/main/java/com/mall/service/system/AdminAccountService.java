@@ -1,0 +1,17 @@
+package com.mall.service.system;
+
+import com.mall.common.PageResult;
+import com.mall.dto.AdminAccountReq;
+import com.mall.dto.AdminAccountVO;
+
+/**
+ * 管理员账号维护：口令沿用 AdminAuthService 的 PBKDF2 规则。
+ */
+public interface AdminAccountService {
+
+    PageResult<AdminAccountVO> page(long page, long pageSize, String keyword);
+
+    Long save(AdminAccountReq req);
+
+    void delete(Long id);
+}

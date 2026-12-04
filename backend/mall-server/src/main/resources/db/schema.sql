@@ -1,0 +1,399 @@
+-- ============================================================
+-- 商城库表结构（幂等：CREATE TABLE IF NOT EXISTS，可重复执行）
+-- 规范遵循 AGENTS.md §2：
+--   小写下划线 + 复数，不用 t_ 前缀；独立实体裸命名，子表带父表前缀
+--   每张业务表必带 create_time / update_time / created_by / updated_by / deleted
+--   每张表每个字段写中文 COMMENT；索引 idx_列名、唯一键 uk_列名
+--   是否类字段 1=是 0=否；deleted 0=未删除 1=已删除
+-- 金额口径：全库用 INT 存「分」，与前端 src/api/types.ts 的 number 分一致，
+--          不采用 DECIMAL 元（避免前后端单位换算，也避免浮点误差）
+-- ============================================================
+
+CREATE TABLE IF NOT EXISTS users (
+    id          BIGINT       NOT NULL AUTO_INCREMENT COMMENT '主键',
+    unionid     VARCHAR(64)  DEFAULT NULL COMMENT '微信开放平台 unionid，小程序与公众号两端账号归一',
+    openid_mp   VARCHAR(64)  DEFAULT NULL COMMENT '小程序 openid',
+    openid_h5   VARCHAR(64)  DEFAULT NULL COMMENT '公众号 openid',
+    phone       VARCHAR(20)  DEFAULT NULL COMMENT '手机号',
+    nickname    VARCHAR(64)  DEFAULT NULL COMMENT '昵称',
+    avatar      VARCHAR(512) DEFAULT NULL COMMENT '头像地址',
+    status      TINYINT      NOT NULL DEFAULT 1 COMMENT '状态：1 正常 0 停用',
+    create_time DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+    update_time DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
+    created_by  VARCHAR(32)  DEFAULT NULL COMMENT '创建人',
+    updated_by  VARCHAR(32)  DEFAULT NULL COMMENT '修改人',
+    deleted     TINYINT      NOT NULL DEFAULT 0 COMMENT '逻辑删除：0 未删除 1 已删除',
+    PRIMARY KEY (id),
+    UNIQUE KEY uk_unionid (unionid),
+    KEY idx_openid_mp (openid_mp),
+    KEY idx_openid_h5 (openid_h5),
+    KEY idx_phone (phone)
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COMMENT = '用户';
+
+CREATE TABLE IF NOT EXISTS categories (
+    id          BIGINT       NOT NULL AUTO_INCREMENT COMMENT '主键',
+    name        VARCHAR(32)  NOT NULL COMMENT '分类名',
+    icon        VARCHAR(512) DEFAULT NULL COMMENT '分类图标',
+    parent_id   BIGINT       NOT NULL DEFAULT 0 COMMENT '父分类 id，0 为一级分类',
+    sort        INT          NOT NULL DEFAULT 0 COMMENT '排序号，越小越靠前',
+    status      TINYINT      NOT NULL DEFAULT 1 COMMENT '状态：1 启用 0 停用',
+    create_time DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+    update_time DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
+    created_by  VARCHAR(32)  DEFAULT NULL COMMENT '创建人',
+    updated_by  VARCHAR(32)  DEFAULT NULL COMMENT '修改人',
+    deleted     TINYINT      NOT NULL DEFAULT 0 COMMENT '逻辑删除：0 未删除 1 已删除',
+    PRIMARY KEY (id),
+    KEY idx_sort (sort)
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COMMENT = '商品分类';
+
+CREATE TABLE IF NOT EXISTS banners (
+    id          BIGINT       NOT NULL AUTO_INCREMENT COMMENT '主键',
+    image       VARCHAR(512) NOT NULL COMMENT '轮播图地址',
+    link        VARCHAR(128) DEFAULT NULL COMMENT '点击跳转的商品 id',
+    sort        INT          NOT NULL DEFAULT 0 COMMENT '排序号，越小越靠前',
+    status      TINYINT      NOT NULL DEFAULT 1 COMMENT '状态：1 启用 0 停用',
+    create_time DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+    update_time DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
+    created_by  VARCHAR(32)  DEFAULT NULL COMMENT '创建人',
+    updated_by  VARCHAR(32)  DEFAULT NULL COMMENT '修改人',
+    deleted     TINYINT      NOT NULL DEFAULT 0 COMMENT '逻辑删除：0 未删除 1 已删除',
+    PRIMARY KEY (id),
+    KEY idx_sort (sort)
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COMMENT = '首页轮播图';
+
+CREATE TABLE IF NOT EXISTS goods (
+    id           BIGINT       NOT NULL AUTO_INCREMENT COMMENT '主键',
+    category_id  BIGINT       NOT NULL COMMENT '所属分类 id',
+    name         VARCHAR(128) NOT NULL COMMENT '商品名称',
+    subtitle     VARCHAR(255) DEFAULT NULL COMMENT '卖点副标题',
+    cover        VARCHAR(512) NOT NULL COMMENT '封面图地址',
+    video_url    VARCHAR(512) DEFAULT NULL COMMENT '主视频地址，为空表示无视频',
+    price        INT          NOT NULL COMMENT '展示价（分）',
+    origin_price INT          DEFAULT NULL COMMENT '划线价（分）',
+    sales        INT          NOT NULL DEFAULT 0 COMMENT '已售数量',
+    tags         VARCHAR(255) DEFAULT NULL COMMENT '标签，英文逗号分隔',
+    detail       TEXT         COMMENT '详情富文本',
+    sort         INT          NOT NULL DEFAULT 0 COMMENT '排序号，越小越靠前',
+    status       TINYINT      NOT NULL DEFAULT 1 COMMENT '状态：1 上架 0 下架',
+    create_time  DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+    update_time  DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
+    created_by   VARCHAR(32)  DEFAULT NULL COMMENT '创建人',
+    updated_by   VARCHAR(32)  DEFAULT NULL COMMENT '修改人',
+    deleted      TINYINT      NOT NULL DEFAULT 0 COMMENT '逻辑删除：0 未删除 1 已删除',
+    PRIMARY KEY (id),
+    KEY idx_category_id (category_id),
+    KEY idx_status (status),
+    KEY idx_sort (sort)
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COMMENT = '商品';
+
+CREATE TABLE IF NOT EXISTS goods_images (
+    id          BIGINT       NOT NULL AUTO_INCREMENT COMMENT '主键',
+    goods_id    BIGINT       NOT NULL COMMENT '所属商品 id',
+    url         VARCHAR(512) NOT NULL COMMENT '图片地址',
+    sort        INT          NOT NULL DEFAULT 0 COMMENT '排序号，越小越靠前',
+    create_time DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+    update_time DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
+    created_by  VARCHAR(32)  DEFAULT NULL COMMENT '创建人',
+    updated_by  VARCHAR(32)  DEFAULT NULL COMMENT '修改人',
+    deleted     TINYINT      NOT NULL DEFAULT 0 COMMENT '逻辑删除：0 未删除 1 已删除',
+    PRIMARY KEY (id),
+    KEY idx_goods_id (goods_id)
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COMMENT = '商品图集';
+
+CREATE TABLE IF NOT EXISTS goods_skus (
+    id          BIGINT      NOT NULL AUTO_INCREMENT COMMENT '主键',
+    goods_id    BIGINT      NOT NULL COMMENT '所属商品 id',
+    spec        VARCHAR(64) NOT NULL COMMENT '规格名称',
+    price       INT         NOT NULL COMMENT '该规格单价（分）',
+    stock       INT         NOT NULL DEFAULT 0 COMMENT '库存数量',
+    status      TINYINT     NOT NULL DEFAULT 1 COMMENT '状态：1 启用 0 停用',
+    create_time DATETIME    NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+    update_time DATETIME    NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
+    created_by  VARCHAR(32) DEFAULT NULL COMMENT '创建人',
+    updated_by  VARCHAR(32) DEFAULT NULL COMMENT '修改人',
+    deleted     TINYINT     NOT NULL DEFAULT 0 COMMENT '逻辑删除：0 未删除 1 已删除',
+    PRIMARY KEY (id),
+    KEY idx_goods_id (goods_id)
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COMMENT = '商品规格';
+
+CREATE TABLE IF NOT EXISTS carts (
+    id          BIGINT   NOT NULL AUTO_INCREMENT COMMENT '主键',
+    user_id     BIGINT   NOT NULL COMMENT '所属用户 id',
+    goods_id    BIGINT   NOT NULL COMMENT '商品 id',
+    sku_id      BIGINT   DEFAULT NULL COMMENT '规格 id',
+    quantity    INT      NOT NULL DEFAULT 1 COMMENT '数量',
+    checked     TINYINT  NOT NULL DEFAULT 1 COMMENT '是否勾选：1 是 0 否',
+    create_time DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+    update_time DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
+    created_by  VARCHAR(32) DEFAULT NULL COMMENT '创建人',
+    updated_by  VARCHAR(32) DEFAULT NULL COMMENT '修改人',
+    deleted     TINYINT  NOT NULL DEFAULT 0 COMMENT '逻辑删除：0 未删除 1 已删除',
+    PRIMARY KEY (id),
+    UNIQUE KEY uk_user_goods_sku (user_id, goods_id, sku_id),
+    KEY idx_user_id (user_id)
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COMMENT = '购物车';
+
+CREATE TABLE IF NOT EXISTS addresses (
+    id          BIGINT       NOT NULL AUTO_INCREMENT COMMENT '主键',
+    user_id     BIGINT       NOT NULL COMMENT '所属用户 id',
+    name        VARCHAR(32)  NOT NULL COMMENT '收货人',
+    phone       VARCHAR(20)  NOT NULL COMMENT '联系电话',
+    province    VARCHAR(32)  NOT NULL COMMENT '省',
+    city        VARCHAR(32)  NOT NULL COMMENT '市',
+    district    VARCHAR(32)  NOT NULL COMMENT '区/县',
+    detail      VARCHAR(255) NOT NULL COMMENT '详细地址',
+    is_default  TINYINT      NOT NULL DEFAULT 0 COMMENT '是否默认：1 是 0 否',
+    create_time DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+    update_time DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
+    created_by  VARCHAR(32)  DEFAULT NULL COMMENT '创建人',
+    updated_by  VARCHAR(32)  DEFAULT NULL COMMENT '修改人',
+    deleted     TINYINT      NOT NULL DEFAULT 0 COMMENT '逻辑删除：0 未删除 1 已删除',
+    PRIMARY KEY (id),
+    KEY idx_user_id (user_id)
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COMMENT = '收货地址';
+
+CREATE TABLE IF NOT EXISTS user_coupons (
+    id          BIGINT      NOT NULL AUTO_INCREMENT COMMENT '主键',
+    user_id     BIGINT      NOT NULL COMMENT '所属用户 id',
+    title       VARCHAR(64) NOT NULL COMMENT '券名称',
+    discount    INT         NOT NULL COMMENT '抵扣金额（分）',
+    threshold   INT         NOT NULL DEFAULT 0 COMMENT '使用门槛（分），0 表示无门槛',
+    start_time  DATETIME    NOT NULL COMMENT '生效时间',
+    end_time    DATETIME    NOT NULL COMMENT '失效时间',
+    status      VARCHAR(16) NOT NULL DEFAULT 'valid' COMMENT '状态：valid 可用 used 已用 expired 已过期',
+    order_id    BIGINT      DEFAULT NULL COMMENT '核销订单 id',
+    create_time DATETIME    NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+    update_time DATETIME    NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
+    created_by  VARCHAR(32) DEFAULT NULL COMMENT '创建人',
+    updated_by  VARCHAR(32) DEFAULT NULL COMMENT '修改人',
+    deleted     TINYINT     NOT NULL DEFAULT 0 COMMENT '逻辑删除：0 未删除 1 已删除',
+    PRIMARY KEY (id),
+    KEY idx_user_id (user_id),
+    KEY idx_status (status)
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COMMENT = '用户优惠券';
+
+CREATE TABLE IF NOT EXISTS orders (
+    id              BIGINT       NOT NULL AUTO_INCREMENT COMMENT '主键',
+    order_no        VARCHAR(32)  NOT NULL COMMENT '业务单号，支付回调以此为幂等键',
+    user_id         BIGINT       NOT NULL COMMENT '下单用户 id',
+    status          VARCHAR(16)  NOT NULL DEFAULT 'unpaid' COMMENT '状态：unpaid 待付款 paid 已付款 shipped 已发货 completed 已完成 closed 已关闭',
+    total_amount    INT          NOT NULL COMMENT '商品总额（分）',
+    discount_amount INT          NOT NULL DEFAULT 0 COMMENT '优惠金额（分）',
+    pay_amount      INT          NOT NULL COMMENT '应付金额（分）',
+    receiver_name   VARCHAR(32)  DEFAULT NULL COMMENT '收货人',
+    receiver_phone  VARCHAR(20)  DEFAULT NULL COMMENT '收货电话',
+    receiver_address VARCHAR(255) DEFAULT NULL COMMENT '收货地址快照',
+    remark          VARCHAR(255) DEFAULT NULL COMMENT '买家备注',
+    company         VARCHAR(32)  DEFAULT NULL COMMENT '物流公司',
+    tracking_no     VARCHAR(64)  DEFAULT NULL COMMENT '物流单号',
+    ship_time       DATETIME     DEFAULT NULL COMMENT '发货时间',
+    ship_remark     VARCHAR(255) DEFAULT NULL COMMENT '发货备注',
+    transaction_id  VARCHAR(64)  DEFAULT NULL COMMENT '微信支付交易号',
+    create_time     DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+    update_time     DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
+    pay_time        DATETIME     DEFAULT NULL COMMENT '支付时间',
+    close_time      DATETIME     DEFAULT NULL COMMENT '关闭时间',
+    created_by      VARCHAR(32)  DEFAULT NULL COMMENT '创建人',
+    updated_by      VARCHAR(32)  DEFAULT NULL COMMENT '修改人',
+    deleted         TINYINT      NOT NULL DEFAULT 0 COMMENT '逻辑删除：0 未删除 1 已删除',
+    PRIMARY KEY (id),
+    UNIQUE KEY uk_order_no (order_no),
+    KEY idx_user_status (user_id, status)
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COMMENT = '订单';
+
+-- 售后单：V1.0 只支持整单售后，order_item_id 预留
+CREATE TABLE IF NOT EXISTS after_sales (
+    id              BIGINT       NOT NULL AUTO_INCREMENT COMMENT '主键',
+    after_sale_no   VARCHAR(32)  NOT NULL COMMENT '售后单号',
+    order_id        BIGINT       NOT NULL COMMENT '关联订单 id',
+    order_item_id   BIGINT       DEFAULT NULL COMMENT '关联订单行 id（整单售后为空）',
+    user_id         BIGINT       NOT NULL COMMENT '申请人用户 id',
+    type            VARCHAR(16)  NOT NULL COMMENT '类型：refund_only 仅退款 / return_refund 退货退款',
+    reason          VARCHAR(64)  NOT NULL COMMENT '申请原因编码',
+    description     VARCHAR(500) DEFAULT NULL COMMENT '补充描述',
+    images          VARCHAR(1000) DEFAULT NULL COMMENT '凭证图 URL，逗号分隔',
+    amount          INT          NOT NULL COMMENT '申请退款金额（分）',
+    status          VARCHAR(16)  NOT NULL COMMENT '状态：pending 待审核 / approved 已通过 / rejected 已拒绝 / returned 已收到退货 / refunded 已退款',
+    audit_remark    VARCHAR(255) DEFAULT NULL COMMENT '审核备注',
+    audit_time      DATETIME     DEFAULT NULL COMMENT '审核时间',
+    return_time     DATETIME     DEFAULT NULL COMMENT '确认收到退货时间',
+    refund_time     DATETIME     DEFAULT NULL COMMENT '登记退款时间',
+    create_time     DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+    update_time     DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
+    created_by      VARCHAR(64)  DEFAULT NULL COMMENT '创建人',
+    updated_by      VARCHAR(64)  DEFAULT NULL COMMENT '更新人',
+    deleted         TINYINT      NOT NULL DEFAULT 0 COMMENT '是否删除：1 是 / 0 否',
+    PRIMARY KEY (id),
+    UNIQUE KEY uk_after_sale_no (after_sale_no),
+    KEY idx_order_id (order_id),
+    KEY idx_user_id (user_id),
+    KEY idx_status (status)
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COMMENT = '售后单';
+
+-- 商品收藏
+CREATE TABLE IF NOT EXISTS favorites (
+    id          BIGINT      NOT NULL AUTO_INCREMENT COMMENT '主键',
+    user_id     BIGINT      NOT NULL COMMENT '用户 id',
+    goods_id    BIGINT      NOT NULL COMMENT '商品 id',
+    create_time DATETIME    NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+    update_time DATETIME    NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
+    created_by  VARCHAR(64) DEFAULT NULL COMMENT '创建人',
+    updated_by  VARCHAR(64) DEFAULT NULL COMMENT '更新人',
+    deleted     TINYINT     NOT NULL DEFAULT 0 COMMENT '是否删除：1 是 / 0 否',
+    PRIMARY KEY (id),
+    UNIQUE KEY uk_user_goods (user_id, goods_id),
+    KEY idx_user_id (user_id),
+    KEY idx_goods_id (goods_id)
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COMMENT = '商品收藏';
+
+CREATE TABLE IF NOT EXISTS order_items (
+    id          BIGINT       NOT NULL AUTO_INCREMENT COMMENT '主键',
+    order_id    BIGINT       NOT NULL COMMENT '所属订单 id',
+    goods_id    BIGINT       NOT NULL COMMENT '商品 id',
+    sku_id      BIGINT       DEFAULT NULL COMMENT '规格 id',
+    goods_name  VARCHAR(128) NOT NULL COMMENT '下单时的商品名称快照',
+    sku_spec    VARCHAR(64)  DEFAULT NULL COMMENT '下单时的规格快照',
+    cover       VARCHAR(512) DEFAULT NULL COMMENT '下单时的封面快照',
+    price       INT          NOT NULL COMMENT '成交单价（分）',
+    quantity    INT          NOT NULL COMMENT '数量',
+    create_time DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+    update_time DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
+    created_by  VARCHAR(32)  DEFAULT NULL COMMENT '创建人',
+    updated_by  VARCHAR(32)  DEFAULT NULL COMMENT '修改人',
+    deleted     TINYINT      NOT NULL DEFAULT 0 COMMENT '逻辑删除：0 未删除 1 已删除',
+    PRIMARY KEY (id),
+    KEY idx_order_id (order_id)
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COMMENT = '订单明细';
+
+CREATE TABLE IF NOT EXISTS sys_admins (
+    id          BIGINT       NOT NULL AUTO_INCREMENT COMMENT '主键',
+    username    VARCHAR(64)  NOT NULL COMMENT '登录账号',
+    password    VARCHAR(255) NOT NULL COMMENT '口令摘要：pbkdf2 迭代次数$盐$摘要，base64',
+    real_name   VARCHAR(64)  DEFAULT NULL COMMENT '显示名',
+    status      TINYINT      NOT NULL DEFAULT 1 COMMENT '状态：1 正常 0 停用',
+    create_time DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+    update_time DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
+    created_by  VARCHAR(32)  DEFAULT NULL COMMENT '创建人',
+    updated_by  VARCHAR(32)  DEFAULT NULL COMMENT '修改人',
+    deleted     TINYINT      NOT NULL DEFAULT 0 COMMENT '逻辑删除：0 未删除 1 已删除',
+    PRIMARY KEY (id),
+    UNIQUE KEY uk_username (username)
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COMMENT = '管理后台账号（系统模块）';
+
+CREATE TABLE IF NOT EXISTS sys_menus (
+    id          BIGINT       NOT NULL AUTO_INCREMENT COMMENT '主键',
+    parent_id   BIGINT       NOT NULL DEFAULT 0 COMMENT '父菜单 id，0 表示顶级',
+    title       VARCHAR(64)  NOT NULL COMMENT '菜单名称',
+    path        VARCHAR(128) NOT NULL COMMENT '路由地址，如 /goods',
+    component   VARCHAR(255) DEFAULT NULL COMMENT '组件路径（相对 src/views 的 vue 路径），无则用 path 兜底',
+    icon        VARCHAR(64)  DEFAULT NULL COMMENT '侧栏图标名（Element Plus 图标组件名）',
+    perm        VARCHAR(64)  DEFAULT NULL COMMENT '权限码，如 system:account；为空表示无需权限',
+    visible     TINYINT      NOT NULL DEFAULT 1 COMMENT '是否显示在侧栏：1 显示 0 隐藏（隐藏页仍注册路由）',
+    sort        INT          NOT NULL DEFAULT 0 COMMENT '排序，越小越靠前',
+    status      TINYINT      NOT NULL DEFAULT 1 COMMENT '状态：1 启用 0 停用',
+    create_time DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+    update_time DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
+    created_by  VARCHAR(32)  DEFAULT NULL COMMENT '创建人',
+    updated_by  VARCHAR(32)  DEFAULT NULL COMMENT '修改人',
+    deleted     TINYINT      NOT NULL DEFAULT 0 COMMENT '逻辑删除：0 未删除 1 已删除',
+    PRIMARY KEY (id),
+    KEY idx_parent_id (parent_id)
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COMMENT = '管理后台菜单（驱动前端动态路由与侧栏，权限码存 perm）';
+
+
+CREATE TABLE IF NOT EXISTS sys_roles (
+    id          BIGINT       NOT NULL AUTO_INCREMENT COMMENT '主键',
+    role_code   VARCHAR(64)  NOT NULL COMMENT '角色编码，唯一',
+    role_name   VARCHAR(64)  NOT NULL COMMENT '角色名称',
+    status      TINYINT      NOT NULL DEFAULT 1 COMMENT '状态：1 启用 0 停用',
+    remark      VARCHAR(255) DEFAULT NULL COMMENT '备注',
+    create_time DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+    update_time DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
+    created_by  VARCHAR(32)  DEFAULT NULL COMMENT '创建人',
+    updated_by  VARCHAR(32)  DEFAULT NULL COMMENT '修改人',
+    deleted     TINYINT      NOT NULL DEFAULT 0 COMMENT '逻辑删除：0 未删除 1 已删除',
+    PRIMARY KEY (id),
+    UNIQUE KEY uk_role_code (role_code)
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COMMENT = '管理后台角色（权限由角色→菜单授权推导）';
+
+CREATE TABLE IF NOT EXISTS sys_role_menus (
+    id          BIGINT   NOT NULL AUTO_INCREMENT COMMENT '主键',
+    role_id     BIGINT   NOT NULL COMMENT '角色 id',
+    menu_id     BIGINT   NOT NULL COMMENT '菜单 id',
+    create_time DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+    update_time DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
+    created_by  VARCHAR(32) DEFAULT NULL COMMENT '创建人',
+    updated_by  VARCHAR(32) DEFAULT NULL COMMENT '修改人',
+    deleted     TINYINT  NOT NULL DEFAULT 0 COMMENT '逻辑删除：0 未删除 1 已删除',
+    PRIMARY KEY (id),
+    UNIQUE KEY uk_role_menu (role_id, menu_id),
+    KEY idx_menu_id (menu_id)
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COMMENT = '角色与菜单的授权关系';
+
+
+CREATE TABLE IF NOT EXISTS sys_admin_roles (
+    id          BIGINT   NOT NULL AUTO_INCREMENT COMMENT '主键',
+    admin_id    BIGINT   NOT NULL COMMENT '管理员 id',
+    role_id     BIGINT   NOT NULL COMMENT '角色 id',
+    create_time DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+    update_time DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
+    created_by  VARCHAR(32) DEFAULT NULL COMMENT '创建人',
+    updated_by  VARCHAR(32) DEFAULT NULL COMMENT '修改人',
+    deleted     TINYINT  NOT NULL DEFAULT 0 COMMENT '逻辑删除：0 未删除 1 已删除',
+    PRIMARY KEY (id),
+    UNIQUE KEY uk_admin_role (admin_id, role_id),
+    KEY idx_role_id (role_id)
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COMMENT = '管理员与角色的关系（多角色）';
+
+
+-- 系统：操作审计（只追加，clean 走物理删除，所以不带 update_time / deleted）
+CREATE TABLE IF NOT EXISTS sys_operate_audits (
+    id              BIGINT    NOT NULL AUTO_INCREMENT COMMENT '主键',
+    platform        VARCHAR(16)   NOT NULL DEFAULT 'admin' COMMENT '端：admin 管理后台 / mall 小程序与H5',
+    module          VARCHAR(64)   DEFAULT NULL COMMENT '模块（按 /api/admin 首段映射菜单名）',
+    action          VARCHAR(32)   DEFAULT NULL COMMENT '操作类型，取 HTTP 方法',
+    trace_id        VARCHAR(64)   DEFAULT NULL COMMENT 'TraceId',
+    event_id        VARCHAR(64)   DEFAULT NULL COMMENT '本次审计事件 id',
+    result          VARCHAR(16)   DEFAULT NULL COMMENT '结果：成功/失败',
+    message         VARCHAR(2000) DEFAULT NULL COMMENT '结果说明/失败原因',
+    operator_no     VARCHAR(32)   DEFAULT NULL COMMENT '操作人登录名',
+    operator_name   VARCHAR(64)   DEFAULT NULL COMMENT '操作人姓名',
+    ip              VARCHAR(64)   DEFAULT NULL COMMENT '客户端 IP',
+    method          VARCHAR(8)    DEFAULT NULL COMMENT '请求方法 GET/POST/PUT/DELETE',
+    uri             TEXT          DEFAULT NULL COMMENT '请求地址（含查询串）',
+    page            VARCHAR(255)  DEFAULT NULL COMMENT '来源页面（前端 X-Current-Page 请求头）',
+    business_id     BIGINT        DEFAULT NULL COMMENT '业务 id（URI 中的数字段）',
+    cost_ms         BIGINT        DEFAULT NULL COMMENT '耗时（毫秒）',
+    slow            TINYINT       DEFAULT 0 COMMENT '是否慢操作（>=2000ms）：1 是 0 否',
+    request_params  MEDIUMTEXT    DEFAULT NULL COMMENT '请求参数 JSON',
+    response        MEDIUMTEXT    DEFAULT NULL COMMENT '响应内容 JSON',
+    exception_type  VARCHAR(255)  DEFAULT NULL COMMENT '异常类型',
+    exception_msg   MEDIUMTEXT    DEFAULT NULL COMMENT '异常消息',
+    exception_stack MEDIUMTEXT    DEFAULT NULL COMMENT '异常堆栈',
+    create_time     DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '操作时间',
+    PRIMARY KEY (id),
+    KEY idx_audit_time (create_time),
+    KEY idx_audit_result (result),
+    KEY idx_audit_operator (operator_no),
+    KEY idx_audit_platform (platform)
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COMMENT = '操作审计日志（只追加，不做逻辑删除）';
+
+-- 系统：登录日志（只追加，不做逻辑删除）
+CREATE TABLE IF NOT EXISTS sys_login_logs (
+    id          BIGINT       NOT NULL AUTO_INCREMENT COMMENT '主键',
+    platform    VARCHAR(16)  NOT NULL DEFAULT 'admin' COMMENT '端：admin 管理后台 / mall 小程序与H5',
+    username    VARCHAR(64)  DEFAULT NULL COMMENT '登录名',
+    real_name   VARCHAR(64)  DEFAULT NULL COMMENT '姓名',
+    ip          VARCHAR(64)  DEFAULT NULL COMMENT '客户端 IP',
+    location    VARCHAR(128) DEFAULT NULL COMMENT '登录地点（未接 IP 库，暂为空）',
+    user_agent  VARCHAR(255) DEFAULT NULL COMMENT '浏览器/客户端 UA',
+    result      VARCHAR(16)  DEFAULT NULL COMMENT '结果：成功/失败',
+    message     VARCHAR(255) DEFAULT NULL COMMENT '结果说明/失败原因',
+    login_time  DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '登录时间',
+    create_time DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+    PRIMARY KEY (id),
+    KEY idx_ll_time (login_time),
+    KEY idx_ll_result (result),
+    KEY idx_ll_username (username),
+    KEY idx_ll_platform (platform)
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COMMENT = '登录日志（只追加，不做逻辑删除）';

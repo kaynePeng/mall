@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 900" width="600" height="900" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+  <style>
+    .edge { stroke: rgba(123,119,240,.22); stroke-width: 1; fill: none; }
+    .node { fill: rgba(123,119,240,.9); }
+    .node.glow { filter: drop-shadow(0 0 6px rgba(123,119,240,.8)); }
+    @keyframes drift {
+      0%, 100% { transform: translate(0, 0); }
+      50% { transform: translate(6px, -8px); }
+    }
+    .drift { animation: drift 14s ease-in-out infinite; }
+    .drift2 { animation: drift 18s ease-in-out infinite reverse; }
+    @media (prefers-reduced-motion: reduce) {
+      .drift, .drift2 { animation: none; }
+    }
+  </style>
+
+  <g class="drift">
+    <path class="edge" d="M480 70 L560 150 L520 240" />
+    <circle class="node glow" cx="480" cy="70" r="4.5" />
+    <circle class="node" cx="560" cy="150" r="3.5" />
+    <circle class="node" cx="520" cy="240" r="4" />
+  </g>
+
+  <g class="drift2">
+    <circle class="node" cx="580" cy="430" r="3.5" />
+    <path class="edge" d="M560 520 L590 570" />
+    <circle class="node" cx="560" cy="520" r="3" />
+    <circle class="node glow" cx="590" cy="570" r="4" />
+  </g>
+
+  <g class="drift">
+    <circle class="node" cx="470" cy="810" r="3.5" />
+    <circle class="node" cx="560" cy="860" r="3" />
+  </g>
+
+  <g class="drift2">
+    <circle class="node" cx="60" cy="850" r="3" />
+  </g>
+</svg>

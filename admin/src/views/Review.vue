@@ -16,6 +16,7 @@ interface ReviewRow {
   nickname?: string
   rating: number
   content: string
+  images?: string[]
   reply?: string
   status: number
   createdAt: string
@@ -26,6 +27,7 @@ const columns: ColumnConfig[] = [
   { prop: 'nickname', label: '用户', width: 110 },
   { prop: 'rating', label: '评分', width: 130, slot: 'rating' },
   { prop: 'content', label: '评价内容', minWidth: 240 },
+  { prop: 'images', label: '图片', width: 150, slot: 'images' },
   { prop: 'reply', label: '商家回复', minWidth: 180, slot: 'reply' },
   { prop: 'createdAt', label: '评价时间', minWidth: 170 },
   { prop: 'status', label: '显示', width: 80, slot: 'status' },
@@ -122,6 +124,14 @@ onMounted(load)
       <template #reply="{ row }">
         <span>{{ row.reply || '—' }}</span>
       </template>
+      <template #images="{ row }">
+        <div v-if="row.images?.length" class="review-images">
+          <el-image v-for="img in row.images.slice(0, 3)" :key="img" :src="img" :preview-src-list="row.images"
+                    fit="cover" class="review-image" preview-teleported />
+          <span v-if="row.images.length > 3" class="review-more">+{{ row.images.length - 3 }}</span>
+        </div>
+        <span v-else>—</span>
+      </template>
       <template #status="{ row }">
         <el-switch :model-value="row.status" :active-value="1" :inactive-value="0"
                    @change="(v: number) => toggle(row, v)" />
@@ -137,4 +147,7 @@ onMounted(load)
 <style scoped>
 .page-title { margin-right: auto; font-size: 16px; font-weight: 600; color: var(--ui-text-1); }
 .filters { display: flex; gap: 10px; margin-bottom: 14px; }
+.review-images { display: flex; align-items: center; gap: 4px; }
+.review-image { width: 44px; height: 44px; border-radius: 4px; }
+.review-more { font-size: 12px; color: var(--ui-text-3); }
 </style>

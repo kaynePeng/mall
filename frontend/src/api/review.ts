@@ -5,6 +5,8 @@ export interface SubmitReviewPayload {
   orderItemId: string
   rating: number
   content: string
+  /** 凭证图地址，逗号分隔，最多 6 张 */
+  images?: string
 }
 
 export function submitReview(payload: SubmitReviewPayload) {

@@ -4,6 +4,7 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
 
 import java.time.LocalDateTime;
+import java.util.List;
 
 @Schema(description = "商品评价")
 @Data
@@ -19,6 +20,8 @@ public class ReviewVO {
     private Integer rating;
     @Schema(description = "评价内容")
     private String content;
+    @Schema(description = "凭证图地址列表")
+    private List<String> images;
     @Schema(description = "商家回复")
     private String reply;
     @Schema(description = "评价时间")

@@ -22,6 +22,11 @@ const favorite = ref(false)
 const reviews = ref<GoodsReviews | null>(null)
 const seckill = ref<SeckillItem | null>(null)
 
+/** 详情文案兼容两种存量数据：纯文本与 HTML 富文本
+ *  shortcut: 文案来自后台运营录入，未做服务端 XSS 清洗；开放商家自助编辑前需补
+ */
+const isRichDesc = computed(() => /<[a-z][\s\S]*>/i.test(detail.value?.desc || ''))
+
 onLoad(async (query) => {
   id.value = (query?.id as string) || ''
   cart.load().catch(() => void 0)
@@ -135,6 +140,10 @@ function goCart() {
   uni.switchTab({ url: '/pages/cart/index' })
 }
 
+function previewReview(images: string[], index: number) {
+  uni.previewImage({ urls: images, current: images[index] })
+}
+
 async function toggleFavorite() {
   if (!getToken()) {
     uni.navigateTo({ url: '/pagesUser/login/index' })
@@ -227,6 +236,10 @@ async function toggleFavorite() {
           <text class="review__stars">{{ '★'.repeat(item.rating) }}</text>
         </view>
         <text class="review__content">{{ item.content }}</text>
+        <view v-if="item.images?.length" class="review__images">
+          <image v-for="(img, index) in item.images" :key="img" class="review__image" :src="img"
+                 mode="aspectFill" @tap="previewReview(item.images, index)" />
+        </view>
         <text v-if="item.reply" class="review__reply">商家回复：{{ item.reply }}</text>
       </view>
     </view>
@@ -241,7 +254,8 @@ async function toggleFavorite() {
           @tap="activeTab = 'service'">售后保障</text>
       </view>
       <view v-if="activeTab === 'desc'" class="tab-body">
-        <text class="desc">{{ detail.desc }}</text>
+        <rich-text v-if="isRichDesc" class="desc-rich" :nodes="detail.desc" />
+        <text v-else class="desc">{{ detail.desc }}</text>
         <image v-for="(img, index) in detail.images.slice(1)" :key="index" class="desc-image" :src="img"
           mode="widthFix" />
       </view>
@@ -534,6 +548,20 @@ async function toggleFavorite() {
   padding: 10rpx 14rpx;
 }
 
+.review__images {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10rpx;
+  margin-top: 8rpx;
+}
+
+.review__image {
+  width: 150rpx;
+  height: 150rpx;
+  border-radius: $radius-sm;
+  background: $bg-image;
+}
+
 .tabs-card {
   padding: 0 24rpx 24rpx;
   margin-bottom: 24rpx;
@@ -574,6 +602,12 @@ async function toggleFavorite() {
 }
 
 .desc {
+  font-size: 26rpx;
+  color: $text-secondary;
+  line-height: 44rpx;
+}
+
+.desc-rich {
   font-size: 26rpx;
   color: $text-secondary;
   line-height: 44rpx;

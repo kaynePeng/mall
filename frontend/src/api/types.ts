@@ -172,6 +172,7 @@ export interface ReviewItem {
   avatar?: string
   rating: number
   content: string
+  images?: string[]
   reply?: string
   createdAt: string
 }

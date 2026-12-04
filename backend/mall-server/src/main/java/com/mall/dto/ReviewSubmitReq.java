@@ -30,4 +30,8 @@ public class ReviewSubmitReq {
     @NotBlank(message = "请填写评价内容")
     @Size(max = 500, message = "评价内容最多 500 字")
     private String content;
+
+    @Schema(description = "凭证图地址，逗号分隔，最多 6 张")
+    @Size(max = 1000, message = "凭证图地址过长")
+    private String images;
 }

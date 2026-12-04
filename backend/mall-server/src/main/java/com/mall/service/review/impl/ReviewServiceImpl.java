@@ -4,6 +4,7 @@ import lombok.RequiredArgsConstructor;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.mall.common.BusinessException;
 import com.mall.common.ErrorCode;
+import com.mall.common.ImageCsv;
 import com.mall.dto.GoodsReviewVO;
 import com.mall.dto.ReviewSubmitReq;
 import com.mall.dto.ReviewVO;
@@ -60,6 +61,7 @@ public class ReviewServiceImpl implements ReviewService {
         review.setGoodsId(item.getGoodsId());
         review.setRating(req.getRating());
         review.setContent(req.getContent().trim());
+        review.setImages(ImageCsv.normalize(req.getImages(), 6));
         review.setStatus(1);
         reviewMapper.insert(review);
     }
@@ -84,6 +86,7 @@ public class ReviewServiceImpl implements ReviewService {
             item.setId(r.getId());
             item.setRating(r.getRating());
             item.setContent(r.getContent());
+            item.setImages(ImageCsv.parse(r.getImages()));
             item.setReply(r.getReply());
             item.setCreatedAt(r.getCreateTime());
             User user = users.get(r.getUserId());

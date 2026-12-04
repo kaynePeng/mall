@@ -5,6 +5,7 @@ import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.mall.common.BusinessException;
 import com.mall.common.ErrorCode;
+import com.mall.common.ImageCsv;
 import com.mall.common.PageResult;
 import com.mall.dto.AdminReviewReplyReq;
 import com.mall.dto.AdminReviewVO;
@@ -55,6 +56,7 @@ public class AdminReviewServiceImpl implements AdminReviewService {
             vo.setNickname(users.containsKey(r.getUserId()) ? users.get(r.getUserId()).getNickname() : null);
             vo.setRating(r.getRating());
             vo.setContent(r.getContent());
+            vo.setImages(ImageCsv.parse(r.getImages()));
             vo.setReply(r.getReply());
             vo.setStatus(r.getStatus());
             vo.setCreatedAt(r.getCreateTime());

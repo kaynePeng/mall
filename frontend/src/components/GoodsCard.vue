@@ -11,14 +11,17 @@ const props = withDefaults(
     layout?: 'grid' | 'list'
     /** 是否展示券后/权益条 */
     showPromo?: boolean
+    /** 是否可点进详情，列表多选时传 false */
+    clickable?: boolean
   }>(),
-  { layout: 'grid', showPromo: true }
+  { layout: 'grid', showPromo: true, clickable: true }
 )
 
 const originPrice = computed(() => props.goods.originPrice || 0)
 const promo = computed(() => props.goods.tags?.[0] || '')
 
 function goDetail() {
+  if (!props.clickable) return
   uni.navigateTo({ url: `/pagesGoods/detail/index?id=${props.goods.id}` })
 }
 </script>

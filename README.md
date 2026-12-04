@@ -79,7 +79,7 @@ C 端主链路：浏览 → 搜索 → 加购 → 选券 / 积分抵扣 → 下�
 
 | 层 | 选型 |
 | --- | --- |
-| C 端 | uni-app（Vue 3 编译版）+ Vite 5 + TypeScript + Pinia + SCSS（rpx） |
+| 康康集市商城 | uni-app（Vue 3 编译版）+ Vite 5 + TypeScript + Pinia + SCSS（rpx） |
 | 后台前端 | Vue 3 + Element Plus + Vite 5 + ECharts |
 | 后端 | Spring Boot 3.3.5 + Java 21 + MyBatis-Plus 3.5.7 |
 | 存储 | MySQL 8（utf8mb4 / InnoDB）、MinIO |

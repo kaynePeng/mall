@@ -27,30 +27,29 @@ import { computed, onMounted, ref, watch } from 'vue'
 import http from '../api/http'
 
 /**
- * RemoteSelect —— 接口驱动的下拉框（数据源是业务主数据表，如表计、站点等主数据）。
+ * RemoteSelect —— 接口驱动的下拉框：**不认识任何具体业务**，接口地址、参数、字段映射全部由调用方传入。
  *
  * ```vue
- * <!-- 表计：值取 meterNo、显示 meterName，过滤掉停用项 -->
+ * <!-- 商品：值取 id、显示 name，输入关键字走服务端搜索 -->
  * <RemoteSelect
- *   v-model="query.type"
+ *   v-model="form.link"
  *   url="/admin/goods/list"
+ *   :params="{ page: 1, pageSize: 100 }"
  *   label-field="name"
- *   value-field="code"
- *   :option-filter="(row) => row.enabled !== 0"
- *   placeholder="类型"
- *   style="width: 140px"
- *   @loaded="(rows) => (meters = rows)"
+ *   value-field="id"
+ *   search-param="keyword"
+ *   placeholder="输入商品名称搜索"
  * />
- * ```
  *
- * 与字典下拉的分工：代码里的枚举字典由页面自己维护选项；有独立表、可增删、被外键引用的业务主数据走本组件。
- * 业务主数据（有独立表、可增删、被外键引用）走本组件。
+ * <!-- 同一页面再加一个别的搜索（如分类）：只换 url 与字段名，两个实例互不影响 -->
+ * <RemoteSelect v-model="query.categoryId" url="/admin/category/list"
+ *               label-field="name" value-field="id" placeholder="全部分类" />
+ * ```
  *
  * 请求形态：默认 `GET` + query；接口是 `POST` 查列表时传 `method="post"`，`params` 自动变成 body。
  * 本组件只用于**取列表**，不要传写接口（新增/删除之类）。
  *
- * 注意：`url` 必须是 `api/` 里已有接口的路径（如 `/admin/goods/list`），只允许在这里做透传，
- * 不要在页面里另写 axios 请求；组件内部统一走 `api/http`，token 与 401 处理与全站一致。
+ * 缓存：多个实例按「method + url + 参数」各存一份，同参数只请求一次，不同 url / 不同搜索条件不会串。
  */
 defineOptions({ name: 'RemoteSelect', inheritAttrs: false })
 

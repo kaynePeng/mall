@@ -142,7 +142,7 @@ async function handlePhoneLogin() {
 .brand__logo {
   font-size: 56rpx;
   font-weight: 600;
-  color: $brand-color-solid;
+  color: $brand-color-deep;
 }
 
 .brand__slogan {
@@ -210,13 +210,13 @@ async function handlePhoneLogin() {
 .phone__send {
   flex-shrink: 0;
   font-size: 26rpx;
-  color: $brand-color-solid;
+  color: $brand-color-deep;
   padding: 0 8rpx;
 }
 
 .tip {
   font-size: 24rpx;
-  color: $brand-color-solid;
+  color: $brand-color-deep;
   text-align: center;
   line-height: 36rpx;
 }

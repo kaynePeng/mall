@@ -206,7 +206,7 @@ async function submit() {
 .amount__value {
   font-size: 40rpx;
   font-weight: 700;
-  color: $brand-color-solid;
+  color: $brand-color-deep;
 }
 
 .amount__hint {
@@ -219,7 +219,7 @@ async function submit() {
   height: 88rpx;
   line-height: 88rpx;
   text-align: center;
-  background: $brand-color-solid;
+  background: $brand-color-deep;
   color: $text-inverse;
   border-radius: 44rpx;
   font-size: 30rpx;

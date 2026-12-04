@@ -159,7 +159,7 @@ function onBuyAgain(order: Order) {
 }
 
 .tabs__item--active {
-  color: $brand-color-solid;
+  color: $brand-color-deep;
   font-weight: 700;
 }
 
@@ -201,7 +201,7 @@ function onBuyAgain(order: Order) {
 
 .order__status {
   font-size: 26rpx;
-  color: $brand-color-solid;
+  color: $brand-color-deep;
   font-weight: 600;
 }
 
@@ -276,7 +276,7 @@ function onBuyAgain(order: Order) {
 }
 
 .btn--primary {
-  background: $brand-color-solid;
+  background: $brand-color-deep;
   color: $text-inverse;
 }
 

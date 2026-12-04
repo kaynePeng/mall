@@ -83,7 +83,7 @@ function isDisabled(item: Coupon) {
 }
 
 .tabs__item--active {
-  color: $brand-color-solid;
+  color: $brand-color-deep;
   font-weight: 700;
 }
 
@@ -136,7 +136,7 @@ function isDisabled(item: Coupon) {
 .coupon__amount {
   display: flex;
   align-items: baseline;
-  color: $brand-color-solid;
+  color: $brand-color-deep;
 }
 
 .coupon--off .coupon__amount {
@@ -213,6 +213,6 @@ function isDisabled(item: Coupon) {
 
 .coupon__status {
   font-size: 22rpx;
-  color: $brand-color-solid;
+  color: $brand-color-deep;
 }
 </style>

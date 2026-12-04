@@ -314,7 +314,7 @@ function goCheckout() {
 .empty-btn {
   margin-top: 24rpx;
   padding: 16rpx 48rpx;
-  background: $brand-color-solid;
+  background: $brand-color-deep;
   color: $text-inverse;
   font-size: 26rpx;
   border-radius: $radius-pill;
@@ -344,12 +344,12 @@ function goCheckout() {
 .coupon-bar__text {
   flex: 1;
   font-size: 24rpx;
-  color: $brand-color-solid;
+  color: $brand-color-deep;
 }
 
 .coupon-bar__more {
   font-size: 22rpx;
-  color: $brand-color-solid;
+  color: $brand-color-deep;
 }
 
 .footer {
@@ -394,7 +394,7 @@ function goCheckout() {
   padding: 0 40rpx;
   height: 72rpx;
   line-height: 72rpx;
-  background: $brand-color-solid;
+  background: $brand-color-deep;
   color: $text-inverse;
   font-size: 27rpx;
   border-radius: $radius-pill;
@@ -402,7 +402,7 @@ function goCheckout() {
 
 .footer__btn--ghost {
   background: $bg-card;
-  color: $brand-color-solid;
+  color: $brand-color-deep;
   border: 1rpx solid $brand-color;
 }
 

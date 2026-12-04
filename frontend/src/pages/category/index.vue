@@ -160,7 +160,7 @@ onLoad(loadCategories)
 
 .side__item--active {
   background: $bg-card;
-  color: $brand-color-solid;
+  color: $brand-color-deep;
   font-weight: 600;
 }
 

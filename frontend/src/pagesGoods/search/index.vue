@@ -328,7 +328,7 @@ onReachBottom(() => {
   flex-shrink: 0;
   padding: 0 4rpx;
   font-size: 26rpx;
-  color: $brand-color-solid;
+  color: $brand-color-deep;
   font-weight: 600;
 }
 
@@ -372,7 +372,7 @@ onReachBottom(() => {
 }
 
 .chip--hot {
-  color: $brand-color-solid;
+  color: $brand-color-deep;
   background: $brand-color-weak;
 }
 
@@ -399,7 +399,7 @@ onReachBottom(() => {
 }
 
 .filter__sort--active {
-  color: $brand-color-solid;
+  color: $brand-color-deep;
   font-weight: 700;
 }
 
@@ -420,7 +420,7 @@ onReachBottom(() => {
 }
 
 .filter__btn--on {
-  color: $brand-color-solid;
+  color: $brand-color-deep;
   font-weight: 600;
 }
 
@@ -550,7 +550,7 @@ onReachBottom(() => {
 }
 
 .sheet__apply {
-  background: $brand-color-solid;
+  background: $brand-color-deep;
   color: $text-inverse;
   font-weight: 600;
 }

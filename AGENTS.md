@@ -1,7 +1,7 @@
 # AGENTS.md — 商城项目（微信小程序 + H5）改代码约定
 
 > 面向所有修改本仓库代码的 Agent。改代码前先读完本文件。
-> 本文件是本仓库唯一的规范来源（原 `CODE_STANDARDS.md` 已并入此处并删除）；未覆盖的细节以实际落地代码为准。
+> 本文件是本仓库唯一的规范来源；未覆盖的细节以实际落地代码为准。
 
 ## Ponytail - lazy senior dev（编码风格与改动范围）
 
@@ -156,11 +156,3 @@ npm run build
 - 权限码与菜单 `perm` 一一对应：`mall:goods` / `mall:category` / `mall:banner` / `system:account` / `system:menu` / `system:role` / `system:audit:view` / `system:login:view`。
 - 菜单驱动动态路由：`sys_menus` → `GET /api/admin/menus` → `router/index.ts` 用 `import.meta.glob` 按 `component`（相对 `src/views`）注册。**加页面 = 写 views 文件 + 库里插一行菜单，不用改 router**；图标填 Element Plus 组件名（如 `User`）。`visible=0` 只是从侧栏隐藏，路由照样注册（详情页靠这个）。
 - 操作审计与登录日志：`sys_operate_audits`、`sys_login_logs` 两张表**只追加**（无 `update_time/deleted` 列），`platform` 区分 `admin` / `mall`。写入逻辑与实体都在 `mall-common` 的 `audit/`，两个服务共用，别各写一套；匿名请求不记，后台连 GET 也记、C 端只记写操作与登录/支付回调。接口 `/api/admin/audits`（`system:audit:view`，`DELETE /clean` 要 `system:audit:clean`）、`/api/admin/login-logs`（`system:login:view`，另有 `/board`），都支持 `platform` 过滤，**分页参数是 `size`**（不是 `pageSize`）。`system:audit:clean` 没有菜单承载，只有超级管理员能清理。
-
-
-
-
-
-
-
-

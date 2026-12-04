@@ -25,7 +25,7 @@ const statusText: Record<string, string> = {
   paid: '待发货',
   shipped: '待收货',
   completed: '已收货',
-  closed: '已取消'
+  closed: '已关闭'
 }
 
 async function loadMore(reset = false) {

@@ -1,6 +1,7 @@
 package com.mall.service.order.impl;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.mall.common.BusinessException;
 import com.mall.common.ErrorCode;
@@ -271,13 +272,24 @@ public class OrderServiceImpl implements OrderService {
     @Transactional
     public void markPaid(Long orderId, String transactionId) {
         Order order = orderMapper.selectById(orderId);
-        if (order == null || !STATUS_UNPAID.equals(order.getStatus())) {
+        if (order == null) {
             return;
         }
-        order.setStatus(STATUS_PAID);
-        order.setTransactionId(transactionId);
-        order.setPayTime(LocalDateTime.now());
-        orderMapper.updateById(order);
+        if (STATUS_CLOSED.equals(order.getStatus())) {
+            // 渠道侧延迟支付：订单已超时关闭却收到成功通知，钱已收但货已释放，需人工退款
+            log.error("订单已关闭却收到支付成功通知，需人工退款 orderId={} transactionId={}", orderId, transactionId);
+            return;
+        }
+        // 条件更新兜住并发重复回调：微信会重试，只有第一次能把 unpaid 改成 paid
+        int updated = orderMapper.update(null, new LambdaUpdateWrapper<Order>()
+                .eq(Order::getId, orderId)
+                .eq(Order::getStatus, STATUS_UNPAID)
+                .set(Order::getStatus, STATUS_PAID)
+                .set(Order::getTransactionId, transactionId)
+                .set(Order::getPayTime, LocalDateTime.now()));
+        if (updated == 0) {
+            return;
+        }
         // 支付成功按实付金额累计成长值并赠送积分：基础 1 元 = 1 积分，再按当前会员等级放大
         int baseGrowth = order.getPayAmount() / 100;
         int earnedPoints = memberLevelService.pointsForPayment(order.getUserId(), baseGrowth);
@@ -299,14 +311,25 @@ public class OrderServiceImpl implements OrderService {
         List<Order> rows = orderMapper.selectList(new LambdaQueryWrapper<Order>()
                 .eq(Order::getStatus, STATUS_UNPAID)
                 .lt(Order::getCreateTime, deadline));
-        rows.forEach(this::close);
-        return rows.size();
+        int closed = 0;
+        for (Order order : rows) {
+            if (close(order)) {
+                closed++;
+            }
+        }
+        return closed;
     }
 
-    private void close(Order order) {
-        order.setStatus(STATUS_CLOSED);
-        order.setCloseTime(LocalDateTime.now());
-        orderMapper.updateById(order);
+    /** 条件更新兜住取消与超时关单的并发，同一个订单只回补一次库存与积分 */
+    private boolean close(Order order) {
+        int updated = orderMapper.update(null, new LambdaUpdateWrapper<Order>()
+                .eq(Order::getId, order.getId())
+                .eq(Order::getStatus, STATUS_UNPAID)
+                .set(Order::getStatus, STATUS_CLOSED)
+                .set(Order::getCloseTime, LocalDateTime.now()));
+        if (updated == 0) {
+            return false;
+        }
         for (OrderItem item : listItems(order.getId())) {
             if (item.getSkuId() != null) {
                 goodsSkuMapper.restoreStock(item.getSkuId(), item.getQuantity());
@@ -334,6 +357,7 @@ public class OrderServiceImpl implements OrderService {
                 pointsService.refund(order.getUserId(), promotion.getPointsUsed(), order.getId(), "订单关闭退回积分");
             }
         }
+        return true;
     }
 
     private Order requireOwned(Long userId, Long id) {

@@ -130,6 +130,14 @@ public class AdminAfterSaleServiceImpl implements AdminAfterSaleService {
             afterSale.setAuditRemark(remark.trim());
         }
         afterSaleMapper.updateById(afterSale);
+
+        // 整单退款即终止订单：阻止继续发货，也阻止同一订单二次申请售后
+        Order order = orderMapper.selectById(afterSale.getOrderId());
+        if (order != null && !"closed".equals(order.getStatus())) {
+            order.setStatus("closed");
+            order.setCloseTime(LocalDateTime.now());
+            orderMapper.updateById(order);
+        }
     }
 
     private AfterSale require(Long id) {

@@ -54,6 +54,13 @@ public class AfterSaleServiceImpl implements AfterSaleService {
                 && !(List.of("shipped", "completed").contains(order.getStatus()))) {
             throw new BusinessException(ErrorCode.AFTER_SALE_NOT_ALLOWED, "未发货订单不支持退货退款");
         }
+        // 整单已退款的不允许再次申请，否则同一订单可反复申请全额退款
+        Long refunded = afterSaleMapper.selectCount(new LambdaQueryWrapper<AfterSale>()
+                .eq(AfterSale::getOrderId, order.getId())
+                .eq(AfterSale::getStatus, "refunded"));
+        if (refunded != null && refunded > 0) {
+            throw new BusinessException(ErrorCode.AFTER_SALE_EXISTS, "该订单已完成退款，不能重复申请");
+        }
         Long active = afterSaleMapper.selectCount(new LambdaQueryWrapper<AfterSale>()
                 .eq(AfterSale::getOrderId, order.getId())
                 .in(AfterSale::getStatus, ACTIVE_STATUS));

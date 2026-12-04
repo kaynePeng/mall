@@ -90,7 +90,7 @@ C 端主链路：浏览 → 搜索 → 加购 → 选券 / 积分抵扣 → 下�
 ```
 mall/
 ├─ docker-compose.yml   # 一键部署：MySQL / MinIO / 两个后端 / H5 / 后台
-├─ .env.example         # 端口、口令的可选覆盖项
+├─ .env.example         # 可覆盖的端口与口令（默认全部注释）
 ├─ frontend/            # uni-app 前端（小程序 + H5），H5 端口 5174；含 Dockerfile + nginx.conf
 │  └─ src/
 │     ├─ api/           # 接口层，按业务域拆分（goods/cart/order/user/pay/seckill/review）
@@ -194,7 +194,7 @@ docker compose build mall-server && docker compose up -d mall-server
 | MinIO 控制台 | http://localhost:9001 | `admin` / `Admin@123456` |
 | MySQL | 127.0.0.1:3306 | root / root，库 `mall` |
 
-端口被占用时复制 `.env.example` 为 `.env` 改左值（`.env` 已 gitignore）；改 MinIO 端口要同步 `MINIO_PUBLIC_BASE_URL`，换局域网 IP 或域名同理。
+端口被占用时新建 `.env` 覆盖同名变量（可用变量见 `.env.example`，`.env` 已 gitignore）。改 MinIO 端口要同步 `MINIO_PUBLIC_BASE_URL`，换局域网 IP 或域名同理。
 
 两个 Java 服务默认堆 `-Xmx768m` / `-Xmx384m`，要调就在 compose 的 `environment` 里覆盖 `JAVA_OPTS`。
 

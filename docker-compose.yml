@@ -8,7 +8,7 @@
 #   后端 API       8080 / 8081
 #   MySQL          127.0.0.1:3306
 #
-# 对外端口默认与容器内一致；本机已被占用时复制 .env.example 为 .env 再改左值。
+# 对外端口默认与容器内一致；本机已被占用时在 .env 里覆盖，变量清单见 .env.example。
 # 这是演示/联调栈：dev profile 会开放 /api/auth/login/dev 与固定验证码，别直接当生产用。
 name: mall
 

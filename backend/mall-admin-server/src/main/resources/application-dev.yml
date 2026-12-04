@@ -1,0 +1,37 @@
+# ============================================================
+# 管理后台服务 · 开发环境（默认激活）
+# 数据源来自 common-config-dev.yml（与本机 mall-server 同一个库）
+# 生产用 SPRING_PROFILES_ACTIVE=prod + 环境变量覆盖，不要把本文件的口令带上去
+# ============================================================
+spring:
+  datasource:
+    hikari:
+      # 后台流量小，池子开小一点，避免和 mall-server 抢连接
+      maximum-pool-size: 10
+      minimum-idle: 2
+
+logging:
+  level:
+    com.mall.mapper: debug
+
+app:
+  # 管理后台请求量小，GET 查询也记审计（C 端只记写操作）
+  audit:
+    record-get: true
+  jwt:
+    # 与 mall-server 必须同密钥，否则两端 token 互不认账；生产由 APP_JWT_SECRET 提供
+    secret: ${APP_JWT_SECRET:mall-backend-secret-key-please-change-in-production-2026}
+    expire-minutes: ${APP_JWT_EXPIRE_MINUTES:120}
+  admin:
+    # 后台 token 有效期（分钟）
+    expire-minutes: ${ADMIN_JWT_EXPIRE_MINUTES:480}
+    # 本地默认账号 admin / admin123，首次启动自动建号
+    bootstrap-username: ${ADMIN_BOOTSTRAP_USERNAME:admin}
+    bootstrap-password: ${ADMIN_BOOTSTRAP_PASSWORD:admin123}
+  minio:
+    # 上传商品图/视频用，本地 Docker 容器 minio（admin / Admin@123456）
+    endpoint: ${MINIO_ENDPOINT:http://127.0.0.1:9000}
+    access-key: ${MINIO_ACCESS_KEY:admin}
+    secret-key: ${MINIO_SECRET_KEY:Admin@123456}
+    bucket: ${MINIO_BUCKET:mall}
+    public-base-url: ${MINIO_PUBLIC_BASE_URL:}

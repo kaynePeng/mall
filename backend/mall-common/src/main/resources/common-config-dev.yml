@@ -1,0 +1,41 @@
+# ============================================================
+# mall-server / mall-admin-server 共用配置 · 开发环境
+# 引入方式（各服务 application-dev.yml）：
+#   spring:
+#     config:
+#       import: optional:classpath:common-config-dev.yml
+#
+# 两个服务同一份开发环境配置：MySQL（同库）＋ Jackson / 上传大小 / 异常输出 / MyBatis-Plus
+# 生产另建 common-config-prod.yml（同样的键、生产的走向），各环境互不引用
+# ============================================================
+spring:
+  datasource:
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    # createDatabaseIfNotExist 只在库不存在时生效，本地起 mall-server 不用先手动建库
+    url: jdbc:mysql://${MYSQL_HOST:localhost}:${MYSQL_PORT:3306}/${MYSQL_DB:mall}?useUnicode=true&characterEncoding=utf8&connectionCollation=utf8mb4_general_ci&serverTimezone=Asia/Shanghai&useSSL=false&allowPublicKeyRetrieval=true&createDatabaseIfNotExist=true
+    username: ${MYSQL_USER:root}
+    password: ${MYSQL_PASSWORD:root}
+  jackson:
+    date-format: yyyy-MM-dd HH:mm:ss
+    time-zone: Asia/Shanghai
+  servlet:
+    multipart:
+      # 后台上传商品视频，给到 200MB
+      max-file-size: 200MB
+      max-request-size: 210MB
+  mvc:
+    problemdetails:
+      # 关掉 RFC 7807 输出，异常统一走 GlobalExceptionHandler 的 Result{code,message,data,traceId}
+      enabled: false
+
+mybatis-plus:
+  configuration:
+    map-underscore-to-camel-case: true
+    log-impl: org.apache.ibatis.logging.slf4j.Slf4jImpl
+  global-config:
+    banner: false
+    db-config:
+      id-type: auto
+      logic-delete-field: deleted
+      logic-delete-value: 1
+      logic-not-delete-value: 0

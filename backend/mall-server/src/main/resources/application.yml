@@ -1,93 +1,15 @@
 # ============================================================
-# 商城后端公共配置
-# 环境相关见 application-dev.yml / application-prod.yml
+# 商城后端公共配置：只放与环境无关的骨架
+# 数据源、Jackson、MyBatis-Plus、app 下各项参数都在 application-{profile}.yml
 # ============================================================
 spring:
   application:
     name: mall-backend
   profiles:
     active: ${SPRING_PROFILES_ACTIVE:dev}
-  jackson:
-    date-format: yyyy-MM-dd HH:mm:ss
-    time-zone: Asia/Shanghai
-  servlet:
-    multipart:
-      # 管理后台上传商品视频，给到 200MB
-      max-file-size: 200MB
-      max-request-size: 210MB
-  mvc:
-    problemdetails:
-      enabled: false
-
-mybatis-plus:
-  configuration:
-    map-underscore-to-camel-case: true
-    log-impl: org.apache.ibatis.logging.slf4j.Slf4jImpl
-  global-config:
-    banner: false
-    db-config:
-      id-type: auto
-      logic-delete-field: deleted
-      logic-delete-value: 1
-      logic-not-delete-value: 0
-
-app:
-  jwt:
-    # 生产必须用环境变量 APP_JWT_SECRET 覆盖
-    secret: ${APP_JWT_SECRET:mall-backend-secret-key-please-change-in-production-2026}
-    # access token 有效期（分钟）
-    expire-minutes: ${APP_JWT_EXPIRE_MINUTES:120}
-
-  wechat:
-    # 小程序（登录、JSAPI 支付）
-    app-id: ${WX_MP_APP_ID:}
-    app-secret: ${WX_MP_APP_SECRET:}
-    # 公众号（H5 网页授权）
-    h5-app-id: ${WX_H5_APP_ID:}
-    h5-app-secret: ${WX_H5_APP_SECRET:}
-    # 微信支付 API v3
-    mch-id: ${WX_PAY_MCH_ID:}
-    mch-serial-no: ${WX_PAY_MCH_SERIAL_NO:}
-    # 商户 API 私钥文件路径（apiclient_key.pem）
-    private-key-path: ${WX_PAY_PRIVATE_KEY_PATH:}
-    # APIv3 密钥（32 位，用于回调报文解密）
-    api-v3-key: ${WX_PAY_API_V3_KEY:}
-    # 微信支付平台证书路径（PEM，用于回调验签）
-    platform-cert-path: ${WX_PAY_PLATFORM_CERT_PATH:}
-    # 支付回调地址（必须是外网可访问的 HTTPS）
-    notify-url: ${WX_PAY_NOTIFY_URL:}
-    # H5 支付完成后的跳转地址
-    h5-return-url: ${WX_PAY_H5_RETURN_URL:}
-    # 是否启用真实微信能力：凭证不全时置 false，相关接口返回明确提示而不是伪造成功
-    enabled: ${WX_ENABLED:false}
-
-  order:
-    # 未支付订单自动关闭时长（分钟）
-    unpaid-timeout-minutes: ${ORDER_UNPAID_TIMEOUT_MINUTES:30}
-    # 积分抵扣规则：1 积分抵多少分（默认 1 分），以及单笔最多抵订单金额的百分比（默认 50）
-    points-per-fen: ${ORDER_POINTS_PER_FEN:1}
-    max-points-discount-percent: ${ORDER_MAX_POINTS_DISCOUNT_PERCENT:50}
-  # 短信：真实通道未接入，默认关闭；本地联调可配 6 位固定验证码（生产必须留空）
-  sms:
-    enabled: ${APP_SMS_ENABLED:false}
-    dev-fixed-code: ${APP_SMS_DEV_FIXED_CODE:}
-  # 本地联调登录开关，生产必须为 false（application-prod.yml 显式关掉）
-  dev-login-enabled: ${APP_DEV_LOGIN_ENABLED:false}
-
-  # 管理后台：token 有效期与首个管理员账号（库里没有账号时自动创建）
-  admin:
-    expire-minutes: ${ADMIN_JWT_EXPIRE_MINUTES:480}
-    bootstrap-username: ${ADMIN_BOOTSTRAP_USERNAME:admin}
-    bootstrap-password: ${ADMIN_BOOTSTRAP_PASSWORD:}
-
-  # 素材存储：本地 Docker 容器 minio（9000 API / 9001 控制台）
-  minio:
-    endpoint: ${MINIO_ENDPOINT:http://127.0.0.1:9000}
-    access-key: ${MINIO_ACCESS_KEY:admin}
-    secret-key: ${MINIO_SECRET_KEY:Admin@123456}
-    bucket: ${MINIO_BUCKET:mall}
-    # 对外可访问的基地址，为空时用 endpoint/bucket（小程序真机要用局域网 IP 或域名覆盖）
-    public-base-url: ${MINIO_PUBLIC_BASE_URL:}
+  config:
+    # 按激活的 profile 取共用配置：dev -> common-config-dev.yml，prod -> common-config-prod.yml
+    import: optional:classpath:common-config-${spring.profiles.active:dev}.yml
 
 springdoc:
   swagger-ui:

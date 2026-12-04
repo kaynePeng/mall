@@ -166,34 +166,37 @@ H5 登录：手机号 + 验证码，任意 11 位手机号首次登录会自动�
 docker compose up -d --build
 ```
 
-首次会下载 Maven 依赖、构建两个前端，约 10 分钟；Maven 本地仓库已挂成 BuildKit cache，之后改代码重建只剩编译。日常 `docker compose up -d` 秒级起停。
+首次构建约 10 分钟（下载 Maven 依赖 + 两个前端），之后靠 BuildKit cache 只剩编译；日常 `docker compose up -d` 秒级。
 
-**镜像**：后端一个 Dockerfile 两个阶段，Maven 只编译一次，产出两个「一个镜像只跑一个 jar」的镜像；两个前端各一个镜像，自带 nginx。
+只改了一个服务时：
 
-| 镜像 | 内容 | 说明 |
-| --- | --- | --- |
-| `mall-server:latest` | 商城服务 | 监听 8080，只经 H5 的 nginx 对外 |
-| `mall-admin-server:latest` | 后台服务 | 监听 8081，等商城服务 healthy 后才起（建表在商城服务） |
-| `mall-h5:latest` | H5 静态站 | nginx 反代 `/api` 与 `/minio/` |
-| `mall-admin-web:latest` | 运营后台 | 同上，反代到 8081 |
+```powershell
+docker compose build mall-server && docker compose up -d mall-server
+# 服务名：mall-server / mall-admin-server / mall-h5 / mall-admin
+```
 
-**访问地址**
+| 镜像 | 内容 |
+| --- | --- |
+| `mall-server:latest` | 商城服务，8080 |
+| `mall-admin-server:latest` | 后台服务，8081，等商城服务 healthy 后才起 |
+| `mall-h5:latest` | H5 静态站，nginx 反代 `/api` 与 `/minio/` |
+| `mall-admin-web:latest` | 运营后台，反代到 8081 |
+
+**访问地址**（对外端口与容器内一致）
 
 | 端 | 地址 | 说明 |
 | --- | --- | --- |
-| 商城 H5 | http://localhost:8088 | history 路由，深链接可直接刷新 |
-| 运营后台 | http://localhost:8089 | `admin` / `admin123` |
-| MinIO 控制台 | http://localhost:9003 | `admin` / `Admin@123456` |
-| MySQL | 127.0.0.1:3307 | root / root，库 `mall` |
+| 商城 H5 | http://localhost | history 路由，深链接可直接刷新 |
+| 运营后台 | http://localhost:81 | `admin` / `admin123`；两个前端都监听 80，后台错开到 81 |
+| 商城服务 | http://localhost:8080 | 直连排查用，正常走 H5 的 `/api` |
+| 后台服务 | http://localhost:8081 | `/api/admin/**` |
+| MinIO API | http://localhost:9000 | 素材、图片走这里 |
+| MinIO 控制台 | http://localhost:9001 | `admin` / `Admin@123456` |
+| MySQL | 127.0.0.1:3306 | root / root，库 `mall` |
 
-端口刻意避开了本机常见的 3306 / 9000，可与本地开发容器共存；要改就复制 `.env.example` 为 `.env` 再调。素材地址由 `MINIO_PUBLIC_BASE_URL` 决定（默认走 H5 的 `/minio/` 反代），换成局域网 IP 或域名时改这一项，否则手机 / 别的机器看不到图片。
+端口被占用时复制 `.env.example` 为 `.env` 改左值（`.env` 已 gitignore）；改 MinIO 端口要同步 `MINIO_PUBLIC_BASE_URL`，换局域网 IP 或域名同理。
 
-**几个实现细节（排查时用得上）**
-
-- **进程信号**：`ENTRYPOINT ["sh","-c","exec java $JAVA_OPTS -jar ..."]`，`exec` 让 java 顶替 sh 成为 PID 1，`docker stop` 的 SIGTERM 能到 JVM，实测 0.4 秒完成 Spring 优雅关闭；不写 `exec` 会干等 10 秒再被 SIGKILL。
-- **堆大小**：两个服务默认 `-Xmx768m` / `-Xmx384m`，容器没有设 `mem_limit`。要调就在 compose 的 `environment` 里覆盖 `JAVA_OPTS`，不用重建镜像；如果同时加了 `mem_limit`，堆要留出约 25% 余量给元空间和线程栈，否则会被内核 OOM killer 直接杀死（`ExitCode 137`，日志里没有任何 Java 异常）。
-- **反向代理**：两个 nginx 都用 `resolver 127.0.0.11` 按请求解析上游，后端容器重建换 IP 也不会 502；`/minio/` 那段 `set` 必须写在 `rewrite ... break` 前面，否则变量为空会报 `invalid URL prefix`。
-- **MinIO 镜像**：Docker Hub 的 `minio/minio` 在国内镜像站常拉不到，默认用 quay 的固定 tag，可用 `MINIO_IMAGE` 覆盖。
+两个 Java 服务默认堆 `-Xmx768m` / `-Xmx384m`，要调就在 compose 的 `environment` 里覆盖 `JAVA_OPTS`。
 
 ```powershell
 docker compose logs -f mall-server   # 看建表与种子日志
@@ -201,7 +204,7 @@ docker compose down                  # 停栈，保留数据卷
 docker compose down -v               # 连同 MySQL / MinIO 数据一起删
 ```
 
-注意：这是**演示与联调栈**，跑的是 dev profile（开放 `/api/auth/login/dev`、短信固定 `123456`、默认管理员口令 `admin123`）。种子数据里的商品图指向 `127.0.0.1:9000` 且对象不在新数据卷里，图片会 404 —— 用后台「素材上传」重传，或把现有 MinIO 素材导入后统一 `MINIO_PUBLIC_BASE_URL`。真上生产要换密钥、关 dev 开关、加 HTTPS 与网关限流。
+这是**演示与联调栈**，跑 dev profile（开放 `/api/auth/login/dev`、短信固定 `123456`、默认口令 `admin123`），生产要换密钥、关 dev 开关、加 HTTPS。种子数据的商品图指向 `127.0.0.1:9000`，对象不在 MinIO 数据卷里，图片会 404，用后台「商品素材上传」重传即可。
 
 ## 常用命令
 

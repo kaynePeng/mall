@@ -2,11 +2,13 @@
 #
 #   docker compose up -d --build
 #
-#   商城 H5        http://localhost:8088
-#   管理后台       http://localhost:8089   admin / admin123
-#   MinIO 控制台   http://localhost:9003   admin / Admin@123456
+#   商城 H5        http://localhost
+#   管理后台       http://localhost:81      admin / admin123
+#   MinIO 控制台   http://localhost:9001    admin / Admin@123456
+#   后端 API       8080 / 8081
+#   MySQL          127.0.0.1:3306
 #
-# 端口默认避开本机已有的 mysql(3306) / minio(9000) 容器；要改就复制 .env.example 为 .env。
+# 对外端口默认与容器内一致；本机已被占用时复制 .env.example 为 .env 再改左值。
 # 这是演示/联调栈：dev profile 会开放 /api/auth/login/dev 与固定验证码，别直接当生产用。
 name: mall
 
@@ -26,8 +28,8 @@ x-backend-env: &backend-env
   MINIO_ACCESS_KEY: ${MINIO_ACCESS_KEY:-admin}
   MINIO_SECRET_KEY: ${MINIO_SECRET_KEY:-Admin@123456}
   MINIO_BUCKET: mall
-  # 浏览器看到的素材地址：走 H5 容器同源反代；换端口或换局域网 IP 时改这里
-  MINIO_PUBLIC_BASE_URL: ${MINIO_PUBLIC_BASE_URL:-http://localhost:8088/minio/mall}
+  # 浏览器看到的素材地址：直接指向 MinIO API；H5 也提供了 /minio/ 同源反代，不想暴露 9000 时改用它
+  MINIO_PUBLIC_BASE_URL: ${MINIO_PUBLIC_BASE_URL:-http://localhost:9000/mall}
   WX_ENABLED: "false"
 
 services:
@@ -43,7 +45,7 @@ services:
       - --collation-server=utf8mb4_general_ci
       - --default-time-zone=+08:00
     ports:
-      - "${MYSQL_HOST_PORT:-3307}:3306"
+      - "${MYSQL_HOST_PORT:-3306}:3306"
     volumes:
       - mysql-data:/var/lib/mysql
     healthcheck:
@@ -64,9 +66,8 @@ services:
       MINIO_ROOT_PASSWORD: ${MINIO_SECRET_KEY:-Admin@123456}
       TZ: Asia/Shanghai
     ports:
-      - "${MINIO_CONSOLE_PORT:-9003}:9001"
-      # 需要用 mc 等外部工具直连 API 时取消注释
-      # - "${MINIO_API_PORT:-9002}:9000"
+      - "${MINIO_API_PORT:-9000}:9000"
+      - "${MINIO_CONSOLE_PORT:-9001}:9001"
     volumes:
       - minio-data:/data
     restart: unless-stopped
@@ -84,6 +85,8 @@ services:
         condition: service_healthy
       minio:
         condition: service_started
+    ports:
+      - "${MALL_SERVER_PORT:-8080}:8080"
     healthcheck:
       # 只探端口：容器里没有 curl，jar 也是启动完成才 bind
       test: ["CMD", "bash", "-c", "echo > /dev/tcp/127.0.0.1/8080"]
@@ -104,6 +107,8 @@ services:
       # 后台服务不建表，必须等商城服务把 schema / 种子跑完
       mall-server:
         condition: service_healthy
+    ports:
+      - "${MALL_ADMIN_SERVER_PORT:-8081}:8081"
 
   mall-h5:
     build:
@@ -111,7 +116,7 @@ services:
     image: mall-h5:latest
     container_name: mall-h5
     ports:
-      - "${H5_PORT:-8088}:80"
+      - "${H5_PORT:-80}:80"
     depends_on:
       - mall-server
       - minio
@@ -123,7 +128,8 @@ services:
     image: mall-admin-web:latest
     container_name: mall-admin
     ports:
-      - "${ADMIN_WEB_PORT:-8089}:80"
+      # 两个前端容器内部都是 80，宿主机只能有一个占 80，后台用 81
+      - "${ADMIN_WEB_PORT:-81}:80"
     depends_on:
       - mall-admin-server
       - minio

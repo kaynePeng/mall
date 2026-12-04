@@ -17,6 +17,7 @@ target
 
 # 本地与系统文件
 *.local
+.env
 .DS_Store
 
 # 文档：仓库只收 docx，md 源文件留在本地不入库

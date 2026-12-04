@@ -81,7 +81,7 @@ npm run build
 - 时区：`MallApplication` 已 `TimeZone.setDefault(Asia/Shanghai)`，**不要再靠 `-Duser.timezone`**；缺它 `create_time` 会少 8 小时、超时关单提前触发。
 - 本地登录：`/api/auth/login/dev` 固定 `dev_openid_local`，反复登录还是同一个账号。
 - H5 是 history 路由（`manifest.json` / `pages.json` 的 `h5.router.mode=history`、`base=/`）：地址形如 `http://localhost:5174/pages/index/index`，**不要写 `/#/pages/...`**（`platform/h5.ts` 的分享链接同此）；改这个配置要重启 dev server。生产静态托管必须配 `try_files $uri $uri/ /index.html`，否则刷新深链接 404。
-- 进程与提交：后端由用户在 IDEA 调试运行，**不要擅自杀掉用户的 Java / Node 进程**；默认只做本地 `git commit`，**禁止自行 push**。
+- 进程与提交：后端由用户在 IDEA 调试运行，**不要擅自杀掉用户的 Java / Node 进程**；可以本地 `git commit`，但**每次 commit 前必须先跟用户确认**（说清要提交哪些文件、消息怎么写），用户明确说「不用确认」时才直接提交；**禁止自行 push**。
 
 ## 2. 数据库规范（硬约束）
 

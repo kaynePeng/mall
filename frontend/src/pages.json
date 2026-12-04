@@ -78,7 +78,7 @@
     "navigationBarTextStyle": "black",
     "navigationBarTitleText": "康康集市",
     "navigationBarBackgroundColor": "#FFFFFF",
-    "backgroundColor": "#F5F5F5",
+    "backgroundColor": "#F7F6F4",
     // #ifdef H5
     "rpxCalcMaxDeviceWidth": 750,
     "rpxCalcBaseDeviceWidth": 750

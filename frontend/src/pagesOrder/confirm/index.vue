@@ -414,7 +414,7 @@ async function submit() {
 }
 
 .row__value--brand {
-  color: $brand-color;
+  color: $brand-color-solid;
 }
 
 .row__arrow {
@@ -486,7 +486,7 @@ async function submit() {
   padding: 0 44rpx;
   height: 76rpx;
   line-height: 76rpx;
-  background: $brand-color;
+  background: $brand-color-solid;
   color: $text-inverse;
   border-radius: 38rpx;
   font-size: 28rpx;
@@ -497,7 +497,7 @@ async function submit() {
 }
 
 .summary__discount {
-  color: $brand-color;
+  color: $brand-color-solid;
 }
 
 .mask {
@@ -573,7 +573,7 @@ async function submit() {
 .coupon__amount {
   width: 140rpx;
   text-align: center;
-  color: $brand-color;
+  color: $brand-color-solid;
 }
 
 .coupon__unit {

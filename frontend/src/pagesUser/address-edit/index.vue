@@ -151,7 +151,7 @@ async function submit() {
   height: 88rpx;
   line-height: 88rpx;
   text-align: center;
-  background: $brand-color;
+  background: $brand-color-solid;
   color: $text-inverse;
   border-radius: 44rpx;
   font-size: 30rpx;

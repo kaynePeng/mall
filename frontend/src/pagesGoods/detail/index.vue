@@ -313,12 +313,12 @@ async function toggleFavorite() {
 .coupon-strip__text {
   flex: 1;
   font-size: 24rpx;
-  color: $brand-color;
+  color: $brand-color-solid;
 }
 
 .coupon-strip__more {
   font-size: 22rpx;
-  color: $brand-color;
+  color: $brand-color-solid;
 }
 
 .head {
@@ -340,7 +340,7 @@ async function toggleFavorite() {
 
 .head__tag {
   font-size: 20rpx;
-  color: $brand-color;
+  color: $brand-color-solid;
   border: 1rpx solid $brand-color-border;
   border-radius: 4rpx;
   padding: 2rpx 8rpx;
@@ -400,7 +400,7 @@ async function toggleFavorite() {
 }
 
 .tabs__item--active {
-  color: $brand-color;
+  color: $brand-color-solid;
   font-weight: 700;
   position: relative;
 }
@@ -497,12 +497,12 @@ async function toggleFavorite() {
 }
 
 .actions__add {
-  color: $brand-color;
+  color: $brand-color-solid;
   border: 1rpx solid $brand-color;
 }
 
 .actions__buy {
-  background: $brand-color;
+  background: $brand-color-solid;
   color: $text-inverse;
 }
 
@@ -578,7 +578,7 @@ async function toggleFavorite() {
 }
 
 .sheet__sku--active {
-  color: $brand-color;
+  color: $brand-color-solid;
   border-color: $brand-color;
   background: $brand-color-weak;
 }
@@ -615,7 +615,7 @@ async function toggleFavorite() {
   line-height: 84rpx;
   text-align: center;
   border-radius: $radius-pill;
-  background: $brand-color;
+  background: $brand-color-solid;
   color: $text-inverse;
   font-size: 30rpx;
   font-weight: 600;

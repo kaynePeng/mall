@@ -175,7 +175,7 @@ function copyTracking() {
 .status__text {
   font-size: 34rpx;
   font-weight: 700;
-  color: $brand-color;
+  color: $brand-color-solid;
 }
 
 .address {
@@ -276,7 +276,7 @@ function copyTracking() {
 }
 
 .actions__btn--primary {
-  background: $brand-color;
+  background: $brand-color-solid;
   color: $text-inverse;
   border-color: $brand-color;
 }

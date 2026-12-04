@@ -113,7 +113,7 @@ async function remove(address: Address) {
 
 .address__default {
   font-size: 20rpx;
-  color: $brand-color;
+  color: $brand-color-solid;
   border: 1rpx solid $brand-color-border;
   border-radius: 4rpx;
   padding: 2rpx 8rpx;
@@ -150,7 +150,7 @@ async function remove(address: Address) {
   height: 88rpx;
   line-height: 88rpx;
   text-align: center;
-  background: $brand-color;
+  background: $brand-color-solid;
   color: $text-inverse;
   border-radius: 44rpx;
   font-size: 30rpx;

@@ -7,32 +7,33 @@
    ============================================================ */
 
 /* ---- 品牌色 ---- */
-$brand-color: #ff327e;              // 主色：按钮、价格、选中态、角标
-$brand-color-deep: #e01f6b;         // 主色按下/深一档
+$brand-color: #ff327e;              // 主色：价格大字、图标、装饰（白字压它仅 3.5:1，不要放小字）
+$brand-color-solid: #e01f6b;        // 白字承载色：按钮底、实心角标、页头渐变（白字 4.6:1 达标）
+$brand-color-deep: #c2145a;         // 按下/更深一档（白字 5.9:1）
 $brand-color-light: #ff6aa5;        // 主色浅一档（渐变、辅助）
 $brand-color-weak: rgba(255, 50, 126, 0.08);   // 主色淡底（标签、选中行）
 $brand-color-border: rgba(255, 50, 126, 0.3);  // 主色描边（标签）
-$accent-color: #ffa200;             // 促销色：秒杀、券、限时角标
-$accent-hot: #ff4a2f;               // 热点缀色：热卖、剩余数量
+$accent-color: #b45309;             // 促销色：券/秒杀的标签文字（白底 5.0:1；原 #ffa200 只有 2.0）
+$accent-hot: #d92d20;               // 热点缀色：热卖、剩余数量（文字/图标，白底 4.6:1）
 $wechat-green: #07c160;             // 微信官方绿（授权登录按钮，不随品牌色变）
 
 /* ---- 文字 ---- */
-$text-primary: #333333;             // 标题
-$text-secondary: #666666;           // 正文
-$text-placeholder: #999999;         // 注释/占位
+$text-primary: #262426;             // 标题（白底 15:1）
+$text-secondary: #5c5a58;           // 正文（白底 7.2:1，带一点暖调，与主粉同色温）
+$text-placeholder: #8a8a8a;         // 注释/占位（白底 3.9:1，原 #999 只有 2.8）
 $text-inverse: #ffffff;             // 深色底上的文字
 
 /* ---- 背景 ---- */
-$bg-page: #f5f5f5;                  // 页面底色
+$bg-page: #f7f6f4;                  // 页面底色（暖白，替代中性冷灰 #f5f5f5）
 $bg-card: #ffffff;                  // 卡片
-$bg-subtle: #f7f8fa;                // 浅分组底（输入框、规格块）
-$bg-image: #f2f3f5;                 // 图片占位
-$bg-side: #f0f1f3;                  // 分类左侧栏
-$bg-h5-outer: #eceef1;              // H5 宽屏两侧的外围底色
+$bg-subtle: #faf9f7;                // 浅分组底（输入框、规格块）
+$bg-image: #f2f0ee;                 // 图片占位
+$bg-side: #f1f0ed;                  // 分类左侧栏
+$bg-h5-outer: #eceae7;              // H5 宽屏两侧的外围底色
 
 /* ---- 边框与分隔 ---- */
-$border-color: #ebedf0;             // 常规分隔线
-$border-strong: #cfd3d8;            // 输入框/圆形勾选框描边
+$border-color: #ece9e6;             // 常规分隔线
+$border-strong: #d2cec9;            // 输入框/圆形勾选框描边
 
 /* ---- 圆角 ---- */
 $radius-sm: 8rpx;

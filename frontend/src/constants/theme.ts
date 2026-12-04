@@ -6,9 +6,9 @@
  * 所以统一在这里收口，改主色时与 src/uni.scss 的 $brand-color 一起改。
  */
 export const BRAND_COLOR = '#ff327e'
-export const BRAND_COLOR_DEEP = '#e01f6b'
-export const TEXT_PRIMARY = '#333333'
-export const TEXT_SECONDARY = '#666666'
-export const TEXT_PLACEHOLDER = '#999999'
+export const BRAND_COLOR_DEEP = '#c2145a'
+export const TEXT_PRIMARY = '#262426'
+export const TEXT_SECONDARY = '#5c5a58'
+export const TEXT_PLACEHOLDER = '#8a8a8a'
 export const BG_CARD = '#ffffff'
-export const ACCENT_COLOR = '#ffa200'
+export const ACCENT_COLOR = '#b45309'

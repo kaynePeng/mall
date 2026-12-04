@@ -150,7 +150,7 @@ onLoad(async (query) => {
 }
 
 .amount {
-  color: $brand-color;
+  color: $brand-color-solid;
   font-weight: 600;
 }
 

@@ -99,7 +99,7 @@ function goTool(url: string) {
 <style scoped lang="scss">
 .hero {
   padding: 24rpx $page-padding 100rpx;
-  background: linear-gradient(180deg, #ffa8c9 0%, $brand-color-light 40%, $brand-color 100%);
+  background: linear-gradient(180deg, $brand-color-solid 0%, $brand-color-deep 100%);
 }
 
 .hero__top {

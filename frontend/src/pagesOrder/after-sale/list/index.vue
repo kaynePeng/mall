@@ -82,7 +82,7 @@ function goDetail(id: string) {
 
 .item__status {
   font-size: 26rpx;
-  color: $brand-color;
+  color: $brand-color-solid;
   font-weight: 600;
 }
 

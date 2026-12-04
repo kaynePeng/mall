@@ -144,7 +144,7 @@ function goDetail(id: string) {
 
 <style scoped lang="scss">
 .hero {
-  background: linear-gradient(180deg, #ff8fbb 0%, $brand-color 55%, $brand-color 100%);
+  background: linear-gradient(180deg, $brand-color-solid 0%, $brand-color-deep 100%);
   padding: 16rpx $page-padding 20rpx;
   position: sticky;
   top: 0;
@@ -294,7 +294,7 @@ function goDetail(id: string) {
 
 .section__sub {
   font-size: 22rpx;
-  color: $brand-color;
+  color: $brand-color-solid;
 }
 
 .section__more {

@@ -3,6 +3,7 @@ package com.mall.service.coupon.impl;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.mall.common.BusinessException;
 import com.mall.common.ErrorCode;
+import com.mall.common.enums.CouponStatus;
 import com.mall.dto.marketing.CouponCenterVO;
 import com.mall.entity.marketing.CouponTemplate;
 import com.mall.entity.user.UserCoupon;
@@ -37,7 +38,8 @@ public class CouponCenterServiceImpl implements CouponCenterService {
 
     @Transactional
     public void claim(Long userId, Long templateId) {
-        CouponTemplate template = templateMapper.selectById(templateId);
+        // 锁住模板行：限领与发行量的「先查后插」在并发下会超发，靠行锁把同一张券的领取串行化
+        CouponTemplate template = templateMapper.selectForUpdate(templateId);
         if (template == null || template.getStatus() == null || template.getStatus() != 1) {
             throw new BusinessException(ErrorCode.BAD_REQUEST, "优惠券不存在或已停用");
         }
@@ -57,7 +59,6 @@ public class CouponCenterServiceImpl implements CouponCenterService {
         if (quota > 0 && issued >= quota) {
             throw new BusinessException(ErrorCode.BAD_REQUEST, "优惠券已领完");
         }
-        // shortcut: 先查后插，高并发下可能超发一两张；活动量级上来再改为带条件的原子扣减
         UserCoupon coupon = new UserCoupon();
         coupon.setTemplateId(template.getId());
         coupon.setUserId(userId);
@@ -66,7 +67,7 @@ public class CouponCenterServiceImpl implements CouponCenterService {
         coupon.setThreshold(template.getThreshold());
         coupon.setStartTime(template.getStartTime());
         coupon.setEndTime(template.getEndTime());
-        coupon.setStatus("valid");
+        coupon.setStatus(CouponStatus.VALID.getCode());
         couponMapper.insert(coupon);
     }
 

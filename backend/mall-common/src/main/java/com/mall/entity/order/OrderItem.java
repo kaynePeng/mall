@@ -37,6 +37,10 @@ public class OrderItem {
     private Integer price;
     @Schema(description = "数量")
     private Integer quantity;
+    @Schema(description = "本行分摊后的实付金额（分），券与积分优惠按行均摊")
+    private Integer payAmount;
+    @Schema(description = "本行已退款金额（分）")
+    private Integer refundedAmount;
     @TableField(fill = FieldFill.INSERT)
     @Schema(description = "创建时间")
     private LocalDateTime createTime;

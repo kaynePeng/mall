@@ -5,6 +5,9 @@ import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.mall.common.BusinessException;
 import com.mall.common.ErrorCode;
+import com.mall.common.enums.AfterSaleStatus;
+import com.mall.common.enums.CouponStatus;
+import com.mall.common.enums.OrderStatus;
 import com.mall.common.PageResult;
 import com.mall.dto.order.AdminAfterSaleVO;
 import com.mall.entity.order.AfterSale;
@@ -12,12 +15,19 @@ import com.mall.entity.goods.Goods;
 import com.mall.entity.goods.GoodsSku;
 import com.mall.entity.order.Order;
 import com.mall.entity.order.OrderItem;
+import com.mall.entity.order.OrderPromotion;
+import com.mall.entity.user.UserCoupon;
+import com.mall.mapper.marketing.SeckillActivityMapper;
 import com.mall.mapper.order.AfterSaleMapper;
 import com.mall.mapper.goods.GoodsMapper;
 import com.mall.mapper.goods.GoodsSkuMapper;
 import com.mall.mapper.order.OrderItemMapper;
 import com.mall.mapper.order.OrderMapper;
+import com.mall.mapper.order.OrderPromotionMapper;
+import com.mall.mapper.user.UserCouponMapper;
 import com.mall.service.aftersale.AdminAfterSaleService;
+import com.mall.service.member.MemberLevelService;
+import com.mall.service.points.PointsService;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -28,16 +38,17 @@ import java.util.List;
 @RequiredArgsConstructor
 public class AdminAfterSaleServiceImpl implements AdminAfterSaleService {
 
-    private static final String PENDING = "pending";
-    private static final String APPROVED = "approved";
-    private static final String RETURNED = "returned";
-    private static final String REFUNDED = "refunded";
 
     private final AfterSaleMapper afterSaleMapper;
     private final OrderMapper orderMapper;
     private final OrderItemMapper orderItemMapper;
     private final GoodsSkuMapper goodsSkuMapper;
     private final GoodsMapper goodsMapper;
+    private final UserCouponMapper userCouponMapper;
+    private final OrderPromotionMapper orderPromotionMapper;
+    private final SeckillActivityMapper seckillActivityMapper;
+    private final PointsService pointsService;
+    private final MemberLevelService memberLevelService;
 
 
     public PageResult<AdminAfterSaleVO> page(int page, int size, String status, String keyword) {
@@ -67,8 +78,8 @@ public class AdminAfterSaleServiceImpl implements AdminAfterSaleService {
 
     @Transactional
     public void approve(Long id, String remark) {
-        AfterSale afterSale = require(id, PENDING);
-        afterSale.setStatus(APPROVED);
+        AfterSale afterSale = require(id, AfterSaleStatus.PENDING.getCode());
+        afterSale.setStatus(AfterSaleStatus.APPROVED.getCode());
         afterSale.setAuditRemark(remark);
         afterSale.setAuditTime(LocalDateTime.now());
         afterSaleMapper.updateById(afterSale);
@@ -76,8 +87,8 @@ public class AdminAfterSaleServiceImpl implements AdminAfterSaleService {
 
     @Transactional
     public void reject(Long id, String remark) {
-        AfterSale afterSale = require(id, PENDING);
-        afterSale.setStatus("rejected");
+        AfterSale afterSale = require(id, AfterSaleStatus.PENDING.getCode());
+        afterSale.setStatus(AfterSaleStatus.REJECTED.getCode());
         afterSale.setAuditRemark(remark);
         afterSale.setAuditTime(LocalDateTime.now());
         afterSaleMapper.updateById(afterSale);
@@ -86,20 +97,19 @@ public class AdminAfterSaleServiceImpl implements AdminAfterSaleService {
     /** 确认收到退货：仅退货退款、已审核通过；库存只在这里回一次 */
     @Transactional
     public void receive(Long id, String remark) {
-        AfterSale afterSale = require(id, APPROVED);
+        AfterSale afterSale = require(id, AfterSaleStatus.APPROVED.getCode());
         if (!"return_refund".equals(afterSale.getType())) {
             throw new BusinessException(ErrorCode.AFTER_SALE_STATUS_ILLEGAL, "仅退款无需确认收货");
         }
-        afterSale.setStatus(RETURNED);
+        afterSale.setStatus(AfterSaleStatus.RETURNED.getCode());
         afterSale.setReturnTime(LocalDateTime.now());
         if (remark != null && !remark.isBlank()) {
             afterSale.setAuditRemark(remark.trim());
         }
         afterSaleMapper.updateById(afterSale);
 
-        for (OrderItem item : orderItemMapper.selectList(new LambdaQueryWrapper<OrderItem>()
-                .eq(OrderItem::getOrderId, afterSale.getOrderId()))) {
-            GoodsSku sku = goodsSkuMapper.selectById(item.getSkuId());
+        for (OrderItem item : refundItems(afterSale)) {
+            GoodsSku sku = item.getSkuId() == null ? null : goodsSkuMapper.selectById(item.getSkuId());
             if (sku != null) {
                 sku.setStock((sku.getStock() == null ? 0 : sku.getStock()) + item.getQuantity());
                 goodsSkuMapper.updateById(sku);
@@ -119,25 +129,109 @@ public class AdminAfterSaleServiceImpl implements AdminAfterSaleService {
         if (afterSale == null) {
             throw new BusinessException(ErrorCode.AFTER_SALE_NOT_FOUND);
         }
-        boolean refundOnlyReady = "refund_only".equals(afterSale.getType()) && APPROVED.equals(afterSale.getStatus());
-        boolean returnReady = "return_refund".equals(afterSale.getType()) && RETURNED.equals(afterSale.getStatus());
+        boolean refundOnlyReady = "refund_only".equals(afterSale.getType()) && AfterSaleStatus.APPROVED.getCode().equals(afterSale.getStatus());
+        boolean returnReady = "return_refund".equals(afterSale.getType()) && AfterSaleStatus.RETURNED.getCode().equals(afterSale.getStatus());
         if (!refundOnlyReady && !returnReady) {
             throw new BusinessException(ErrorCode.AFTER_SALE_STATUS_ILLEGAL, "当前状态不能登记退款");
         }
-        afterSale.setStatus(REFUNDED);
+        afterSale.setStatus(AfterSaleStatus.REFUNDED.getCode());
         afterSale.setRefundTime(LocalDateTime.now());
         if (remark != null && !remark.isBlank()) {
             afterSale.setAuditRemark(remark.trim());
         }
         afterSaleMapper.updateById(afterSale);
 
-        // 整单退款即终止订单：阻止继续发货，也阻止同一订单二次申请售后
+        // 按本次退款金额累计，累计到应付即整单退完；只有整单退完才终止订单
         Order order = orderMapper.selectById(afterSale.getOrderId());
-        if (order != null && !"closed".equals(order.getStatus())) {
-            order.setStatus("closed");
-            order.setCloseTime(LocalDateTime.now());
-            orderMapper.updateById(order);
+        if (order == null) {
+            return;
         }
+        int payAmount = order.getPayAmount() == null ? 0 : order.getPayAmount();
+        int refunded = order.getRefundedAmount() == null ? 0 : order.getRefundedAmount();
+        int amount = Math.max(0, Math.min(afterSale.getAmount() == null ? 0 : afterSale.getAmount(), payAmount - refunded));
+        order.setRefundedAmount(refunded + amount);
+        boolean fullRefund = order.getRefundedAmount() >= payAmount;
+        if (fullRefund && !OrderStatus.CLOSED.getCode().equals(order.getStatus())) {
+            order.setStatus(OrderStatus.CLOSED.getCode());
+            order.setCloseTime(LocalDateTime.now());
+        }
+        orderMapper.updateById(order);
+
+        if (afterSale.getOrderItemId() != null) {
+            OrderItem item = orderItemMapper.selectById(afterSale.getOrderItemId());
+            if (item != null) {
+                item.setRefundedAmount((item.getRefundedAmount() == null ? 0 : item.getRefundedAmount()) + amount);
+                orderItemMapper.updateById(item);
+            }
+        }
+        restoreBenefits(order, afterSale, amount, fullRefund);
+    }
+
+    /**
+     * 退款后归还/扣回权益：券只在整单退完时放回（本身过期则置为已过期）、下单抵扣的积分按退款占比退回、
+     * 支付时赠送的积分与成长值按退款占比扣回（等级不即时下调、由每月结算重算），秒杀库存按退货数量回补。
+     */
+    private void restoreBenefits(Order order, AfterSale afterSale, int amount, boolean fullRefund) {
+        int payAmount = order.getPayAmount() == null ? 0 : order.getPayAmount();
+        if (fullRefund) {
+            UserCoupon coupon = userCouponMapper.selectOne(new LambdaQueryWrapper<UserCoupon>()
+                    .eq(UserCoupon::getOrderId, order.getId())
+                    .eq(UserCoupon::getStatus, CouponStatus.USED.getCode())
+                    .last("limit 1"));
+            if (coupon != null) {
+                boolean expired = coupon.getEndTime() != null && coupon.getEndTime().isBefore(LocalDateTime.now());
+                coupon.setStatus(expired ? CouponStatus.EXPIRED.getCode() : CouponStatus.VALID.getCode());
+                coupon.setOrderId(null);
+                userCouponMapper.updateById(coupon);
+            }
+        }
+
+        // 赠送积分/成长值与 order_promotions 无关，没参与活动的单也要扣回
+        int earned = pointsService.earned(order.getUserId(), order.getId());
+        pointsService.revoke(order.getUserId(), prorate(earned, amount, payAmount, fullRefund),
+                order.getId(), "订单退款扣回赠送积分");
+        memberLevelService.revokeGrowth(order.getUserId(),
+                prorate(memberLevelService.growthForPayment(payAmount), amount, payAmount, fullRefund));
+
+        OrderPromotion promotion = orderPromotionMapper.selectOne(new LambdaQueryWrapper<OrderPromotion>()
+                .eq(OrderPromotion::getOrderId, order.getId()).last("limit 1"));
+        if (promotion == null) {
+            return;
+        }
+        if (promotion.getPointsUsed() != null && promotion.getPointsUsed() > 0) {
+            pointsService.refund(order.getUserId(),
+                    prorate(promotion.getPointsUsed(), amount, payAmount, fullRefund),
+                    order.getId(), "订单退款退回抵扣积分");
+        }
+        if (promotion.getSeckillId() != null) {
+            int qty = refundItems(afterSale).stream()
+                    .mapToInt(item -> item.getQuantity() == null ? 0 : item.getQuantity())
+                    .sum();
+            if (qty > 0) {
+                seckillActivityMapper.restoreStock(promotion.getSeckillId(), qty);
+            }
+        }
+    }
+
+    /** 按退款金额占订单实付的比例折算；整单退直接用全额，避免四舍五入留尾差 */
+    private static int prorate(int base, int amount, int payAmount, boolean fullRefund) {
+        if (base <= 0 || amount <= 0) {
+            return 0;
+        }
+        if (fullRefund || payAmount <= 0) {
+            return base;
+        }
+        return (int) Math.min(base, Math.round((double) base * amount / payAmount));
+    }
+
+    /** 本次售后涉及的订单行：按行售后只取该行，整单售后取全部行 */
+    private List<OrderItem> refundItems(AfterSale afterSale) {
+        if (afterSale.getOrderItemId() != null) {
+            OrderItem item = orderItemMapper.selectById(afterSale.getOrderItemId());
+            return item == null ? List.of() : List.of(item);
+        }
+        return orderItemMapper.selectList(new LambdaQueryWrapper<OrderItem>()
+                .eq(OrderItem::getOrderId, afterSale.getOrderId()));
     }
 
     private AfterSale require(Long id) {
@@ -165,6 +259,14 @@ public class AdminAfterSaleServiceImpl implements AdminAfterSaleService {
         vo.setOrderNo(order == null ? null : order.getOrderNo());
         vo.setOrderStatus(order == null ? null : order.getStatus());
         vo.setOrderPayAmount(order == null ? null : order.getPayAmount());
+        vo.setOrderRefundedAmount(order == null ? null : order.getRefundedAmount());
+        if (afterSale.getOrderItemId() != null) {
+            OrderItem item = orderItemMapper.selectById(afterSale.getOrderItemId());
+            vo.setOrderItemId(String.valueOf(afterSale.getOrderItemId()));
+            vo.setItemName(item == null ? null : item.getGoodsName());
+            vo.setItemSpec(item == null ? null : item.getSkuSpec());
+            vo.setItemQuantity(item == null ? null : item.getQuantity());
+        }
         vo.setReceiverName(order == null ? null : order.getReceiverName());
         vo.setReceiverPhone(order == null ? null : order.getReceiverPhone());
         vo.setType(afterSale.getType());

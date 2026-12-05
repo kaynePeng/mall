@@ -15,4 +15,10 @@ public interface PointsService {
 
     /** 关单退回抵扣积分 */
     void refund(Long userId, int points, Long orderId, String remark);
+
+    /** 该单支付时赠送的积分合计（按 earn 流水汇总） */
+    int earned(Long userId, Long orderId);
+
+    /** 扣回指定积分：余额不足时扣到 0 为止，返回实际扣回的积分 */
+    int revoke(Long userId, int points, Long orderId, String remark);
 }

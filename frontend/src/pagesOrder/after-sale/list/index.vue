@@ -50,7 +50,7 @@ function goDetail(id: string) {
         <text class="item__status">{{ statusText[item.status] || item.status }}</text>
       </view>
       <view class="item__body">
-        <text>{{ item.type === 'refund_only' ? '仅退款' : '退货退款' }}</text>
+        <text>{{ item.itemName || '整单' }} · {{ item.type === 'refund_only' ? '仅退款' : '退货退款' }}</text>
         <text class="item__amount">¥{{ (item.amount / 100).toFixed(2) }}</text>
       </view>
       <text class="item__time">{{ item.createTime }}</text>

@@ -9,8 +9,15 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
+import java.util.List;
+
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.ArgumentMatchers.isNull;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
@@ -74,5 +81,42 @@ class MemberLevelServiceImplTest {
         assertThat(vo.getNextLevelName()).isNull();
         assertThat(vo.getGrowthProgress()).isEqualTo(100);
         assertThat(vo.getPointsRate()).isEqualTo(2.0);
+    }
+
+    @Test
+    void revokeGrowthKeepsLevelUntilSettlement() {
+        MemberAccount account = new MemberAccount();
+        account.setUserId(4L);
+        account.setLevel(2);
+        account.setGrowthValue(424);
+        when(accountMapper.selectOne(any())).thenReturn(account);
+
+        MemberLevelVO vo = service.revokeGrowth(4L, 96);
+
+        assertThat(vo.getLevel()).isEqualTo(2);
+        verify(accountMapper, never()).updateLevel(anyLong(), anyInt());
+    }
+
+    @Test
+    void settleLevelsOnlyFixesMismatchedAccounts() {
+        MemberAccount demoted = new MemberAccount();
+        demoted.setUserId(4L);
+        demoted.setLevel(2);
+        demoted.setGrowthValue(424);
+        MemberAccount matched = new MemberAccount();
+        matched.setUserId(5L);
+        matched.setLevel(3);
+        matched.setGrowthValue(1600);
+        when(accountMapper.selectList(isNull())).thenReturn(List.of(demoted, matched));
+
+        assertThat(service.settleLevels()).isEqualTo(1);
+        verify(accountMapper).updateLevel(4L, 1);
+        verify(accountMapper, never()).updateLevel(5L, 3);
+    }
+
+    @Test
+    void growthForPaymentIsOnePerYuan() {
+        assertThat(service.growthForPayment(9600)).isEqualTo(96);
+        assertThat(service.growthForPayment(50)).isZero();
     }
 }

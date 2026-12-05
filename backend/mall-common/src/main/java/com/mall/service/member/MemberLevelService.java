@@ -12,4 +12,13 @@ public interface MemberLevelService {
 
     /** 按实付金额累加成长值并重算等级，返回最新等级 */
     MemberLevelVO addGrowth(Long userId, int growth);
+
+    /** 实付金额换算基础成长值：1 元 = 1 点，与赠送积分同源 */
+    int growthForPayment(int payAmount);
+
+    /** 退款扣回成长值：只扣数值，不动等级（等级由 settleLevels 周期结算） */
+    MemberLevelVO revokeGrowth(Long userId, int growth);
+
+    /** 按当前成长值重算所有账户等级，返回实际变动的账户数 */
+    int settleLevels();
 }

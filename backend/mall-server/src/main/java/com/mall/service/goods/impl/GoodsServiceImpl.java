@@ -24,8 +24,11 @@ import com.mall.mapper.goods.GoodsSkuMapper;
 import com.mall.service.goods.GoodsService;
 import org.springframework.stereotype.Service;
 
+import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.stream.Collectors;
 
 /**
@@ -59,10 +62,10 @@ public class GoodsServiceImpl implements GoodsService {
         List<Category> rows = categoryMapper.selectList(new LambdaQueryWrapper<Category>()
                 .eq(Category::getStatus, 1)
                 .orderByAsc(Category::getSort));
-        List<CategoryVO> roots = new java.util.ArrayList<>();
-        java.util.Map<Long, CategoryVO> rootMap = new java.util.HashMap<>();
+        List<CategoryVO> roots = new ArrayList<>();
+        Map<Long, CategoryVO> rootMap = new HashMap<>();
         for (Category c : rows) {
-            CategoryVO vo = toCategoryVO(c, new java.util.ArrayList<>());
+            CategoryVO vo = toCategoryVO(c, new ArrayList<>());
             if (c.getParentId() == null || c.getParentId() == 0) {
                 roots.add(vo);
                 rootMap.put(c.getId(), vo);
@@ -72,7 +75,7 @@ public class GoodsServiceImpl implements GoodsService {
             if (c.getParentId() != null && c.getParentId() != 0) {
                 CategoryVO parent = rootMap.get(c.getParentId());
                 if (parent != null) {
-                    parent.getChildren().add(toCategoryVO(c, new java.util.ArrayList<>()));
+                    parent.getChildren().add(toCategoryVO(c, new ArrayList<>()));
                 }
             }
         }
@@ -90,7 +93,7 @@ public class GoodsServiceImpl implements GoodsService {
 
     public PageResult<GoodsVO> pageGoods(int page, int pageSize, Long categoryId, String keyword,
                                          String sort, Integer minPrice, Integer maxPrice, boolean onlyStock) {
-        List<Long> categoryIds = new java.util.ArrayList<>();
+        List<Long> categoryIds = new ArrayList<>();
         if (categoryId != null) {
             categoryIds.add(categoryId);
             categoryMapper.selectList(new LambdaQueryWrapper<Category>()

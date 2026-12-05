@@ -19,6 +19,7 @@ import org.springframework.stereotype.Service;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
@@ -46,7 +47,7 @@ public class CartServiceImpl implements CartService {
         Map<Long, Goods> goodsMap = goodsMapper.selectBatchIds(
                         rows.stream().map(Cart::getGoodsId).distinct().toList())
                 .stream().collect(Collectors.toMap(Goods::getId, Function.identity()));
-        List<Long> skuIds = rows.stream().map(Cart::getSkuId).filter(java.util.Objects::nonNull).distinct().toList();
+        List<Long> skuIds = rows.stream().map(Cart::getSkuId).filter(Objects::nonNull).distinct().toList();
         Map<Long, GoodsSku> skuMap = skuIds.isEmpty()
                 ? Map.of()
                 : goodsSkuMapper.selectBatchIds(skuIds).stream()

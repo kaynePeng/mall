@@ -4,6 +4,7 @@ import lombok.RequiredArgsConstructor;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.mall.common.BusinessException;
 import com.mall.common.ErrorCode;
+import com.mall.common.enums.OrderStatus;
 import com.mall.common.ImageCsv;
 import com.mall.dto.goods.GoodsReviewVO;
 import com.mall.dto.goods.ReviewSubmitReq;
@@ -29,7 +30,6 @@ import java.util.stream.Collectors;
 @RequiredArgsConstructor
 public class ReviewServiceImpl implements ReviewService {
 
-    private static final String STATUS_COMPLETED = "completed";
 
     private final ReviewMapper reviewMapper;
     private final OrderMapper orderMapper;
@@ -43,7 +43,7 @@ public class ReviewServiceImpl implements ReviewService {
         if (order == null || !order.getUserId().equals(userId)) {
             throw new BusinessException(ErrorCode.ORDER_NOT_FOUND);
         }
-        if (!STATUS_COMPLETED.equals(order.getStatus())) {
+        if (!OrderStatus.COMPLETED.getCode().equals(order.getStatus())) {
             throw new BusinessException(ErrorCode.ORDER_STATUS_ILLEGAL, "订单完成后才能评价");
         }
         OrderItem item = orderItemMapper.selectById(req.getOrderItemId());

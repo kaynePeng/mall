@@ -6,6 +6,8 @@ import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import lombok.Data;
 
+import java.util.List;
+
 @Data
 @Schema(description = "管理后台账号（入参）：新增时 password 必填，编辑时留空表示不改口令")
 public class AdminAccountReq {
@@ -30,7 +32,7 @@ public class AdminAccountReq {
     private Integer status;
 
     @Schema(description = "角色 id 列表；不传表示不改，空数组表示设为超级管理员")
-    private java.util.List<Long> roleIds;
+    private List<Long> roleIds;
 }
 
 

@@ -4,6 +4,7 @@ import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.mall.common.BusinessException;
 import com.mall.common.ErrorCode;
+import com.mall.common.enums.CouponStatus;
 import com.mall.common.PageResult;
 import com.mall.dto.user.AddressReq;
 import com.mall.dto.user.AddressVO;
@@ -72,7 +73,7 @@ public class UserServiceImpl implements UserService {
                 .eq(PointsAccount::getUserId, userId).last("limit 1"));
         long couponCount = couponMapper.selectCount(new LambdaQueryWrapper<UserCoupon>()
                 .eq(UserCoupon::getUserId, userId)
-                .eq(UserCoupon::getStatus, "valid")
+                .eq(UserCoupon::getStatus, CouponStatus.VALID.getCode())
                 .gt(UserCoupon::getEndTime, LocalDateTime.now()));
         UserAssetsVO vo = new UserAssetsVO();
         vo.setPoints(account == null || account.getPoints() == null ? 0 : account.getPoints());
@@ -156,11 +157,11 @@ public class UserServiceImpl implements UserService {
                 .eq(UserCoupon::getUserId, userId);
         // 库里没有定时任务把过期券刷成 expired，过期是实时算的，
         // 所以过滤必须带时间条件，否则已过期的券会被查进「可使用」
-        if ("valid".equals(status)) {
-            query.eq(UserCoupon::getStatus, "valid").gt(UserCoupon::getEndTime, now);
-        } else if ("expired".equals(status)) {
-            query.and(w -> w.eq(UserCoupon::getStatus, "expired")
-                    .or(x -> x.eq(UserCoupon::getStatus, "valid").le(UserCoupon::getEndTime, now)));
+        if (CouponStatus.VALID.getCode().equals(status)) {
+            query.eq(UserCoupon::getStatus, CouponStatus.VALID.getCode()).gt(UserCoupon::getEndTime, now);
+        } else if (CouponStatus.EXPIRED.getCode().equals(status)) {
+            query.and(w -> w.eq(UserCoupon::getStatus, CouponStatus.EXPIRED.getCode())
+                    .or(x -> x.eq(UserCoupon::getStatus, CouponStatus.VALID.getCode()).le(UserCoupon::getEndTime, now)));
         } else if (status != null && !status.isBlank()) {
             query.eq(UserCoupon::getStatus, status);
         }
@@ -175,7 +176,8 @@ public class UserServiceImpl implements UserService {
             vo.setStartAt(c.getStartTime());
             vo.setEndAt(c.getEndTime());
             // 过期券实时判一次，避免依赖定时任务
-            String state = "valid".equals(c.getStatus()) && c.getEndTime().isBefore(now) ? "expired" : c.getStatus();
+            String state = CouponStatus.VALID.getCode().equals(c.getStatus()) && c.getEndTime().isBefore(now)
+                    ? CouponStatus.EXPIRED.getCode() : c.getStatus();
             vo.setStatus(state);
             return vo;
         }).toList();

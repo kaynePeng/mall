@@ -14,5 +14,8 @@ public interface MemberAccountMapper extends BaseMapper<MemberAccount> {
     /** 累加成长值：原子 SQL，避免并发支付各算各的 */
     int addGrowth(@Param("userId") Long userId, @Param("growth") int growth);
 
+    /** 扣减成长值：退款扣回时用，扣到 0 为止 */
+    int deductGrowth(@Param("userId") Long userId, @Param("growth") int growth);
+
     int updateLevel(@Param("userId") Long userId, @Param("level") int level);
 }

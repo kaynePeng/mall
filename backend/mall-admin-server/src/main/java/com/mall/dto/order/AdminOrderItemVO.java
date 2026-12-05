@@ -27,4 +27,10 @@ public class AdminOrderItemVO {
 
     @Schema(description = "数量")
     private Integer quantity;
+
+    @Schema(description = "本行分摊实付（分）")
+    private Integer payAmount;
+
+    @Schema(description = "本行已退款金额（分）")
+    private Integer refundedAmount;
 }

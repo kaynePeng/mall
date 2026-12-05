@@ -21,6 +21,16 @@ public class AdminAfterSaleVO {
     private String orderStatus;
     @Schema(description = "订单实付（分）")
     private Integer orderPayAmount;
+    @Schema(description = "订单已退款金额（分）")
+    private Integer orderRefundedAmount;
+    @Schema(description = "订单行 id，整单售后为空")
+    private String orderItemId;
+    @Schema(description = "售后商品名称，整单售后为空")
+    private String itemName;
+    @Schema(description = "售后商品规格，整单售后为空")
+    private String itemSpec;
+    @Schema(description = "售后商品数量，整单售后为空")
+    private Integer itemQuantity;
     @Schema(description = "收货人")
     private String receiverName;
     @Schema(description = "收货电话")

@@ -1,5 +1,7 @@
 package com.mall.security;
 
+import com.mall.common.UnauthorizedException;
+
 /**
  * 登录用户上下文（ThreadLocal），只在一次请求内有效。
  */
@@ -22,7 +24,7 @@ public final class UserContext {
     public static Long requireUserId() {
         Long id = HOLDER.get();
         if (id == null) {
-            throw new com.mall.common.UnauthorizedException();
+            throw new UnauthorizedException();
         }
         return id;
     }

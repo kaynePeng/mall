@@ -17,6 +17,11 @@ interface AfterSaleRow {
   orderNo: string
   orderStatus: string
   orderPayAmount: number
+  orderRefundedAmount?: number
+  orderItemId?: string
+  itemName?: string
+  itemSpec?: string
+  itemQuantity?: number
   receiverName: string
   receiverPhone: string
   type: 'refund_only' | 'return_refund'
@@ -43,6 +48,7 @@ const typeMap: Record<string, string> = { refund_only: '仅退款', return_refun
 const columns: ColumnConfig[] = [
   { prop: 'afterSaleNo', label: '售后单号', minWidth: 190 },
   { prop: 'orderNo', label: '订单号', minWidth: 190 },
+  { prop: 'itemName', label: '售后商品', minWidth: 180, slot: 'item' },
   { prop: 'type', label: '类型', width: 100, slot: 'type' },
   { prop: 'amount', label: '退款金额', width: 110, slot: 'amount', align: 'right' },
   { prop: 'receiverName', label: '买家', width: 150, slot: 'buyer' },
@@ -155,6 +161,13 @@ onMounted(load)
     <DataTable v-model:page="page" v-model:size="size" :columns="columns" :data="rows" :loading="loading"
                :total="total" show-pager @change="load">
       <template #type="{ row }">{{ typeMap[row.type] }}</template>
+      <template #item="{ row }">
+        <template v-if="row.itemName">
+          <div>{{ row.itemName }}</div>
+          <div class="muted">{{ row.itemSpec || '-' }} × {{ row.itemQuantity }}</div>
+        </template>
+        <span v-else class="muted">整单</span>
+      </template>
       <template #amount="{ row }">{{ yuan(row.amount) }}</template>
       <template #buyer="{ row }">
         <div>{{ row.receiverName || '-' }}</div>
@@ -185,7 +198,14 @@ onMounted(load)
             <el-descriptions-item label="订单号">{{ current.orderNo }}</el-descriptions-item>
             <el-descriptions-item label="订单状态">{{ current.orderStatus }}</el-descriptions-item>
             <el-descriptions-item label="售后类型">{{ typeMap[current.type] }}</el-descriptions-item>
+            <el-descriptions-item label="售后商品">
+              <template v-if="current.itemName">{{ current.itemName }}（{{ current.itemSpec || '-' }}）× {{ current.itemQuantity }}</template>
+              <template v-else>整单</template>
+            </el-descriptions-item>
             <el-descriptions-item label="退款金额">{{ yuan(current.amount) }}</el-descriptions-item>
+            <el-descriptions-item label="订单累计已退">
+              {{ yuan(current.orderRefundedAmount) }} / {{ yuan(current.orderPayAmount) }}
+            </el-descriptions-item>
             <el-descriptions-item label="买家">{{ current.receiverName }}</el-descriptions-item>
             <el-descriptions-item label="电话">{{ current.receiverPhone }}</el-descriptions-item>
             <el-descriptions-item label="申请原因">{{ reasonMap[current.reason] || current.reason }}</el-descriptions-item>

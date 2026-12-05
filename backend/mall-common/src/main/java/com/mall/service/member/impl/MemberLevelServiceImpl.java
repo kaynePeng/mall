@@ -24,7 +24,7 @@ public class MemberLevelServiceImpl implements MemberLevelService {
     public MemberLevelVO current(Long userId) {
         MemberAccount account = accountMapper.selectOne(new LambdaQueryWrapper<MemberAccount>()
                 .eq(MemberAccount::getUserId, userId).last("limit 1"));
-        return toVO(account == null ? 0 : account.getGrowthValue());
+        return toVO(account);
     }
 
     public int pointsForPayment(Long userId, int basePoints) {
@@ -44,12 +44,44 @@ public class MemberLevelServiceImpl implements MemberLevelService {
         int newLevel = levelOf(account == null ? 0 : account.getGrowthValue());
         if (account != null && !Integer.valueOf(newLevel).equals(account.getLevel())) {
             accountMapper.updateLevel(userId, newLevel);
+            account.setLevel(newLevel);
         }
-        return toVO(account == null ? 0 : account.getGrowthValue());
+        return toVO(account);
     }
 
-    private MemberLevelVO toVO(int growth) {
-        int level = levelOf(growth);
+    public int growthForPayment(int payAmount) {
+        return payAmount / 100;
+    }
+
+    @Transactional
+    public MemberLevelVO revokeGrowth(Long userId, int growth) {
+        if (growth > 0) {
+            accountMapper.deductGrowth(userId, growth);
+        }
+        return current(userId);
+    }
+
+    @Transactional
+    public int settleLevels() {
+        int changed = 0;
+        for (MemberAccount account : accountMapper.selectList(null)) {
+            int growth = account.getGrowthValue() == null ? 0 : account.getGrowthValue();
+            int level = levelOf(growth);
+            if (!Integer.valueOf(level).equals(account.getLevel())) {
+                accountMapper.updateLevel(account.getUserId(), level);
+                changed++;
+            }
+        }
+        return changed;
+    }
+
+    /**
+     * 等级取账户里存的值（升级即时写入、降级等每月结算），成长值取实时值。
+     * 这样退款扣了成长值也不会当场掉级。
+     */
+    private MemberLevelVO toVO(MemberAccount account) {
+        int growth = account == null || account.getGrowthValue() == null ? 0 : account.getGrowthValue();
+        int level = account == null || account.getLevel() == null ? 1 : account.getLevel();
         MemberLevelVO vo = new MemberLevelVO();
         vo.setLevel(level);
         vo.setLevelName(NAMES[level - 1]);
@@ -60,7 +92,7 @@ public class MemberLevelServiceImpl implements MemberLevelService {
             int next = THRESHOLDS[level];
             vo.setNextLevelName(NAMES[level]);
             vo.setNextLevelGrowth(next);
-            vo.setGrowthProgress(Math.min(100, (growth - start) * 100 / (next - start)));
+            vo.setGrowthProgress(Math.max(0, Math.min(100, (growth - start) * 100 / (next - start))));
         } else {
             vo.setGrowthProgress(100);
         }

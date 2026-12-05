@@ -6,6 +6,8 @@ import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.mall.common.BusinessException;
 import com.mall.common.ErrorCode;
 import com.mall.common.PageResult;
+import com.mall.common.enums.CouponStatus;
+import com.mall.common.enums.OrderStatus;
 import com.mall.dto.order.AdminOrderItemVO;
 import com.mall.dto.order.AdminOrderRemarkReq;
 import com.mall.dto.order.AdminOrderVO;
@@ -13,17 +15,15 @@ import com.mall.dto.order.AdminShipReq;
 import com.mall.entity.order.Order;
 import com.mall.entity.order.OrderItem;
 import com.mall.entity.order.OrderPromotion;
-import com.mall.entity.user.PointsLog;
 import com.mall.entity.user.UserCoupon;
 import com.mall.mapper.goods.GoodsSkuMapper;
 import com.mall.mapper.order.OrderItemMapper;
 import com.mall.mapper.order.OrderMapper;
 import com.mall.mapper.order.OrderPromotionMapper;
-import com.mall.mapper.user.PointsAccountMapper;
-import com.mall.mapper.user.PointsLogMapper;
 import com.mall.mapper.marketing.SeckillActivityMapper;
 import com.mall.mapper.user.UserCouponMapper;
 import com.mall.service.order.AdminOrderService;
+import com.mall.service.points.PointsService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -39,10 +39,6 @@ import java.util.stream.Collectors;
 @RequiredArgsConstructor
 public class AdminOrderServiceImpl implements AdminOrderService {
 
-    private static final String STATUS_PAID = "paid";
-    private static final String STATUS_SHIPPED = "shipped";
-    private static final String STATUS_UNPAID = "unpaid";
-    private static final String STATUS_CLOSED = "closed";
 
     private final OrderMapper orderMapper;
     private final OrderItemMapper orderItemMapper;
@@ -50,8 +46,7 @@ public class AdminOrderServiceImpl implements AdminOrderService {
     private final UserCouponMapper couponMapper;
     private final SeckillActivityMapper seckillMapper;
     private final OrderPromotionMapper promotionMapper;
-    private final PointsAccountMapper pointsAccountMapper;
-    private final PointsLogMapper pointsLogMapper;
+    private final PointsService pointsService;
 
     public PageResult<AdminOrderVO> page(int page, int size, String status, String keyword,
                                          LocalDate startDate, LocalDate endDate) {
@@ -86,8 +81,8 @@ public class AdminOrderServiceImpl implements AdminOrderService {
         requireOrder(id);
         int updated = orderMapper.update(null, new UpdateWrapper<Order>()
                 .eq("id", id)
-                .eq("status", STATUS_PAID)
-                .set("status", STATUS_SHIPPED)
+                .eq("status", OrderStatus.PAID.getCode())
+                .set("status", OrderStatus.SHIPPED.getCode())
                 .set("company", req.getCompany().trim())
                 .set("tracking_no", req.getTrackingNo().trim())
                 .set("ship_time", LocalDateTime.now())
@@ -100,13 +95,13 @@ public class AdminOrderServiceImpl implements AdminOrderService {
     @Transactional
     public void close(Long id) {
         Order order = requireOrder(id);
-        if (!STATUS_UNPAID.equals(order.getStatus())) {
+        if (!OrderStatus.UNPAID.getCode().equals(order.getStatus())) {
             throw new BusinessException(ErrorCode.ORDER_STATUS_ILLEGAL, "仅待付款订单可关闭");
         }
         int updated = orderMapper.update(null, new UpdateWrapper<Order>()
                 .eq("id", id)
-                .eq("status", STATUS_UNPAID)
-                .set("status", STATUS_CLOSED)
+                .eq("status", OrderStatus.UNPAID.getCode())
+                .set("status", OrderStatus.CLOSED.getCode())
                 .set("close_time", LocalDateTime.now()));
         if (updated == 0) {
             throw new BusinessException(ErrorCode.ORDER_STATUS_ILLEGAL, "订单状态已变化，请刷新后重试");
@@ -117,9 +112,10 @@ public class AdminOrderServiceImpl implements AdminOrderService {
             }
         });
         UserCoupon coupon = couponMapper.selectOne(new LambdaQueryWrapper<UserCoupon>()
-                .eq(UserCoupon::getOrderId, id).eq(UserCoupon::getStatus, "used").last("limit 1"));
+                .eq(UserCoupon::getOrderId, id).eq(UserCoupon::getStatus, CouponStatus.USED.getCode()).last("limit 1"));
         if (coupon != null) {
-            coupon.setStatus("valid");
+            boolean expired = coupon.getEndTime() != null && coupon.getEndTime().isBefore(LocalDateTime.now());
+            coupon.setStatus(expired ? CouponStatus.EXPIRED.getCode() : CouponStatus.VALID.getCode());
             coupon.setOrderId(null);
             couponMapper.updateById(coupon);
         }
@@ -133,15 +129,7 @@ public class AdminOrderServiceImpl implements AdminOrderService {
                 seckillMapper.restoreStock(promotion.getSeckillId(), qty);
             }
             if (promotion.getPointsUsed() != null && promotion.getPointsUsed() > 0) {
-                pointsAccountMapper.ensureAccount(order.getUserId());
-                pointsAccountMapper.add(order.getUserId(), promotion.getPointsUsed());
-                PointsLog log = new PointsLog();
-                log.setUserId(order.getUserId());
-                log.setOrderId(id);
-                log.setChangePoints(promotion.getPointsUsed());
-                log.setType("refund");
-                log.setRemark("后台关单退回积分");
-                pointsLogMapper.insert(log);
+                pointsService.refund(order.getUserId(), promotion.getPointsUsed(), id, "后台关单退回积分");
             }
         }
     }
@@ -171,6 +159,7 @@ public class AdminOrderServiceImpl implements AdminOrderService {
         vo.setTotalAmount(order.getTotalAmount());
         vo.setDiscountAmount(order.getDiscountAmount());
         vo.setPayAmount(order.getPayAmount());
+        vo.setRefundedAmount(order.getRefundedAmount());
         vo.setReceiverName(order.getReceiverName());
         vo.setReceiverPhone(order.getReceiverPhone());
         vo.setReceiverAddress(order.getReceiverAddress());
@@ -213,6 +202,8 @@ public class AdminOrderServiceImpl implements AdminOrderService {
         vo.setCover(item.getCover());
         vo.setPrice(item.getPrice());
         vo.setQuantity(item.getQuantity());
+        vo.setPayAmount(item.getPayAmount());
+        vo.setRefundedAmount(item.getRefundedAmount());
         return vo;
     }
 }

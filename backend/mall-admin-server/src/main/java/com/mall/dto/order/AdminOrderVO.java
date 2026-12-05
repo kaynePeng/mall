@@ -31,6 +31,9 @@ public class AdminOrderVO {
     @Schema(description = "实付金额（分）")
     private Integer payAmount;
 
+    @Schema(description = "已退款金额（分）")
+    private Integer refundedAmount;
+
     @Schema(description = "收货人")
     private String receiverName;
 

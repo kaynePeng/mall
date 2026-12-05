@@ -4,6 +4,7 @@ import lombok.RequiredArgsConstructor;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.mall.common.BusinessException;
 import com.mall.common.ErrorCode;
+import com.mall.common.enums.CouponStatus;
 import com.mall.dto.marketing.AdminCouponIssueReq;
 import com.mall.dto.marketing.AdminCouponReq;
 import com.mall.dto.marketing.AdminCouponVO;
@@ -128,7 +129,7 @@ public class AdminCouponServiceImpl implements AdminCouponService {
             coupon.setThreshold(template.getThreshold());
             coupon.setStartTime(template.getStartTime());
             coupon.setEndTime(template.getEndTime());
-            coupon.setStatus("valid");
+            coupon.setStatus(CouponStatus.VALID.getCode());
             couponMapper.insert(coupon);
             issued++;
         }

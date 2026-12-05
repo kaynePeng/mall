@@ -33,6 +33,8 @@ public class Order {
     private Integer discountAmount;
     @Schema(description = "应付金额（分）")
     private Integer payAmount;
+    @Schema(description = "已退款金额（分），累计到等于应付即整单退完")
+    private Integer refundedAmount;
     @Schema(description = "收货人")
     private String receiverName;
     @Schema(description = "收货电话")
@@ -63,6 +65,8 @@ public class Order {
     private LocalDateTime payTime;
     @Schema(description = "关闭时间")
     private LocalDateTime closeTime;
+    @Schema(description = "完成（确认收货）时间，售后时效以它为准")
+    private LocalDateTime completedAt;
     @TableField(fill = FieldFill.INSERT)
     @Schema(description = "创建人")
     private String createdBy;

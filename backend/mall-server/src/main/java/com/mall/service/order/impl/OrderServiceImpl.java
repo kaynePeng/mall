@@ -5,6 +5,8 @@ import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.mall.common.BusinessException;
 import com.mall.common.ErrorCode;
+import com.mall.common.enums.CouponStatus;
+import com.mall.common.enums.OrderStatus;
 import com.mall.common.PageResult;
 import com.mall.dto.user.AddressVO;
 import com.mall.dto.order.OrderCreateReq;
@@ -58,11 +60,6 @@ public class OrderServiceImpl implements OrderService {
 
     private static final Logger log = LoggerFactory.getLogger(OrderServiceImpl.class);
     private static final DateTimeFormatter NO_FORMAT = DateTimeFormatter.ofPattern("yyyyMMddHHmmss");
-    private static final String STATUS_UNPAID = "unpaid";
-    private static final String STATUS_PAID = "paid";
-    private static final String STATUS_SHIPPED = "shipped";
-    private static final String STATUS_COMPLETED = "completed";
-    private static final String STATUS_CLOSED = "closed";
 
     private final OrderMapper orderMapper;
     private final OrderItemMapper orderItemMapper;
@@ -162,7 +159,7 @@ public class OrderServiceImpl implements OrderService {
             if (coupon == null || !coupon.getUserId().equals(userId)) {
                 throw new BusinessException(ErrorCode.ORDER_AMOUNT_ILLEGAL, "优惠券不可用");
             }
-            if (!"valid".equals(coupon.getStatus()) || coupon.getEndTime().isBefore(now)
+            if (!CouponStatus.VALID.getCode().equals(coupon.getStatus()) || coupon.getEndTime().isBefore(now)
                     || coupon.getStartTime().isAfter(now)) {
                 throw new BusinessException(ErrorCode.ORDER_AMOUNT_ILLEGAL, "优惠券已失效");
             }
@@ -184,10 +181,22 @@ public class OrderServiceImpl implements OrderService {
         }
         int payAmount = Math.max(0, afterCoupon - pointsDiscount);
 
+        // 券与积分优惠按行金额占比分摊到行实付，尾差留给最后一行，保证行实付之和等于订单实付
+        int allocated = 0;
+        for (int i = 0; i < items.size(); i++) {
+            OrderItem item = items.get(i);
+            int lineAmount = item.getPrice() * item.getQuantity();
+            int share = totalAmount <= 0 ? 0 : (int) ((long) lineAmount * payAmount / totalAmount);
+            int linePay = i == items.size() - 1 ? payAmount - allocated : share;
+            item.setPayAmount(linePay);
+            item.setRefundedAmount(0);
+            allocated += linePay;
+        }
+
         Order order = new Order();
         order.setOrderNo(generateOrderNo(userId));
         order.setUserId(userId);
-        order.setStatus(STATUS_UNPAID);
+        order.setStatus(OrderStatus.UNPAID.getCode());
         order.setTotalAmount(totalAmount);
         order.setDiscountAmount(discount + pointsDiscount);
         order.setPayAmount(payAmount);
@@ -234,7 +243,7 @@ public class OrderServiceImpl implements OrderService {
         }
 
         if (coupon != null) {
-            coupon.setStatus("used");
+            coupon.setStatus(CouponStatus.USED.getCode());
             coupon.setOrderId(order.getId());
             couponMapper.updateById(coupon);
         }
@@ -260,7 +269,7 @@ public class OrderServiceImpl implements OrderService {
     @Transactional
     public void cancel(Long userId, Long id) {
         Order order = requireOwned(userId, id);
-        if (!STATUS_UNPAID.equals(order.getStatus())) {
+        if (!OrderStatus.UNPAID.getCode().equals(order.getStatus())) {
             throw new BusinessException(ErrorCode.ORDER_STATUS_ILLEGAL);
         }
         close(order);
@@ -270,11 +279,18 @@ public class OrderServiceImpl implements OrderService {
     @Transactional
     public void confirmReceipt(Long userId, Long id) {
         Order order = requireOwned(userId, id);
-        if (!STATUS_SHIPPED.equals(order.getStatus())) {
+        if (!OrderStatus.SHIPPED.getCode().equals(order.getStatus())) {
             throw new BusinessException(ErrorCode.ORDER_STATUS_ILLEGAL);
         }
-        order.setStatus(STATUS_COMPLETED);
-        orderMapper.updateById(order);
+        // 条件更新兜住重复点击：只有第一次能把 shipped 改成 completed，同时落完成时间供售后算时效
+        int updated = orderMapper.update(null, new LambdaUpdateWrapper<Order>()
+                .eq(Order::getId, id)
+                .eq(Order::getStatus, OrderStatus.SHIPPED.getCode())
+                .set(Order::getStatus, OrderStatus.COMPLETED.getCode())
+                .set(Order::getCompletedAt, LocalDateTime.now()));
+        if (updated == 0) {
+            throw new BusinessException(ErrorCode.ORDER_STATUS_ILLEGAL);
+        }
     }
 
     /** 支付成功后由支付回调调用：只改状态与支付信息，库存已在创建订单时扣过 */
@@ -284,7 +300,7 @@ public class OrderServiceImpl implements OrderService {
         if (order == null) {
             return;
         }
-        if (STATUS_CLOSED.equals(order.getStatus())) {
+        if (OrderStatus.CLOSED.getCode().equals(order.getStatus())) {
             // 渠道侧延迟支付：订单已超时关闭却收到成功通知，钱已收但货已释放，需人工退款
             log.error("订单已关闭却收到支付成功通知，需人工退款 orderId={} transactionId={}", orderId, transactionId);
             return;
@@ -292,15 +308,15 @@ public class OrderServiceImpl implements OrderService {
         // 条件更新兜住并发重复回调：微信会重试，只有第一次能把 unpaid 改成 paid
         int updated = orderMapper.update(null, new LambdaUpdateWrapper<Order>()
                 .eq(Order::getId, orderId)
-                .eq(Order::getStatus, STATUS_UNPAID)
-                .set(Order::getStatus, STATUS_PAID)
+                .eq(Order::getStatus, OrderStatus.UNPAID.getCode())
+                .set(Order::getStatus, OrderStatus.PAID.getCode())
                 .set(Order::getTransactionId, transactionId)
                 .set(Order::getPayTime, LocalDateTime.now()));
         if (updated == 0) {
             return;
         }
         // 支付成功按实付金额累计成长值并赠送积分：基础 1 元 = 1 积分，再按当前会员等级放大
-        int baseGrowth = order.getPayAmount() / 100;
+        int baseGrowth = memberLevelService.growthForPayment(order.getPayAmount());
         int earnedPoints = memberLevelService.pointsForPayment(order.getUserId(), baseGrowth);
         pointsService.earn(order.getUserId(), earnedPoints, orderId, "支付成功赠送积分");
         memberLevelService.addGrowth(order.getUserId(), baseGrowth);
@@ -318,7 +334,7 @@ public class OrderServiceImpl implements OrderService {
     public int closeTimeoutOrders() {
         LocalDateTime deadline = LocalDateTime.now().minusMinutes(unpaidTimeoutMinutes);
         List<Order> rows = orderMapper.selectList(new LambdaQueryWrapper<Order>()
-                .eq(Order::getStatus, STATUS_UNPAID)
+                .eq(Order::getStatus, OrderStatus.UNPAID.getCode())
                 .lt(Order::getCreateTime, deadline));
         int closed = 0;
         for (Order order : rows) {
@@ -333,8 +349,8 @@ public class OrderServiceImpl implements OrderService {
     private boolean close(Order order) {
         int updated = orderMapper.update(null, new LambdaUpdateWrapper<Order>()
                 .eq(Order::getId, order.getId())
-                .eq(Order::getStatus, STATUS_UNPAID)
-                .set(Order::getStatus, STATUS_CLOSED)
+                .eq(Order::getStatus, OrderStatus.UNPAID.getCode())
+                .set(Order::getStatus, OrderStatus.CLOSED.getCode())
                 .set(Order::getCloseTime, LocalDateTime.now()));
         if (updated == 0) {
             return false;
@@ -344,13 +360,14 @@ public class OrderServiceImpl implements OrderService {
                 goodsSkuMapper.restoreStock(item.getSkuId(), item.getQuantity());
             }
         }
-        // 订单关闭后释放优惠券，避免被占死
+        // 订单关闭后释放优惠券，避免被占死；券本身已过期就不再放回可用
         UserCoupon coupon = couponMapper.selectOne(new LambdaQueryWrapper<UserCoupon>()
                 .eq(UserCoupon::getOrderId, order.getId())
-                .eq(UserCoupon::getStatus, "used")
+                .eq(UserCoupon::getStatus, CouponStatus.USED.getCode())
                 .last("limit 1"));
         if (coupon != null) {
-            coupon.setStatus("valid");
+            boolean expired = coupon.getEndTime() != null && coupon.getEndTime().isBefore(LocalDateTime.now());
+            coupon.setStatus(expired ? CouponStatus.EXPIRED.getCode() : CouponStatus.VALID.getCode());
             coupon.setOrderId(null);
             couponMapper.updateById(coupon);
         }
@@ -416,6 +433,8 @@ public class OrderServiceImpl implements OrderService {
             itemVO.setCover(i.getCover());
             itemVO.setPrice(i.getPrice());
             itemVO.setQuantity(i.getQuantity());
+            itemVO.setPayAmount(i.getPayAmount());
+            itemVO.setRefundedAmount(i.getRefundedAmount());
             return itemVO;
         }).toList();
         Set<Long> reviewedIds = reviewMapper.selectList(new LambdaQueryWrapper<Review>()

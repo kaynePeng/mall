@@ -15,6 +15,8 @@ interface OrderItem {
   cover: string
   price: number
   quantity: number
+  payAmount?: number
+  refundedAmount?: number
 }
 
 interface OrderRow {
@@ -39,6 +41,7 @@ interface OrderRow {
   payTime?: string
   closeTime?: string
   items: OrderItem[]
+  refundedAmount?: number
 }
 
 const statusMap: Record<string, { label: string; type: 'warning' | 'primary' | 'success' | 'info' | 'danger' }> = {
@@ -266,12 +269,19 @@ onMounted(load)
               <template #default="{ row }">{{ yuan(row.price) }}</template>
             </el-table-column>
             <el-table-column prop="quantity" label="数量" width="80" />
+            <el-table-column label="实付" width="110" align="right">
+              <template #default="{ row }">{{ yuan(row.payAmount ?? row.price * row.quantity) }}</template>
+            </el-table-column>
+            <el-table-column label="已退" width="110" align="right">
+              <template #default="{ row }">{{ yuan(row.refundedAmount) }}</template>
+            </el-table-column>
           </el-table>
 
           <div class="amounts">
             <span>商品总额 {{ yuan(currentOrder.totalAmount) }}</span>
             <span>优惠 {{ yuan(currentOrder.discountAmount) }}</span>
             <span class="pay">实付 {{ yuan(currentOrder.payAmount) }}</span>
+            <span v-if="currentOrder.refundedAmount">已退 {{ yuan(currentOrder.refundedAmount) }}</span>
           </div>
         </template>
       </div>

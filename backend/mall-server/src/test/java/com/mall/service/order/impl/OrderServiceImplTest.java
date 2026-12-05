@@ -1,5 +1,7 @@
 package com.mall.service.order.impl;
 
+import com.mall.common.BusinessException;
+import com.mall.common.enums.OrderStatus;
 import com.mall.dto.order.OrderCreateReq;
 import com.mall.dto.order.OrderItemReq;
 import com.mall.dto.order.OrderVO;
@@ -37,10 +39,14 @@ import org.springframework.test.util.ReflectionTestUtils;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -111,7 +117,7 @@ class OrderServiceImplTest {
         promotion.setPointsDiscount(200);
         when(promotionMapper.selectOne(any())).thenReturn(promotion);
         // 真实库里 insert 会回填自增 id，mock 里补一个，避免 toVO 拼接 null id
-        when(orderItemMapper.insert(org.mockito.ArgumentMatchers.<OrderItem>any())).thenAnswer(invocation -> {
+        when(orderItemMapper.insert(any(OrderItem.class))).thenAnswer(invocation -> {
             OrderItem saved = invocation.getArgument(0);
             saved.setId(501L);
             return 1;
@@ -135,11 +141,73 @@ class OrderServiceImplTest {
     }
 
     @Test
+    void payAmountIsSpreadAcrossItemsWithRemainderOnLastLine() {
+        Address address = new Address();
+        address.setId(3L);
+        address.setUserId(4L);
+        address.setName("测试");
+        address.setPhone("13800000000");
+        address.setProvince("湖南省");
+        address.setCity("永州市");
+        address.setDistrict("冷水滩区");
+        address.setDetail("某街道 1 号");
+        when(addressMapper.selectById(3L)).thenReturn(address);
+
+        Goods first = new Goods();
+        first.setId(4L);
+        first.setName("冷萃咖啡液");
+        first.setPrice(10000);
+        first.setStatus(1);
+        Goods second = new Goods();
+        second.setId(5L);
+        second.setName("便携杯");
+        second.setPrice(3333);
+        second.setStatus(1);
+        when(goodsMapper.selectById(4L)).thenReturn(first);
+        when(goodsMapper.selectById(5L)).thenReturn(second);
+
+        when(pointsService.balance(4L)).thenReturn(100);
+        ReflectionTestUtils.setField(service, "pointsPerFen", 2);
+        when(reviewMapper.selectList(any())).thenReturn(List.of());
+        OrderPromotion promotion = new OrderPromotion();
+        promotion.setPointsUsed(100);
+        promotion.setPointsDiscount(200);
+        when(promotionMapper.selectOne(any())).thenReturn(promotion);
+        when(orderItemMapper.insert(any(OrderItem.class))).thenAnswer(invocation -> {
+            OrderItem saved = invocation.getArgument(0);
+            saved.setId(501L);
+            return 1;
+        });
+
+        OrderItemReq line1 = new OrderItemReq();
+        line1.setGoodsId(4L);
+        line1.setQuantity(1);
+        OrderItemReq line2 = new OrderItemReq();
+        line2.setGoodsId(5L);
+        line2.setQuantity(1);
+        OrderCreateReq req = new OrderCreateReq();
+        req.setAddressId(3L);
+        req.setUsePoints(true);
+        req.setItems(List.of(line1, line2));
+
+        OrderVO vo = service.create(4L, req);
+
+        ArgumentCaptor<OrderItem> captor = ArgumentCaptor.forClass(OrderItem.class);
+        verify(orderItemMapper, times(2)).insert(captor.capture());
+        List<OrderItem> saved = captor.getAllValues();
+        // 实付 13133 分：前几行按占比向下取整，尾差全部留给最后一行
+        assertThat(saved.get(0).getPayAmount()).isEqualTo(9849);
+        assertThat(saved.get(1).getPayAmount()).isEqualTo(3284);
+        assertThat(saved.get(0).getPayAmount() + saved.get(1).getPayAmount()).isEqualTo(vo.getPayAmount());
+        assertThat(saved.get(0).getRefundedAmount()).isZero();
+    }
+
+    @Test
     void duplicatePayCallbackDoesNotGrantPointsTwice() {
         Order order = new Order();
         order.setId(40L);
         order.setUserId(4L);
-        order.setStatus("unpaid");
+        order.setStatus(OrderStatus.UNPAID.getCode());
         order.setPayAmount(10000);
         when(orderMapper.selectById(40L)).thenReturn(order);
         // 第二次回调时条件更新影响 0 行
@@ -148,7 +216,7 @@ class OrderServiceImplTest {
         service.markPaid(40L, "wx-second-callback");
 
         verifyNoInteractions(pointsService);
-        verify(memberLevelService, never()).addGrowth(anyLong(), org.mockito.ArgumentMatchers.anyInt());
+        verify(memberLevelService, never()).addGrowth(anyLong(), anyInt());
     }
 
     @Test
@@ -156,10 +224,11 @@ class OrderServiceImplTest {
         Order order = new Order();
         order.setId(40L);
         order.setUserId(4L);
-        order.setStatus("unpaid");
+        order.setStatus(OrderStatus.UNPAID.getCode());
         order.setPayAmount(10000);
         when(orderMapper.selectById(40L)).thenReturn(order);
         when(orderMapper.update(any(), any())).thenReturn(1);
+        when(memberLevelService.growthForPayment(10000)).thenReturn(100);
         when(memberLevelService.pointsForPayment(4L, 100)).thenReturn(110);
         when(orderItemMapper.selectList(any())).thenReturn(List.of());
 
@@ -174,14 +243,14 @@ class OrderServiceImplTest {
         Order order = new Order();
         order.setId(41L);
         order.setUserId(4L);
-        order.setStatus("unpaid");
+        order.setStatus(OrderStatus.UNPAID.getCode());
         when(orderMapper.selectById(41L)).thenReturn(order);
         // 并发下别人已经改成 closed，条件更新影响 0 行
         when(orderMapper.update(any(), any())).thenReturn(0);
 
         service.cancel(4L, 41L);
 
-        verify(goodsSkuMapper, never()).restoreStock(anyLong(), org.mockito.ArgumentMatchers.anyInt());
+        verify(goodsSkuMapper, never()).restoreStock(anyLong(), anyInt());
         verifyNoInteractions(pointsService);
     }
 
@@ -190,7 +259,7 @@ class OrderServiceImplTest {
         Order order = new Order();
         order.setId(41L);
         order.setUserId(4L);
-        order.setStatus("unpaid");
+        order.setStatus(OrderStatus.UNPAID.getCode());
         when(orderMapper.selectById(41L)).thenReturn(order);
         when(orderMapper.update(any(), any())).thenReturn(1);
         when(orderItemMapper.selectList(any())).thenReturn(List.of());
@@ -202,15 +271,44 @@ class OrderServiceImplTest {
     }
 
     @Test
+    void confirmReceiptWritesCompletedAtForShippedOrder() {
+        Order order = new Order();
+        order.setId(50L);
+        order.setUserId(4L);
+        order.setStatus(OrderStatus.SHIPPED.getCode());
+        when(orderMapper.selectById(50L)).thenReturn(order);
+        when(orderMapper.update(any(), any())).thenReturn(1);
+
+        service.confirmReceipt(4L, 50L);
+
+        // 状态与完成时间一起走条件更新，供售后时效判定
+        verify(orderMapper).update(isNull(), any());
+    }
+
+    @Test
+    void confirmReceiptRejectsWhenStatusAlreadyChanged() {
+        Order order = new Order();
+        order.setId(50L);
+        order.setUserId(4L);
+        order.setStatus(OrderStatus.SHIPPED.getCode());
+        when(orderMapper.selectById(50L)).thenReturn(order);
+        // 并发下已被别的请求改成 completed，条件更新影响 0 行
+        when(orderMapper.update(any(), any())).thenReturn(0);
+
+        assertThatThrownBy(() -> service.confirmReceipt(4L, 50L))
+                .isInstanceOf(BusinessException.class);
+    }
+
+    @Test
     void closingAlreadyClosedOrderDoesNotRestoreAgain() {
         Order closed = new Order();
         closed.setId(42L);
         closed.setUserId(4L);
-        closed.setStatus("closed");
+        closed.setStatus(OrderStatus.CLOSED.getCode());
         when(orderMapper.selectById(42L)).thenReturn(closed);
 
-        org.assertj.core.api.Assertions.assertThatThrownBy(() -> service.cancel(4L, 42L))
-                .isInstanceOf(com.mall.common.BusinessException.class);
+        assertThatThrownBy(() -> service.cancel(4L, 42L))
+                .isInstanceOf(BusinessException.class);
 
         verify(orderMapper, never()).update(any(), any());
     }

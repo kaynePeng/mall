@@ -66,6 +66,10 @@ onLoad(async (query) => {
 
     <view class="card info">
       <view class="row"><text>售后类型</text><text>{{ typeText[afterSale.type] }}</text></view>
+      <view class="row" v-if="afterSale.itemName">
+        <text>售后商品</text>
+        <text>{{ afterSale.itemName }}<text v-if="afterSale.itemSpec">（{{ afterSale.itemSpec }}）</text> × {{ afterSale.itemQuantity }}</text>
+      </view>
       <view class="row"><text>退款金额</text><text class="amount">¥{{ (afterSale.amount / 100).toFixed(2) }}</text></view>
       <view class="row"><text>关联订单</text><text>{{ afterSale.orderNo }}</text></view>
       <view class="row"><text>申请原因</text><text>{{ reasonText[afterSale.reason] || afterSale.reason }}</text></view>

@@ -3,10 +3,11 @@ import { computed, ref } from 'vue'
 import { onLoad } from '@dcloudio/uni-app'
 import { applyAfterSale } from '@/api/afterSale'
 import { getOrderDetail } from '@/api/order'
-import type { Order } from '@/api/types'
+import type { Order, OrderItem } from '@/api/types'
 
 const orderId = ref('')
 const order = ref<Order | null>(null)
+const selectedItemId = ref('')
 const type = ref<'refund_only' | 'return_refund'>('refund_only')
 const reasonCode = ref('')
 const description = ref('')
@@ -21,15 +22,30 @@ const reasons = [
 
 const canReturn = computed(() => ['shipped', 'completed'].includes(order.value?.status || ''))
 
+/** 本行可退金额（分）：分摊实付减去已退，老订单没有 pay_amount 时按单价×数量兜底 */
+function refundableOf(item: OrderItem) {
+  const linePay = item.payAmount ?? item.price * item.quantity
+  return Math.max(linePay - (item.refundedAmount ?? 0), 0)
+}
+
+const selectedItem = computed(() => order.value?.items?.find((it) => it.id === selectedItemId.value) || null)
+const refundAmount = computed(() => (selectedItem.value ? refundableOf(selectedItem.value) : 0))
+
 onLoad(async (query) => {
   orderId.value = (query?.orderId as string) || ''
   if (!orderId.value) return
   order.value = await getOrderDetail(orderId.value).catch(() => null)
   if (!canReturn.value) type.value = 'refund_only'
+  const first = order.value?.items?.find((it) => refundableOf(it) > 0)
+  if (first) selectedItemId.value = first.id
 })
 
 async function submit() {
   if (submitting.value) return
+  if (!selectedItemId.value) {
+    uni.showToast({ title: '请选择售后商品', icon: 'none' })
+    return
+  }
   if (!reasonCode.value) {
     uni.showToast({ title: '请选择售后原因', icon: 'none' })
     return
@@ -38,6 +54,7 @@ async function submit() {
   try {
     const created = await applyAfterSale({
       orderId: orderId.value,
+      orderItemId: selectedItemId.value,
       type: type.value,
       reason: reasonCode.value,
       description: description.value.trim() || undefined
@@ -57,14 +74,25 @@ async function submit() {
 <template>
   <view class="page">
     <view class="card section" v-if="order">
-      <text class="section__title">售后商品</text>
-      <view class="goods">
-        <image v-if="order.items?.[0]?.cover" class="goods__cover" :src="order.items[0].cover" mode="aspectFill" />
+      <text class="section__title">选择售后商品</text>
+      <view
+        v-for="item in order.items"
+        :key="item.id"
+        class="goods"
+        :class="{ 'goods--disabled': refundableOf(item) <= 0 }"
+        @tap="refundableOf(item) > 0 && (selectedItemId = item.id)"
+      >
+        <image v-if="item.cover" class="goods__cover" :src="item.cover" mode="aspectFill" />
         <view class="goods__info">
-          <text class="goods__name ellipsis-1">{{ order.items?.[0]?.name || '订单商品' }}</text>
-          <text class="goods__sub">订单号 {{ order.orderNo }}</text>
+          <text class="goods__name ellipsis-1">{{ item.name }}</text>
+          <text class="goods__sub">{{ item.spec || '' }} × {{ item.quantity }}</text>
+          <text class="goods__refund">
+            {{ refundableOf(item) > 0 ? `可退 ¥${(refundableOf(item) / 100).toFixed(2)}` : '已退款' }}
+          </text>
         </view>
+        <view class="radio" :class="{ 'radio--on': selectedItemId === item.id }" />
       </view>
+      <text class="goods__order">订单号 {{ order.orderNo }}</text>
     </view>
 
     <view class="card section">
@@ -98,10 +126,10 @@ async function submit() {
       <textarea class="textarea" v-model="description" placeholder="补充说明（选填）" maxlength="500" />
     </view>
 
-    <view class="card section amount" v-if="order">
+    <view class="card section amount" v-if="selectedItem">
       <text class="section__title">退款金额</text>
-      <text class="amount__value">¥{{ (order.payAmount / 100).toFixed(2) }}</text>
-      <text class="amount__hint">V1.0 仅支持整单售后，金额以订单实付为准</text>
+      <text class="amount__value">¥{{ (refundAmount / 100).toFixed(2) }}</text>
+      <text class="amount__hint">按该商品行实付金额计算，已分摊订单优惠</text>
     </view>
 
     <view class="submit" :class="{ 'submit--disabled': submitting }" @tap="submit">
@@ -125,6 +153,23 @@ async function submit() {
   gap: 20rpx;
   margin-top: 20rpx;
   align-items: center;
+  justify-content: space-between;
+}
+
+.goods--disabled {
+  opacity: 0.5;
+}
+
+.goods__refund {
+  font-size: 22rpx;
+  color: $brand-color-deep;
+}
+
+.goods__order {
+  display: block;
+  margin-top: 20rpx;
+  font-size: 22rpx;
+  color: $text-placeholder;
 }
 
 .goods__cover {
@@ -136,6 +181,8 @@ async function submit() {
 
 .goods__info {
   display: flex;
+  flex: 1;
+  min-width: 0;
   flex-direction: column;
   gap: 8rpx;
 }

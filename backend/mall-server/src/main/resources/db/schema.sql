@@ -220,6 +220,7 @@ CREATE TABLE IF NOT EXISTS orders (
     total_amount    INT          NOT NULL COMMENT '商品总额（分）',
     discount_amount INT          NOT NULL DEFAULT 0 COMMENT '优惠金额（分）',
     pay_amount      INT          NOT NULL COMMENT '应付金额（分）',
+    refunded_amount INT          NOT NULL DEFAULT 0 COMMENT '已退款金额（分），累计到等于应付即整单退完',
     receiver_name   VARCHAR(32)  DEFAULT NULL COMMENT '收货人',
     receiver_phone  VARCHAR(20)  DEFAULT NULL COMMENT '收货电话',
     receiver_address VARCHAR(255) DEFAULT NULL COMMENT '收货地址快照',
@@ -234,6 +235,7 @@ CREATE TABLE IF NOT EXISTS orders (
     update_time     DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
     pay_time        DATETIME     DEFAULT NULL COMMENT '支付时间',
     close_time      DATETIME     DEFAULT NULL COMMENT '关闭时间',
+    completed_at    DATETIME     DEFAULT NULL COMMENT '完成（确认收货）时间，售后时效以它为准',
     created_by      VARCHAR(32)  DEFAULT NULL COMMENT '创建人',
     updated_by      VARCHAR(32)  DEFAULT NULL COMMENT '修改人',
     deleted         TINYINT      NOT NULL DEFAULT 0 COMMENT '逻辑删除：0 未删除 1 已删除',
@@ -241,6 +243,26 @@ CREATE TABLE IF NOT EXISTS orders (
     UNIQUE KEY uk_order_no (order_no),
     KEY idx_user_status (user_id, status)
 ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COMMENT = '订单';
+
+-- 老库补列：确认收货时间（售后 7 天时效判定用，不能用 update_time 近似）
+SET @orders_completed_at_ddl = IF(
+    (SELECT COUNT(*) FROM information_schema.COLUMNS
+     WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'orders' AND COLUMN_NAME = 'completed_at') = 0,
+    'ALTER TABLE orders ADD COLUMN completed_at DATETIME DEFAULT NULL COMMENT ''完成（确认收货）时间，售后时效以它为准'' AFTER close_time',
+    'SELECT 1');
+PREPARE orders_completed_at_stmt FROM @orders_completed_at_ddl;
+EXECUTE orders_completed_at_stmt;
+DEALLOCATE PREPARE orders_completed_at_stmt;
+
+-- 老库补列：订单累计已退金额（部分退款）
+SET @orders_refunded_ddl = IF(
+    (SELECT COUNT(*) FROM information_schema.COLUMNS
+     WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'orders' AND COLUMN_NAME = 'refunded_amount') = 0,
+    'ALTER TABLE orders ADD COLUMN refunded_amount INT NOT NULL DEFAULT 0 COMMENT ''已退款金额（分），累计到等于应付即整单退完'' AFTER pay_amount',
+    'SELECT 1');
+PREPARE orders_refunded_stmt FROM @orders_refunded_ddl;
+EXECUTE orders_refunded_stmt;
+DEALLOCATE PREPARE orders_refunded_stmt;
 
 -- 售后单：V1.0 只支持整单售后，order_item_id 预留
 CREATE TABLE IF NOT EXISTS after_sales (
@@ -330,6 +352,8 @@ CREATE TABLE IF NOT EXISTS order_items (
     cover       VARCHAR(512) DEFAULT NULL COMMENT '下单时的封面快照',
     price       INT          NOT NULL COMMENT '成交单价（分）',
     quantity    INT          NOT NULL COMMENT '数量',
+    pay_amount  INT          NOT NULL DEFAULT 0 COMMENT '本行分摊后的实付金额（分），券与积分优惠按行均摊',
+    refunded_amount INT      NOT NULL DEFAULT 0 COMMENT '本行已退款金额（分）',
     create_time DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
     update_time DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
     created_by  VARCHAR(32)  DEFAULT NULL COMMENT '创建人',
@@ -338,6 +362,25 @@ CREATE TABLE IF NOT EXISTS order_items (
     PRIMARY KEY (id),
     KEY idx_order_id (order_id)
 ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COMMENT = '订单明细';
+
+-- 老库补列：行级实付分摊与已退金额（部分退款按行算）
+SET @order_items_pay_amount_ddl = IF(
+    (SELECT COUNT(*) FROM information_schema.COLUMNS
+     WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'order_items' AND COLUMN_NAME = 'pay_amount') = 0,
+    'ALTER TABLE order_items ADD COLUMN pay_amount INT NOT NULL DEFAULT 0 COMMENT ''本行分摊后的实付金额（分），券与积分优惠按行均摊'' AFTER quantity',
+    'SELECT 1');
+PREPARE order_items_pay_amount_stmt FROM @order_items_pay_amount_ddl;
+EXECUTE order_items_pay_amount_stmt;
+DEALLOCATE PREPARE order_items_pay_amount_stmt;
+
+SET @order_items_refunded_ddl = IF(
+    (SELECT COUNT(*) FROM information_schema.COLUMNS
+     WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'order_items' AND COLUMN_NAME = 'refunded_amount') = 0,
+    'ALTER TABLE order_items ADD COLUMN refunded_amount INT NOT NULL DEFAULT 0 COMMENT ''本行已退款金额（分）'' AFTER pay_amount',
+    'SELECT 1');
+PREPARE order_items_refunded_stmt FROM @order_items_refunded_ddl;
+EXECUTE order_items_refunded_stmt;
+DEALLOCATE PREPARE order_items_refunded_stmt;
 
 -- 会员成长账户：等级只由累计成长值决定，points_rate 是积分赠送倍率
 CREATE TABLE IF NOT EXISTS member_accounts (

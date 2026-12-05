@@ -109,7 +109,7 @@ npm run build
 - 校验用 `@Valid` + `jakarta.validation`；业务异常抛 `BusinessException(ErrorCode.XXX)`；错误码集中在 `ErrorCode`，段位：1xxx 用户、2xxx 商品、3xxx 订单、4xxx 支付。
 - 认证：`AuthInterceptor` 校验 `Authorization: Bearer`，注入 `UserContext`；业务取当前用户用 `UserContext.requireUserId()`。
 - **关键业务规则（不许绕过）**：
-  - 订单状态机 `unpaid → paid → shipped → completed`，`unpaid → closed`；状态只能经 service 状态判断修改，禁止任何地方直接写 `status`。
+  - 订单状态机 `unpaid → paid → shipped → completed`，`unpaid → closed`；状态只能经 service 状态判断修改，禁止任何地方直接写 `status`。状态码统一取 `com.mall.common.enums` 下的 `OrderStatus` / `AfterSaleStatus` / `CouponStatus` / `PointsLogType`（`getCode()`），业务代码不许再出现 `"paid"` 这类字面量；只有 mapper XML 的 SQL 比较可以留字面量。
   - 支付结果**以微信回调为准**：`/pay/notify` 必须验签 + 解密，按 `out_trade_no` 幂等（重复通知直接返回成功），订单置为已支付只发生在这里。
   - 金额与库存**服务端算**：下单按库中价格重算，前端传的金额只作校验；扣库存放事务内并校验余量。
   - **微信能力必须真实**：凭证从环境变量读取；未配置时返回明确错误码（如 `PAY_NOT_CONFIGURED`），**禁止伪造成功**。

@@ -31,6 +31,12 @@ public class OrderItemVO {
     @Schema(description = "数量")
     private Integer quantity;
 
+    @Schema(description = "本行分摊实付（分），按行退款的金额上限")
+    private Integer payAmount;
+
+    @Schema(description = "本行已退款金额（分）")
+    private Integer refundedAmount;
+
     @Schema(description = "是否已评价：1 是 0 否")
     private Integer reviewed;
 }

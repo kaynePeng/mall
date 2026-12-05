@@ -12,6 +12,8 @@ import com.mall.entity.order.Order;
 import com.mall.entity.user.User;
 import com.mall.mapper.order.AfterSaleMapper;
 import com.mall.mapper.goods.GoodsMapper;
+import com.mall.common.enums.AfterSaleStatus;
+import com.mall.common.enums.OrderStatus;
 import com.mall.mapper.order.OrderMapper;
 import com.mall.mapper.user.UserMapper;
 import com.mall.service.dashboard.AdminDashboardService;
@@ -28,7 +30,7 @@ import java.util.stream.Collectors;
 @RequiredArgsConstructor
 public class AdminDashboardServiceImpl implements AdminDashboardService {
 
-    private static final List<String> PAID_STATUSES = List.of("paid", "shipped", "completed");
+    private static final List<String> PAID_STATUSES = List.of(OrderStatus.PAID.getCode(), OrderStatus.SHIPPED.getCode(), OrderStatus.COMPLETED.getCode());
 
     private final OrderMapper orderMapper;
     private final AfterSaleMapper afterSaleMapper;
@@ -45,16 +47,16 @@ public class AdminDashboardServiceImpl implements AdminDashboardService {
         vo.setTodayOrderCount((long) todayPaid.size());
         vo.setTodayAmount(todayPaid.stream().mapToLong(o -> o.getPayAmount() == null ? 0 : o.getPayAmount()).sum());
         vo.setPendingShipCount(orderMapper.selectCount(new LambdaQueryWrapper<Order>()
-                .eq(Order::getStatus, "paid")));
+                .eq(Order::getStatus, OrderStatus.PAID.getCode())));
         vo.setPendingAfterSaleCount(afterSaleMapper.selectCount(new LambdaQueryWrapper<AfterSale>()
-                .eq(AfterSale::getStatus, "pending")));
+                .eq(AfterSale::getStatus, AfterSaleStatus.PENDING.getCode())));
         List<AfterSale> todayRefunded = afterSaleMapper.selectList(new LambdaQueryWrapper<AfterSale>()
-                .eq(AfterSale::getStatus, "refunded")
+                .eq(AfterSale::getStatus, AfterSaleStatus.REFUNDED.getCode())
                 .ge(AfterSale::getRefundTime, todayStart));
         vo.setTodayRefundAmount(todayRefunded.stream().mapToLong(a -> a.getAmount() == null ? 0 : a.getAmount()).sum());
         vo.setTodayRefundCount((long) todayRefunded.size());
         vo.setTotalRefundAmount(afterSaleMapper.selectList(new LambdaQueryWrapper<AfterSale>()
-                        .eq(AfterSale::getStatus, "refunded"))
+                        .eq(AfterSale::getStatus, AfterSaleStatus.REFUNDED.getCode()))
                 .stream().mapToLong(a -> a.getAmount() == null ? 0 : a.getAmount()).sum());
         vo.setRecentAfterSales(recentAfterSales());
         vo.setMemberCount(userMapper.selectCount(new LambdaQueryWrapper<User>()));

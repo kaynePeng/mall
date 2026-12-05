@@ -3,6 +3,8 @@ package com.mall.dto.system;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
 
+import java.util.List;
+
 @Data
 @Schema(description = "管理后台账号（出参）")
 public class AdminAccountVO {
@@ -20,7 +22,7 @@ public class AdminAccountVO {
     private Integer status;
 
     @Schema(description = "角色 id 列表，空数组表示超级管理员")
-    private java.util.List<Long> roleIds;
+    private List<Long> roleIds;
 
     @Schema(description = "创建时间 yyyy-MM-dd HH:mm:ss")
     private String createdAt;

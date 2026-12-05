@@ -1,6 +1,7 @@
 package com.mall.security;
 
 import lombok.RequiredArgsConstructor;
+import com.mall.common.ErrorCode;
 import com.mall.common.Result;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.servlet.http.HttpServletRequest;
@@ -85,7 +86,7 @@ public class AuthInterceptor implements AsyncHandlerInterceptor {
         response.setContentType("application/json;charset=UTF-8");
         response.setCharacterEncoding(StandardCharsets.UTF_8.name());
         response.getWriter().write(objectMapper.writeValueAsString(
-                Result.fail(com.mall.common.ErrorCode.UNAUTHORIZED.getCode(), message)));
+                Result.fail(ErrorCode.UNAUTHORIZED.getCode(), message)));
         return false;
     }
 

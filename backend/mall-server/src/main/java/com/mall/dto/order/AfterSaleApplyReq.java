@@ -15,6 +15,9 @@ public class AfterSaleApplyReq {
     @NotNull(message = "请指定订单")
     private Long orderId;
 
+    @Schema(description = "订单行 id：传则只退该商品，不传为整单售后")
+    private Long orderItemId;
+
     @Schema(description = "类型：refund_only 仅退款 / return_refund 退货退款", requiredMode = Schema.RequiredMode.REQUIRED)
     @NotBlank(message = "请选择售后类型")
     @Pattern(regexp = "refund_only|return_refund", message = "售后类型不合法")

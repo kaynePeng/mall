@@ -107,6 +107,10 @@ export interface OrderItem {
   cover: string
   price: number
   quantity: number
+  /** 本行分摊实付（分） */
+  payAmount?: number
+  /** 本行已退款金额（分） */
+  refundedAmount?: number
   /** 1 已评价 0 未评价 */
   reviewed?: number
 }
@@ -122,6 +126,8 @@ export interface Order {
   pointsDiscount?: number
   seckillId?: string
   payAmount: number
+  /** 已退款金额（分），部分退款累计 */
+  refundedAmount?: number
   createdAt: string
   payTime?: string
   address?: Address

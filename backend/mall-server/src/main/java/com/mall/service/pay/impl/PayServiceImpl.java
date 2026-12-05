@@ -4,6 +4,7 @@ import lombok.RequiredArgsConstructor;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.mall.common.BusinessException;
 import com.mall.common.ErrorCode;
+import com.mall.common.enums.OrderStatus;
 import com.mall.dto.order.PayReq;
 import com.mall.dto.order.PayVO;
 import com.mall.entity.order.Order;
@@ -40,10 +41,10 @@ public class PayServiceImpl implements PayService {
         if (order == null || !order.getUserId().equals(userId)) {
             throw new BusinessException(ErrorCode.ORDER_NOT_FOUND);
         }
-        if ("paid".equals(order.getStatus())) {
+        if (OrderStatus.PAID.getCode().equals(order.getStatus())) {
             throw new BusinessException(ErrorCode.PAY_ALREADY_PAID);
         }
-        if (!"unpaid".equals(order.getStatus())) {
+        if (!OrderStatus.UNPAID.getCode().equals(order.getStatus())) {
             throw new BusinessException(ErrorCode.ORDER_STATUS_ILLEGAL);
         }
 
@@ -87,7 +88,7 @@ public class PayServiceImpl implements PayService {
                     order.getPayAmount(), amount.get("total"));
             throw new BusinessException(ErrorCode.ORDER_AMOUNT_ILLEGAL);
         }
-        if ("paid".equals(order.getStatus())) {
+        if (OrderStatus.PAID.getCode().equals(order.getStatus())) {
             return;
         }
         orderService.markPaid(order.getId(), payload.get("transaction_id") == null

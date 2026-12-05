@@ -15,6 +15,14 @@ public class AfterSaleVO {
     private String afterSaleNo;
     @Schema(description = "订单 id")
     private String orderId;
+    @Schema(description = "订单行 id，整单售后为空")
+    private String orderItemId;
+    @Schema(description = "售后商品名称，整单售后为空")
+    private String itemName;
+    @Schema(description = "售后商品规格，整单售后为空")
+    private String itemSpec;
+    @Schema(description = "售后商品数量，整单售后为空")
+    private Integer itemQuantity;
     @Schema(description = "订单号")
     private String orderNo;
     @Schema(description = "订单状态")

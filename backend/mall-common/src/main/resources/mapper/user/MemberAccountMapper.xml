@@ -14,6 +14,12 @@
         WHERE user_id = #{userId} AND deleted = 0
     </update>
 
+    <update id="deductGrowth">
+        UPDATE member_accounts
+        SET growth_value = GREATEST(growth_value - #{growth}, 0), update_time = NOW()
+        WHERE user_id = #{userId} AND deleted = 0
+    </update>
+
     <update id="updateLevel">
         UPDATE member_accounts
         SET level = #{level}, update_time = NOW()

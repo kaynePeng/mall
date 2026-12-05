@@ -7,6 +7,11 @@ export interface AfterSale {
   orderId: string
   orderNo: string
   orderStatus: string
+  /** 售后指向的订单行，整单售后为空 */
+  orderItemId?: string
+  itemName?: string
+  itemSpec?: string
+  itemQuantity?: number
   type: 'refund_only' | 'return_refund'
   reason: string
   description?: string
@@ -22,6 +27,8 @@ export interface AfterSale {
 
 export interface AfterSaleApplyPayload {
   orderId: string
+  /** 选中商品行时只退该行，不传表示整单售后 */
+  orderItemId?: string
   type: 'refund_only' | 'return_refund'
   reason: string
   description?: string

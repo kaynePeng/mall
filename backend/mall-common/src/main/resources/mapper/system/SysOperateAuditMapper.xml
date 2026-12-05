@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.mall.mapper.system.SysOperateAuditMapper">
+
+    <!-- 批量插入：一条语句多行 VALUES，把 N 次网络往返压成 1 次 -->
+    <insert id="insertBatch">
+        INSERT INTO sys_operate_audits
+            (platform, module, action, trace_id, event_id, result, message,
+             operator_no, operator_name, ip, method, uri, page, business_id,
+             cost_ms, slow, request_params, response,
+             exception_type, exception_msg, exception_stack, create_time)
+        VALUES
+        <foreach collection="list" item="it" separator=",">
+            (#{it.platform}, #{it.module}, #{it.action}, #{it.traceId}, #{it.eventId}, #{it.result}, #{it.message},
+             #{it.operatorNo}, #{it.operatorName}, #{it.ip}, #{it.method}, #{it.uri}, #{it.page}, #{it.businessId},
+             #{it.costMs}, #{it.slow}, #{it.requestParams}, #{it.response},
+             #{it.exceptionType}, #{it.exceptionMsg}, #{it.exceptionStack}, #{it.createTime})
+        </foreach>
+    </insert>
+
+</mapper>

@@ -3,7 +3,6 @@ package com.mall.audit;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.mall.entity.system.SysOperateAudit;
-import com.mall.mapper.system.SysOperateAuditMapper;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import org.slf4j.Logger;
@@ -28,7 +27,7 @@ import java.util.UUID;
 /**
  * 操作审计拦截器：请求处理完在 afterCompletion 记一条（端、模块、方法、URI、耗时、结果、请求/响应、异常）。
  * 两端共用：操作人由各端 AuditOperatorResolver 提供，匿名请求不记。
- * shortcut: 同步单条写库，量上来再换队列攒批（ems 的 AuditFlusher 那套）。
+ * shortcut: 只入队不等待落库；队列满由请求线程兜底同步写，具体见 {@link AuditFlusher}。
  * 注册在鉴权拦截器之后（order 更大），afterCompletion 先于它执行，此时用户上下文还在。
  */
 @Component
@@ -38,19 +37,19 @@ public class AuditInterceptor implements HandlerInterceptor {
     private static final String ATTR_START = "mall.audit.start";
     private static final long SLOW_MS = 2000;
 
-    private final SysOperateAuditMapper auditMapper;
     private final AuditOperatorResolver operatorResolver;
     private final AuditMeta auditMeta;
+    private final AuditFlusher auditFlusher;
     private final ObjectMapper objectMapper;
     /** 是否连 GET 查询也记：管理后台记，C 端只记写操作 */
     private final boolean recordGet;
 
-    public AuditInterceptor(SysOperateAuditMapper auditMapper, AuditOperatorResolver operatorResolver,
-                            AuditMeta auditMeta, ObjectMapper objectMapper,
+    public AuditInterceptor(AuditOperatorResolver operatorResolver, AuditMeta auditMeta, AuditFlusher auditFlusher,
+                            ObjectMapper objectMapper,
                             @Value("${app.audit.record-get:false}") boolean recordGet) {
-        this.auditMapper = auditMapper;
         this.operatorResolver = operatorResolver;
         this.auditMeta = auditMeta;
+        this.auditFlusher = auditFlusher;
         this.objectMapper = objectMapper;
         this.recordGet = recordGet;
     }
@@ -86,18 +85,23 @@ public class AuditInterceptor implements HandlerInterceptor {
             return;
         }
         try {
-            auditMapper.insert(build(request, start, operator, ex));
+            SysOperateAudit audit = build(request, start, operator, ex, (HandlerMethod) handler);
+            // 入队即返回；队列满（或已停机）才在请求线程同步写，保证不丢
+            if (!auditFlusher.offer(audit)) {
+                auditFlusher.writeOne(audit);
+            }
         } catch (Exception e) {
             // 审计失败不阻断业务请求
             log.warn("操作审计落库失败 uri={}", request.getRequestURI(), e);
         }
     }
 
-    private SysOperateAudit build(HttpServletRequest request, long start, AuditOperator operator, Exception ex) {
+    private SysOperateAudit build(HttpServletRequest request, long start, AuditOperator operator, Exception ex,
+                                  HandlerMethod handler) {
         String uri = request.getRequestURI();
         SysOperateAudit a = new SysOperateAudit();
         a.setPlatform(operator.platform());
-        a.setModule(auditMeta.module(uri));
+        a.setModule(auditMeta.module(handler, uri));
         a.setAction(auditMeta.action(request.getMethod()));
         a.setTraceId(MDC.get(TraceIdFilter.TRACE_ID));
         a.setEventId(UUID.randomUUID().toString().replace("-", ""));

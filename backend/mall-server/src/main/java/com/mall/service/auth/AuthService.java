@@ -1,6 +1,6 @@
 package com.mall.service.auth;
 
-import com.mall.dto.LoginResp;
+import com.mall.dto.user.LoginResp;
 import jakarta.servlet.http.HttpServletRequest;
 
 /**

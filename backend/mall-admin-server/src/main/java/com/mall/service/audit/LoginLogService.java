@@ -1,8 +1,8 @@
 package com.mall.service.audit;
 
 import com.mall.common.PageResult;
-import com.mall.dto.LoginLogBoardVO;
-import com.mall.dto.SysLoginLogVO;
+import com.mall.dto.system.LoginLogBoardVO;
+import com.mall.dto.system.SysLoginLogVO;
 import jakarta.servlet.http.HttpServletRequest;
 
 /**

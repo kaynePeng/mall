@@ -9,7 +9,7 @@ import java.util.Set;
  * 管理端用户信息：一次认证解析的完整结果，缓存在 Redis 跨请求复用。
  * 注意里面不只有账号资料（username / realName），还有授权结果（权限码、角色编码、可见菜单），
  * 所以改角色授权、改菜单 perm 都要清它，不只是改昵称才清。
- * 只作为缓存的值，不是接口出入参——对外的用户信息是 {@link com.mall.dto.AdminProfileVO}。
+ * 只作为缓存的值，不是接口出入参——对外的用户信息是 {@link com.mall.dto.system.AdminProfileVO}。
  */
 @Data
 public class AdminUserInfo {

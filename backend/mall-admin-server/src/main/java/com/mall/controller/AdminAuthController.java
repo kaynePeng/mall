@@ -2,9 +2,9 @@ package com.mall.controller;
 
 import lombok.RequiredArgsConstructor;
 import com.mall.common.Result;
-import com.mall.dto.AdminLoginReq;
-import com.mall.dto.AdminLoginResp;
-import com.mall.dto.AdminProfileVO;
+import com.mall.dto.system.AdminLoginReq;
+import com.mall.dto.system.AdminLoginResp;
+import com.mall.dto.system.AdminProfileVO;
 import com.mall.security.AdminContext;
 import com.mall.service.auth.AdminAuthService;
 import io.swagger.v3.oas.annotations.Operation;

@@ -1,8 +1,8 @@
 package com.mall.service.cart;
 
-import com.mall.dto.CartAddReq;
-import com.mall.dto.CartItemVO;
-import com.mall.dto.CartUpdateReq;
+import com.mall.dto.order.CartAddReq;
+import com.mall.dto.order.CartItemVO;
+import com.mall.dto.order.CartUpdateReq;
 
 import java.util.List;
 

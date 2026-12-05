@@ -1,6 +1,6 @@
 package com.mall.service.dashboard;
 
-import com.mall.dto.AdminDashboardVO;
+import com.mall.dto.dashboard.AdminDashboardVO;
 
 public interface AdminDashboardService {
 

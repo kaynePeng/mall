@@ -1,7 +1,7 @@
 package com.mall.service.member.impl;
 
-import com.mall.dto.MemberLevelVO;
-import com.mall.entity.MemberAccount;
+import com.mall.dto.user.MemberLevelVO;
+import com.mall.entity.user.MemberAccount;
 import com.mall.mapper.user.MemberAccountMapper;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;

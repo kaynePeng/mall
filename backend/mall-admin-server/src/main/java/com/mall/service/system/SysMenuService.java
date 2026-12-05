@@ -1,7 +1,7 @@
 package com.mall.service.system;
 
-import com.mall.dto.AdminMenuReq;
-import com.mall.dto.AdminMenuVO;
+import com.mall.dto.system.AdminMenuReq;
+import com.mall.dto.system.AdminMenuVO;
 
 import java.util.List;
 import java.util.Set;

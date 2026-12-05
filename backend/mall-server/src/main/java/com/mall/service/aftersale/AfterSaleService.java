@@ -1,8 +1,8 @@
 package com.mall.service.aftersale;
 
 import com.mall.common.PageResult;
-import com.mall.dto.AfterSaleApplyReq;
-import com.mall.dto.AfterSaleVO;
+import com.mall.dto.order.AfterSaleApplyReq;
+import com.mall.dto.order.AfterSaleVO;
 
 public interface AfterSaleService {
 

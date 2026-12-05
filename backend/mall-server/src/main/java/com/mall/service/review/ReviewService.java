@@ -1,7 +1,7 @@
 package com.mall.service.review;
 
-import com.mall.dto.GoodsReviewVO;
-import com.mall.dto.ReviewSubmitReq;
+import com.mall.dto.goods.GoodsReviewVO;
+import com.mall.dto.goods.ReviewSubmitReq;
 
 public interface ReviewService {
 

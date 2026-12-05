@@ -1,7 +1,7 @@
 package com.mall.mapper.system;
 
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
-import com.mall.entity.SysAdminRole;
+import com.mall.entity.system.SysAdminRole;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
 

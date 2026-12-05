@@ -1,6 +1,6 @@
 package com.mall.service.coupon;
 
-import com.mall.dto.CouponCenterVO;
+import com.mall.dto.marketing.CouponCenterVO;
 
 import java.util.List;
 

@@ -2,8 +2,8 @@ package com.mall.controller;
 
 import lombok.RequiredArgsConstructor;
 import com.mall.common.Result;
-import com.mall.dto.AdminSeckillReq;
-import com.mall.dto.AdminSeckillVO;
+import com.mall.dto.marketing.AdminSeckillReq;
+import com.mall.dto.marketing.AdminSeckillVO;
 import com.mall.security.RequirePerm;
 import com.mall.service.marketing.AdminSeckillService;
 import io.swagger.v3.oas.annotations.Operation;

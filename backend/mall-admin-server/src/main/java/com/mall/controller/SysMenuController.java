@@ -2,8 +2,8 @@ package com.mall.controller;
 
 import lombok.RequiredArgsConstructor;
 import com.mall.common.Result;
-import com.mall.dto.AdminMenuReq;
-import com.mall.dto.AdminMenuVO;
+import com.mall.dto.system.AdminMenuReq;
+import com.mall.dto.system.AdminMenuVO;
 import com.mall.security.AdminUserContext;
 import com.mall.service.system.SysMenuService;
 import com.mall.security.RequirePerm;

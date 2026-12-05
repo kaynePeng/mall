@@ -2,11 +2,11 @@ package com.mall.controller;
 
 import lombok.RequiredArgsConstructor;
 import com.mall.common.Result;
-import com.mall.dto.LoginReq;
-import com.mall.dto.LoginResp;
-import com.mall.dto.PhoneLoginReq;
-import com.mall.dto.SmsSendReq;
-import com.mall.dto.SmsSendVO;
+import com.mall.dto.user.LoginReq;
+import com.mall.dto.user.LoginResp;
+import com.mall.dto.user.PhoneLoginReq;
+import com.mall.dto.user.SmsSendReq;
+import com.mall.dto.user.SmsSendVO;
 import com.mall.service.auth.AuthService;
 import com.mall.service.auth.SmsService;
 import io.swagger.v3.oas.annotations.Operation;

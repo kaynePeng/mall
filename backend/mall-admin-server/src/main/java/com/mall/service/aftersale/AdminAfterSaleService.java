@@ -1,7 +1,7 @@
 package com.mall.service.aftersale;
 
 import com.mall.common.PageResult;
-import com.mall.dto.AdminAfterSaleVO;
+import com.mall.dto.order.AdminAfterSaleVO;
 
 public interface AdminAfterSaleService {
 

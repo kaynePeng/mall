@@ -1,9 +1,9 @@
 package com.mall.service.goods;
 
 import com.mall.common.PageResult;
-import com.mall.dto.AdminGoodsDetailVO;
-import com.mall.dto.AdminGoodsReq;
-import com.mall.dto.AdminGoodsVO;
+import com.mall.dto.goods.AdminGoodsDetailVO;
+import com.mall.dto.goods.AdminGoodsReq;
+import com.mall.dto.goods.AdminGoodsVO;
 
 /**
  * 管理端商品维护：分页、详情、保存（含图片与 SKU）、上下架、删除。

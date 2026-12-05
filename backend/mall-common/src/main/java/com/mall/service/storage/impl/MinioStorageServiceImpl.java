@@ -2,7 +2,7 @@ package com.mall.service.storage.impl;
 
 import com.mall.common.BusinessException;
 import com.mall.common.ErrorCode;
-import com.mall.dto.UploadVO;
+import com.mall.dto.storage.UploadVO;
 import com.mall.service.storage.MinioStorageService;
 import io.minio.BucketExistsArgs;
 import io.minio.MakeBucketArgs;

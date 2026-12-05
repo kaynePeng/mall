@@ -5,7 +5,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.mall.common.BusinessException;
 import com.mall.common.ErrorCode;
 import com.mall.config.WxProperties;
-import com.mall.dto.PayVO;
+import com.mall.dto.order.PayVO;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;

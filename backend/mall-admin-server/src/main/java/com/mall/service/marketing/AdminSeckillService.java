@@ -1,7 +1,7 @@
 package com.mall.service.marketing;
 
-import com.mall.dto.AdminSeckillReq;
-import com.mall.dto.AdminSeckillVO;
+import com.mall.dto.marketing.AdminSeckillReq;
+import com.mall.dto.marketing.AdminSeckillVO;
 
 import java.util.List;
 

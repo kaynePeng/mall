@@ -2,7 +2,7 @@ package com.mall.controller;
 
 import lombok.RequiredArgsConstructor;
 import com.mall.common.Result;
-import com.mall.dto.ReviewSubmitReq;
+import com.mall.dto.goods.ReviewSubmitReq;
 import com.mall.security.UserContext;
 import com.mall.service.review.ReviewService;
 import io.swagger.v3.oas.annotations.Operation;

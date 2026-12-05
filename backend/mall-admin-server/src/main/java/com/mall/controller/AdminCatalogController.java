@@ -2,10 +2,10 @@ package com.mall.controller;
 
 import lombok.RequiredArgsConstructor;
 import com.mall.common.Result;
-import com.mall.dto.AdminBannerReq;
-import com.mall.dto.AdminBannerVO;
-import com.mall.dto.AdminCategoryReq;
-import com.mall.dto.AdminCategoryVO;
+import com.mall.dto.goods.AdminBannerReq;
+import com.mall.dto.goods.AdminBannerVO;
+import com.mall.dto.goods.AdminCategoryReq;
+import com.mall.dto.goods.AdminCategoryVO;
 import com.mall.service.catalog.AdminCatalogService;
 import com.mall.security.RequirePerm;
 import io.swagger.v3.oas.annotations.Operation;

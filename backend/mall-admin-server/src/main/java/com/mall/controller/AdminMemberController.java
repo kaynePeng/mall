@@ -3,7 +3,7 @@ package com.mall.controller;
 import lombok.RequiredArgsConstructor;
 import com.mall.common.PageResult;
 import com.mall.common.Result;
-import com.mall.dto.AdminMemberVO;
+import com.mall.dto.user.AdminMemberVO;
 import com.mall.security.RequirePerm;
 import com.mall.service.member.AdminMemberService;
 import io.swagger.v3.oas.annotations.Operation;

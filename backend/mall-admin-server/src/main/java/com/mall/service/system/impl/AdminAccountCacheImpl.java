@@ -1,7 +1,7 @@
 package com.mall.service.system.impl;
 
 import com.mall.cache.RedisJsonCache;
-import com.mall.entity.SysAdmin;
+import com.mall.entity.system.SysAdmin;
 import com.mall.service.system.AdminAccountCache;
 import com.mall.service.system.AdminAccountInfo;
 import com.mall.service.system.AdminPermissionService;

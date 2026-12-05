@@ -1,7 +1,7 @@
 package com.mall.mapper.goods;
 
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
-import com.mall.entity.GoodsSku;
+import com.mall.entity.goods.GoodsSku;
 import org.apache.ibatis.annotations.Param;
 
 /**

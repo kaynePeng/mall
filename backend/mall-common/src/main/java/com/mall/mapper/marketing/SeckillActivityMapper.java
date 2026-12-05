@@ -1,7 +1,7 @@
 package com.mall.mapper.marketing;
 
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
-import com.mall.entity.SeckillActivity;
+import com.mall.entity.marketing.SeckillActivity;
 import org.apache.ibatis.annotations.Param;
 
 import java.time.LocalDateTime;

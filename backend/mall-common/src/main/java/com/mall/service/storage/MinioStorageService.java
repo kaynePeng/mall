@@ -1,6 +1,6 @@
 package com.mall.service.storage;
 
-import com.mall.dto.UploadVO;
+import com.mall.dto.storage.UploadVO;
 import org.springframework.web.multipart.MultipartFile;
 
 /**

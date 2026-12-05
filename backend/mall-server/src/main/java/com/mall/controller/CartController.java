@@ -2,9 +2,9 @@ package com.mall.controller;
 
 import lombok.RequiredArgsConstructor;
 import com.mall.common.Result;
-import com.mall.dto.CartAddReq;
-import com.mall.dto.CartItemVO;
-import com.mall.dto.CartUpdateReq;
+import com.mall.dto.order.CartAddReq;
+import com.mall.dto.order.CartItemVO;
+import com.mall.dto.order.CartUpdateReq;
 import com.mall.security.UserContext;
 import com.mall.service.cart.CartService;
 import io.swagger.v3.oas.annotations.Operation;

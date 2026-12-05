@@ -1,7 +1,7 @@
 package com.mall.service.system;
 
-import com.mall.dto.SysRoleReq;
-import com.mall.dto.SysRoleVO;
+import com.mall.dto.system.SysRoleReq;
+import com.mall.dto.system.SysRoleVO;
 
 import java.util.Collection;
 import java.util.List;

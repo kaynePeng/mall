@@ -2,9 +2,9 @@ package com.mall.controller;
 
 import lombok.RequiredArgsConstructor;
 import com.mall.common.Result;
-import com.mall.dto.AdminCouponIssueReq;
-import com.mall.dto.AdminCouponReq;
-import com.mall.dto.AdminCouponVO;
+import com.mall.dto.marketing.AdminCouponIssueReq;
+import com.mall.dto.marketing.AdminCouponReq;
+import com.mall.dto.marketing.AdminCouponVO;
 import com.mall.security.RequirePerm;
 import com.mall.service.marketing.AdminCouponService;
 import io.swagger.v3.oas.annotations.Operation;

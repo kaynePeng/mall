@@ -1,7 +1,7 @@
 package com.mall.controller;
 
 import com.mall.common.Result;
-import com.mall.dto.CouponCenterVO;
+import com.mall.dto.marketing.CouponCenterVO;
 import com.mall.security.UserContext;
 import com.mall.service.coupon.CouponCenterService;
 import io.swagger.v3.oas.annotations.Operation;

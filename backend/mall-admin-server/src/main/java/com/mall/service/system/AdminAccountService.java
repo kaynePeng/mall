@@ -1,8 +1,8 @@
 package com.mall.service.system;
 
 import com.mall.common.PageResult;
-import com.mall.dto.AdminAccountReq;
-import com.mall.dto.AdminAccountVO;
+import com.mall.dto.system.AdminAccountReq;
+import com.mall.dto.system.AdminAccountVO;
 
 /**
  * 管理员账号维护：口令沿用 AdminAuthService 的 PBKDF2 规则。

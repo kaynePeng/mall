@@ -1,7 +1,7 @@
 package com.mall.service.seckill;
 
-import com.mall.dto.SeckillListVO;
-import com.mall.dto.SeckillVO;
+import com.mall.dto.marketing.SeckillListVO;
+import com.mall.dto.marketing.SeckillVO;
 
 public interface SeckillService {
 

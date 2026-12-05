@@ -1,11 +1,11 @@
 package com.mall.service.seckill.impl;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
-import com.mall.dto.SeckillListVO;
-import com.mall.dto.SeckillVO;
-import com.mall.entity.Goods;
-import com.mall.entity.GoodsSku;
-import com.mall.entity.SeckillActivity;
+import com.mall.dto.marketing.SeckillListVO;
+import com.mall.dto.marketing.SeckillVO;
+import com.mall.entity.goods.Goods;
+import com.mall.entity.goods.GoodsSku;
+import com.mall.entity.marketing.SeckillActivity;
 import com.mall.mapper.goods.GoodsMapper;
 import com.mall.mapper.goods.GoodsSkuMapper;
 import com.mall.mapper.marketing.SeckillActivityMapper;

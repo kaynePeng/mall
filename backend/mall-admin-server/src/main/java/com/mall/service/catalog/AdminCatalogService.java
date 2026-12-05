@@ -1,9 +1,9 @@
 package com.mall.service.catalog;
 
-import com.mall.dto.AdminBannerReq;
-import com.mall.dto.AdminBannerVO;
-import com.mall.dto.AdminCategoryReq;
-import com.mall.dto.AdminCategoryVO;
+import com.mall.dto.goods.AdminBannerReq;
+import com.mall.dto.goods.AdminBannerVO;
+import com.mall.dto.goods.AdminCategoryReq;
+import com.mall.dto.goods.AdminCategoryVO;
 
 import java.util.List;
 

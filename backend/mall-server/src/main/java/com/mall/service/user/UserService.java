@@ -1,13 +1,13 @@
 package com.mall.service.user;
 
 import com.mall.common.PageResult;
-import com.mall.dto.AddressReq;
-import com.mall.dto.AddressVO;
-import com.mall.dto.CouponVO;
-import com.mall.dto.GoodsVO;
-import com.mall.dto.UserVO;
-import com.mall.dto.UserAssetsVO;
-import com.mall.dto.PointsLogVO;
+import com.mall.dto.user.AddressReq;
+import com.mall.dto.user.AddressVO;
+import com.mall.dto.marketing.CouponVO;
+import com.mall.dto.goods.GoodsVO;
+import com.mall.dto.user.UserVO;
+import com.mall.dto.user.UserAssetsVO;
+import com.mall.dto.user.PointsLogVO;
 
 import java.util.List;
 

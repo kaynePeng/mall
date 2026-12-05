@@ -2,7 +2,7 @@ package com.mall.controller;
 
 import lombok.RequiredArgsConstructor;
 import com.mall.common.Result;
-import com.mall.dto.UploadVO;
+import com.mall.dto.storage.UploadVO;
 import com.mall.service.storage.MinioStorageService;
 import com.mall.security.RequirePerm;
 import io.swagger.v3.oas.annotations.Operation;

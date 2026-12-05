@@ -1,7 +1,7 @@
 package com.mall.mapper.user;
 
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
-import com.mall.entity.Favorite;
+import com.mall.entity.user.Favorite;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
 

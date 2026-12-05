@@ -2,7 +2,7 @@ package com.mall.controller;
 
 import lombok.RequiredArgsConstructor;
 import com.mall.common.Result;
-import com.mall.dto.AdminDashboardVO;
+import com.mall.dto.dashboard.AdminDashboardVO;
 import com.mall.security.RequirePerm;
 import com.mall.service.dashboard.AdminDashboardService;
 import io.swagger.v3.oas.annotations.Operation;

@@ -1,7 +1,7 @@
 package com.mall.service.audit;
 
 import com.mall.common.PageResult;
-import com.mall.dto.SysOperateAuditVO;
+import com.mall.dto.system.SysOperateAuditVO;
 
 /**
  * 操作审计查询：只读表，带平台过滤（空 = 两端合计）。

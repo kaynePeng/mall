@@ -1,8 +1,8 @@
 package com.mall.service.marketing;
 
-import com.mall.dto.AdminCouponIssueReq;
-import com.mall.dto.AdminCouponReq;
-import com.mall.dto.AdminCouponVO;
+import com.mall.dto.marketing.AdminCouponIssueReq;
+import com.mall.dto.marketing.AdminCouponReq;
+import com.mall.dto.marketing.AdminCouponVO;
 
 import java.util.List;
 

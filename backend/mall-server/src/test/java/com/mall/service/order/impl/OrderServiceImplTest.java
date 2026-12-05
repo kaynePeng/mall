@@ -1,16 +1,16 @@
 package com.mall.service.order.impl;
 
-import com.mall.dto.OrderCreateReq;
-import com.mall.dto.OrderItemReq;
-import com.mall.dto.OrderVO;
-import com.mall.entity.Address;
-import com.mall.entity.Goods;
-import com.mall.entity.Order;
-import com.mall.entity.OrderItem;
-import com.mall.entity.OrderPromotion;
-import com.mall.entity.Review;
-import com.mall.entity.UserCoupon;
-import com.mall.entity.Cart;
+import com.mall.dto.order.OrderCreateReq;
+import com.mall.dto.order.OrderItemReq;
+import com.mall.dto.order.OrderVO;
+import com.mall.entity.user.Address;
+import com.mall.entity.goods.Goods;
+import com.mall.entity.order.Order;
+import com.mall.entity.order.OrderItem;
+import com.mall.entity.order.OrderPromotion;
+import com.mall.entity.goods.Review;
+import com.mall.entity.user.UserCoupon;
+import com.mall.entity.order.Cart;
 import com.mall.mapper.user.AddressMapper;
 import com.mall.mapper.order.CartMapper;
 import com.mall.mapper.goods.GoodsMapper;

@@ -1,6 +1,6 @@
 package com.mall.service.system;
 
-import com.mall.entity.SysAdmin;
+import com.mall.entity.system.SysAdmin;
 
 import java.util.List;
 

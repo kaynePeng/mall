@@ -1,8 +1,8 @@
 package com.mall.service.auth;
 
-import com.mall.dto.AdminLoginReq;
-import com.mall.dto.AdminLoginResp;
-import com.mall.dto.AdminProfileVO;
+import com.mall.dto.system.AdminLoginReq;
+import com.mall.dto.system.AdminLoginResp;
+import com.mall.dto.system.AdminProfileVO;
 import jakarta.servlet.http.HttpServletRequest;
 
 /**

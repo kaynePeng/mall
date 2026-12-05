@@ -1,6 +1,6 @@
 package com.mall.service.member;
 
-import com.mall.dto.MemberLevelVO;
+import com.mall.dto.user.MemberLevelVO;
 
 public interface MemberLevelService {
 

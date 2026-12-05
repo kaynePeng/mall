@@ -1,7 +1,7 @@
 package com.mall.audit;
 
 import lombok.RequiredArgsConstructor;
-import com.mall.entity.SysLoginLog;
+import com.mall.entity.system.SysLoginLog;
 import com.mall.mapper.system.SysLoginLogMapper;
 import jakarta.servlet.http.HttpServletRequest;
 import org.slf4j.Logger;

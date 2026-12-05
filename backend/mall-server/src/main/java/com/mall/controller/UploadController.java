@@ -3,7 +3,7 @@ package com.mall.controller;
 import com.mall.common.BusinessException;
 import com.mall.common.ErrorCode;
 import com.mall.common.Result;
-import com.mall.dto.UploadVO;
+import com.mall.dto.storage.UploadVO;
 import com.mall.service.storage.MinioStorageService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;

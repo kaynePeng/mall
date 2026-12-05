@@ -2,7 +2,7 @@ package com.mall.mapper.system;
 
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
 import com.mall.common.KeyCountVO;
-import com.mall.entity.SysLoginLog;
+import com.mall.entity.system.SysLoginLog;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
 

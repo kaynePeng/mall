@@ -1,8 +1,8 @@
 package com.mall.service.review;
 
 import com.mall.common.PageResult;
-import com.mall.dto.AdminReviewReplyReq;
-import com.mall.dto.AdminReviewVO;
+import com.mall.dto.goods.AdminReviewReplyReq;
+import com.mall.dto.goods.AdminReviewVO;
 
 public interface AdminReviewService {
 

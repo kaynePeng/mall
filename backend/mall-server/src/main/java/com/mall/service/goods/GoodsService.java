@@ -1,11 +1,11 @@
 package com.mall.service.goods;
 
 import com.mall.common.PageResult;
-import com.mall.dto.BannerVO;
-import com.mall.dto.CategoryVO;
-import com.mall.dto.GoodsDetailVO;
-import com.mall.dto.GoodsVO;
-import com.mall.entity.Goods;
+import com.mall.dto.goods.BannerVO;
+import com.mall.dto.goods.CategoryVO;
+import com.mall.dto.goods.GoodsDetailVO;
+import com.mall.dto.goods.GoodsVO;
+import com.mall.entity.goods.Goods;
 
 import java.util.List;
 

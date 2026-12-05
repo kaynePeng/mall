@@ -2,9 +2,9 @@ package com.mall.controller;
 
 import lombok.RequiredArgsConstructor;
 import com.mall.common.Result;
-import com.mall.dto.SysRoleMenuReq;
-import com.mall.dto.SysRoleReq;
-import com.mall.dto.SysRoleVO;
+import com.mall.dto.system.SysRoleMenuReq;
+import com.mall.dto.system.SysRoleReq;
+import com.mall.dto.system.SysRoleVO;
 import com.mall.service.system.SysRoleService;
 import com.mall.security.RequirePerm;
 import io.swagger.v3.oas.annotations.Operation;

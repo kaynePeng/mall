@@ -1,9 +1,9 @@
 package com.mall.service.order;
 
 import com.mall.common.PageResult;
-import com.mall.dto.AdminOrderRemarkReq;
-import com.mall.dto.AdminOrderVO;
-import com.mall.dto.AdminShipReq;
+import com.mall.dto.order.AdminOrderRemarkReq;
+import com.mall.dto.order.AdminOrderVO;
+import com.mall.dto.order.AdminShipReq;
 
 import java.time.LocalDate;
 

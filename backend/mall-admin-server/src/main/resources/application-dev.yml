@@ -37,3 +37,5 @@ app:
     secret-key: ${MINIO_SECRET_KEY:Admin@123456}
     bucket: ${MINIO_BUCKET:mall}
     public-base-url: ${MINIO_PUBLIC_BASE_URL:}
+    # 与 mall-server 同一只桶：两边都启动时以最后启动的设置为准，必须保持一致
+    public-read: ${MINIO_PUBLIC_READ:true}

@@ -74,3 +74,6 @@ app:
     bucket: ${MINIO_BUCKET:mall}
     # 为空时用 endpoint/bucket；小程序真机要用局域网 IP 或域名覆盖
     public-base-url: ${MINIO_PUBLIC_BASE_URL:}
+    # true=桶匿名可读，客户端直连 MinIO（本地/演示）；
+    # false=桶私有，素材走 /api/file/** 代理读，此时 public-base-url 要指向代理基址
+    public-read: ${MINIO_PUBLIC_READ:true}

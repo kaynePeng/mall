@@ -108,6 +108,18 @@ public class AuditFlusher implements SmartLifecycle {
         return queue.size();
     }
 
+    /** 周期汇总：队列是否打满、有没有持续失败，是判断要不要加容量/查库的第一个信号 */
+    public void summary() {
+        int backlog = queue.size();
+        long failed = failedCount.get();
+        if (backlog > queueCapacity / 2 || failed > 0) {
+            log.warn("审计写库状态：积压 {}/{} 条 / 累计写入 {} 条 / 失败 {} 条",
+                    backlog, queueCapacity, writtenCount.get(), failed);
+        } else {
+            log.info("审计写库状态：积压 {}/{} 条 / 累计写入 {} 条", backlog, queueCapacity, writtenCount.get());
+        }
+    }
+
     /* ==================== 生命周期 ==================== */
 
     @Override

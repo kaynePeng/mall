@@ -34,6 +34,8 @@ x-backend-env: &backend-env
   REDIS_PORT: "6379"
   # 浏览器看到的素材地址：直接指向 MinIO API；H5 也提供了 /minio/ 同源反代，不想暴露 9000 时改用它
   MINIO_PUBLIC_BASE_URL: ${MINIO_PUBLIC_BASE_URL:-http://localhost:9000/mall}
+  # true 桶匿名可读；改 false 后桶转私有，素材基址要改成 http://localhost:8080/api/file
+  MINIO_PUBLIC_READ: ${MINIO_PUBLIC_READ:-true}
   WX_ENABLED: "false"
 
 services:

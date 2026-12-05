@@ -1,0 +1,68 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<!--
+  登录日志看板统计。6 条聚合查询都带 GROUP BY / IFNULL / 可选 platform 条件，
+  写在注解里拼接难读也难改，统一放这里。
+  platform 传 null 表示两端（admin / mall）合计。
+-->
+<mapper namespace="com.mall.mapper.system.SysLoginLogMapper">
+
+    <sql id="platformFilter">
+        <if test="platform != null">AND platform = #{platform}</if>
+    </sql>
+
+    <select id="countByDay" resultType="com.mall.common.KeyCountVO">
+        SELECT DATE_FORMAT(login_time, '%m-%d') AS k, COUNT(*) AS v
+        FROM sys_login_logs
+        WHERE login_time &gt;= #{start} AND result = #{result}
+        <include refid="platformFilter"/>
+        GROUP BY k
+        ORDER BY k
+    </select>
+
+    <select id="countByHour" resultType="com.mall.common.KeyCountVO">
+        SELECT DATE_FORMAT(login_time, '%H') AS k, COUNT(*) AS v
+        FROM sys_login_logs
+        WHERE login_time &gt;= #{start}
+        <include refid="platformFilter"/>
+        GROUP BY k
+        ORDER BY k
+    </select>
+
+    <select id="countDistinctUsers" resultType="long">
+        SELECT COUNT(DISTINCT username)
+        FROM sys_login_logs
+        WHERE login_time &gt;= #{start} AND result = '成功'
+        <include refid="platformFilter"/>
+    </select>
+
+    <select id="countTopUsers" resultType="com.mall.common.KeyCountVO">
+        SELECT IFNULL(NULLIF(real_name, ''), username) AS k, COUNT(*) AS v
+        FROM sys_login_logs
+        WHERE login_time &gt;= #{start} AND result = '成功' AND username IS NOT NULL
+        <include refid="platformFilter"/>
+        GROUP BY k
+        ORDER BY v DESC
+        LIMIT #{limit}
+    </select>
+
+    <select id="countTopLocations" resultType="com.mall.common.KeyCountVO">
+        SELECT IFNULL(NULLIF(location, ''), '未知') AS k, COUNT(*) AS v
+        FROM sys_login_logs
+        WHERE login_time &gt;= #{start} AND result = '成功'
+        <include refid="platformFilter"/>
+        GROUP BY k
+        ORDER BY v DESC
+        LIMIT #{limit}
+    </select>
+
+    <select id="countFailReasons" resultType="com.mall.common.KeyCountVO">
+        SELECT IFNULL(NULLIF(message, ''), '未知') AS k, COUNT(*) AS v
+        FROM sys_login_logs
+        WHERE login_time &gt;= #{start} AND result = '失败'
+        <include refid="platformFilter"/>
+        GROUP BY k
+        ORDER BY v DESC
+        LIMIT #{limit}
+    </select>
+</mapper>

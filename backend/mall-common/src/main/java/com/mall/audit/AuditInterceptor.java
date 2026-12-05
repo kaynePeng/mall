@@ -3,7 +3,7 @@ package com.mall.audit;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.mall.entity.SysOperateAudit;
-import com.mall.mapper.SysOperateAuditMapper;
+import com.mall.mapper.system.SysOperateAuditMapper;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import org.slf4j.Logger;

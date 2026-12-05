@@ -10,10 +10,10 @@ import com.mall.entity.AfterSale;
 import com.mall.entity.Goods;
 import com.mall.entity.Order;
 import com.mall.entity.User;
-import com.mall.mapper.AfterSaleMapper;
-import com.mall.mapper.GoodsMapper;
-import com.mall.mapper.OrderMapper;
-import com.mall.mapper.UserMapper;
+import com.mall.mapper.order.AfterSaleMapper;
+import com.mall.mapper.goods.GoodsMapper;
+import com.mall.mapper.order.OrderMapper;
+import com.mall.mapper.user.UserMapper;
 import com.mall.service.dashboard.AdminDashboardService;
 import org.springframework.stereotype.Service;
 

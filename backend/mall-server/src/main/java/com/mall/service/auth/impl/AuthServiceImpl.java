@@ -7,7 +7,7 @@ import com.mall.common.ErrorCode;
 import com.mall.config.WxProperties;
 import com.mall.dto.LoginResp;
 import com.mall.entity.User;
-import com.mall.mapper.UserMapper;
+import com.mall.mapper.user.UserMapper;
 import com.mall.security.JwtUtil;
 import com.mall.wechat.WxClient;
 import com.mall.service.auth.AuthService;

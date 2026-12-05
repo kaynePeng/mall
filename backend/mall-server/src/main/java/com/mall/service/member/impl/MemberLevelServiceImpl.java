@@ -3,7 +3,7 @@ package com.mall.service.member.impl;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.mall.dto.MemberLevelVO;
 import com.mall.entity.MemberAccount;
-import com.mall.mapper.MemberAccountMapper;
+import com.mall.mapper.user.MemberAccountMapper;
 import com.mall.service.member.MemberLevelService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;

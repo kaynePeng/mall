@@ -6,7 +6,7 @@ import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.mall.common.PageResult;
 import com.mall.dto.SysOperateAuditVO;
 import com.mall.entity.SysOperateAudit;
-import com.mall.mapper.SysOperateAuditMapper;
+import com.mall.mapper.system.SysOperateAuditMapper;
 import com.mall.service.audit.AuditService;
 import org.springframework.beans.BeanUtils;
 import org.springframework.stereotype.Service;

@@ -10,9 +10,9 @@ import com.mall.dto.CartUpdateReq;
 import com.mall.entity.Cart;
 import com.mall.entity.Goods;
 import com.mall.entity.GoodsSku;
-import com.mall.mapper.CartMapper;
-import com.mall.mapper.GoodsMapper;
-import com.mall.mapper.GoodsSkuMapper;
+import com.mall.mapper.order.CartMapper;
+import com.mall.mapper.goods.GoodsMapper;
+import com.mall.mapper.goods.GoodsSkuMapper;
 import com.mall.service.cart.CartService;
 import org.springframework.stereotype.Service;
 

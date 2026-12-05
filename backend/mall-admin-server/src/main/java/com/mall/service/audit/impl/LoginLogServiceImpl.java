@@ -11,7 +11,7 @@ import com.mall.dto.LoginLogFailVO;
 import com.mall.dto.LoginLogOverviewVO;
 import com.mall.dto.SysLoginLogVO;
 import com.mall.entity.SysLoginLog;
-import com.mall.mapper.SysLoginLogMapper;
+import com.mall.mapper.system.SysLoginLogMapper;
 import com.mall.service.audit.LoginLogService;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.beans.BeanUtils;

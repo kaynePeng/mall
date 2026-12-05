@@ -2,7 +2,7 @@ package com.mall.audit;
 
 import lombok.RequiredArgsConstructor;
 import com.mall.entity.User;
-import com.mall.mapper.UserMapper;
+import com.mall.mapper.user.UserMapper;
 import com.mall.security.UserContext;
 import org.springframework.stereotype.Component;
 

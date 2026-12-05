@@ -16,11 +16,11 @@ import com.mall.entity.Category;
 import com.mall.entity.Goods;
 import com.mall.entity.GoodsImage;
 import com.mall.entity.GoodsSku;
-import com.mall.mapper.BannerMapper;
-import com.mall.mapper.CategoryMapper;
-import com.mall.mapper.GoodsImageMapper;
-import com.mall.mapper.GoodsMapper;
-import com.mall.mapper.GoodsSkuMapper;
+import com.mall.mapper.goods.BannerMapper;
+import com.mall.mapper.goods.CategoryMapper;
+import com.mall.mapper.goods.GoodsImageMapper;
+import com.mall.mapper.goods.GoodsMapper;
+import com.mall.mapper.goods.GoodsSkuMapper;
 import com.mall.service.goods.GoodsService;
 import org.springframework.stereotype.Service;
 

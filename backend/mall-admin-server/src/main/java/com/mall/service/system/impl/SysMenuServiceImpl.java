@@ -7,7 +7,7 @@ import com.mall.common.ErrorCode;
 import com.mall.dto.AdminMenuReq;
 import com.mall.dto.AdminMenuVO;
 import com.mall.entity.SysMenu;
-import com.mall.mapper.SysMenuMapper;
+import com.mall.mapper.system.SysMenuMapper;
 import com.mall.service.system.AdminUserInfoService;
 import com.mall.service.system.SysMenuService;
 import org.springframework.stereotype.Service;

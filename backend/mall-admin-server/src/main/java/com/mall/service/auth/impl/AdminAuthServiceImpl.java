@@ -7,7 +7,7 @@ import com.mall.dto.AdminLoginReq;
 import com.mall.dto.AdminLoginResp;
 import com.mall.dto.AdminProfileVO;
 import com.mall.entity.SysAdmin;
-import com.mall.mapper.SysAdminMapper;
+import com.mall.mapper.system.SysAdminMapper;
 import com.mall.security.AdminJwtUtil;
 import com.mall.security.AdminUserContext;
 import com.mall.service.audit.LoginLogService;

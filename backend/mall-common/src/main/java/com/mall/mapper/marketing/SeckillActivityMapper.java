@@ -1,4 +1,4 @@
-package com.mall.mapper;
+package com.mall.mapper.marketing;
 
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
 import com.mall.entity.SeckillActivity;

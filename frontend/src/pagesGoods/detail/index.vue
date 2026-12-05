@@ -78,10 +78,16 @@ onShareTimeline(() => ({
 function buildCartItem() {
   if (!detail.value) return null
   const sku = currentSku.value
+  // 未登录时这行要直接落本地车，所以把展示字段一并带上
   return {
     goodsId: detail.value.id,
     skuId: sku?.id,
-    quantity: quantity.value
+    quantity: quantity.value,
+    name: detail.value.name,
+    cover: detail.value.cover,
+    spec: sku?.spec,
+    price: sku?.price ?? detail.value.price,
+    stock: sku?.stock
   }
 }
 
@@ -101,7 +107,8 @@ function changeQuantity(delta: number) {
 async function confirmSheet() {
   const item = buildCartItem()
   if (!item) return
-  if (!getToken()) {
+  // 加购允许未登录（存本地，登录后合并）；立即购买必须登录
+  if (!getToken() && sheetMode.value !== 'cart') {
     uni.navigateTo({ url: '/pagesUser/login/index' })
     return
   }

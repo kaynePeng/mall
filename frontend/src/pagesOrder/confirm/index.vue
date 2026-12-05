@@ -176,6 +176,11 @@ async function submit() {
     submitting.value = false
   }
 
+  // 订单落库时后端已删掉服务端购物车行，这里同步摘掉本地这份，否则结算完购物车还在
+  if (!seckillId.value) {
+    cart.dropSettled(items.value.map((i) => ({ goodsId: i.goodsId, skuId: i.skuId })))
+  }
+
   // 订单已落库，支付失败也要进详情页，否则用户会重复点击再下一单
   try {
     await payOrder({ orderId: order.id, amount: order.payAmount })

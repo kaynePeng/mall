@@ -15,7 +15,8 @@ const couponCount = ref(0)
 
 onShow(async () => {
   if (!user.isLogin) {
-    cart.clear()
+    // 未登录时购物车存在本地，登录后由 user store 合并到服务端
+    cart.loadLocal()
     couponCount.value = 0
     return
   }

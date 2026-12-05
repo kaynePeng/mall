@@ -3,6 +3,7 @@ import { defineStore } from 'pinia'
 import { platform } from '@/platform'
 import { clearToken, getCachedUser, getToken, setCachedUser, setToken } from '@/utils/auth'
 import { getProfile } from '@/api/user'
+import { useCartStore } from '@/stores/cart'
 import type { UserProfile } from '@/api/types'
 
 export const useUserStore = defineStore('user', () => {
@@ -23,12 +24,19 @@ export const useUserStore = defineStore('user', () => {
     token.value = res.token
     setToken(res.token)
     await fetchProfile()
+    await mergeGuestCart()
   }
 
   async function loginWithToken(nextToken: string) {
     token.value = nextToken
     setToken(nextToken)
     await fetchProfile()
+    await mergeGuestCart()
+  }
+
+  /** 登录后把未登录期间的本地购物车并进服务端 */
+  async function mergeGuestCart() {
+    await useCartStore().mergeLocal().catch(() => void 0)
   }
 
   async function fetchProfile() {

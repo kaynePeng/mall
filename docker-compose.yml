@@ -1,4 +1,4 @@
-# 康康集市 · 一键部署（MySQL + MinIO + 两个后端 + H5 + 运营后台）
+# 康康集市 · 一键部署（MySQL + MinIO + Redis + 两个后端 + H5 + 运营后台）
 #
 #   docker compose up -d --build
 #
@@ -7,6 +7,7 @@
 #   MinIO 控制台   http://localhost:9001    admin / Admin@123456
 #   后端 API       8080 / 8081
 #   MySQL          127.0.0.1:3306
+#   Redis          127.0.0.1:6379（定时任务互斥锁）
 #
 # 对外端口默认与容器内一致；本机已被占用时在 .env 里覆盖，变量清单见 .env.example。
 # 这是演示/联调栈：dev profile 会开放 /api/auth/login/dev 与固定验证码，别直接当生产用。
@@ -28,6 +29,9 @@ x-backend-env: &backend-env
   MINIO_ACCESS_KEY: ${MINIO_ACCESS_KEY:-admin}
   MINIO_SECRET_KEY: ${MINIO_SECRET_KEY:-Admin@123456}
   MINIO_BUCKET: mall
+  # 定时任务互斥锁用的 Redis；连不上时任务退回单实例执行
+  REDIS_HOST: redis
+  REDIS_PORT: "6379"
   # 浏览器看到的素材地址：直接指向 MinIO API；H5 也提供了 /minio/ 同源反代，不想暴露 9000 时改用它
   MINIO_PUBLIC_BASE_URL: ${MINIO_PUBLIC_BASE_URL:-http://localhost:9000/mall}
   WX_ENABLED: "false"
@@ -72,6 +76,19 @@ services:
       - minio-data:/data
     restart: unless-stopped
 
+  redis:
+    # 只放定时任务互斥锁与后续验证码缓存，本机联调可不启（后端会退回单实例执行）
+    image: ${REDIS_IMAGE:-redis:7-alpine}
+    container_name: mall-redis
+    command: ["redis-server", "--appendonly", "yes"]
+    environment:
+      TZ: Asia/Shanghai
+    ports:
+      - "${REDIS_HOST_PORT:-6379}:6379"
+    volumes:
+      - redis-data:/data
+    restart: unless-stopped
+
   mall-server:
     build:
       context: ./backend
@@ -84,6 +101,8 @@ services:
       mysql:
         condition: service_healthy
       minio:
+        condition: service_started
+      redis:
         condition: service_started
     ports:
       - "${MALL_SERVER_PORT:-8080}:8080"
@@ -138,3 +157,4 @@ services:
 volumes:
   mysql-data:
   minio-data:
+  redis-data:

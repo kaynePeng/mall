@@ -27,6 +27,14 @@ spring:
     problemdetails:
       # 关掉 RFC 7807 输出，异常统一走 GlobalExceptionHandler 的 Result{code,message,data,traceId}
       enabled: false
+  data:
+    redis:
+      # 两个服务共用：管理端账号/角色缓存，商城端定时任务互斥锁；连不上时任务退回单实例执行
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
+      database: ${REDIS_DATABASE:0}
+      password: ${REDIS_PASSWORD:}
+      timeout: 2s
 
 mybatis-plus:
   configuration:

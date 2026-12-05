@@ -2,10 +2,12 @@ package com.mall.mapper.system;
 
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
 import com.mall.entity.SysAdminRole;
-import org.apache.ibatis.annotations.Delete;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
 
+/**
+ * 账号与角色关系。物理删除 SQL 在 resources/mapper/system/SysAdminRoleMapper.xml。
+ */
 @Mapper
 public interface SysAdminRoleMapper extends BaseMapper<SysAdminRole> {
 
@@ -14,6 +16,5 @@ public interface SysAdminRoleMapper extends BaseMapper<SysAdminRole> {
      * 关系表不能用逻辑删除：uk_admin_role(admin_id, role_id) 不含 deleted，
      * 逻辑删除后重新授权同一角色会撞唯一键。
      */
-    @Delete("DELETE FROM sys_admin_roles WHERE admin_id = #{adminId}")
     int deleteByAdminId(@Param("adminId") Long adminId);
 }

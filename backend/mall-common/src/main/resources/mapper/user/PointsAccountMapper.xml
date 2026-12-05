@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<!-- 积分账户：加减都用原子 UPDATE，余额不足时 UPDATE 影响 0 行由调用方回滚 -->
+<mapper namespace="com.mall.mapper.user.PointsAccountMapper">
+
+    <!-- 首次赠送积分前确保账户存在 -->
+    <insert id="ensureAccount">
+        INSERT IGNORE INTO points_accounts (user_id, points, create_time, update_time, deleted)
+        VALUES (#{userId}, 0, NOW(), NOW(), 0)
+    </insert>
+
+    <!-- 抵扣积分：余额不足返回 0，由调用方回滚订单 -->
+    <update id="deduct">
+        UPDATE points_accounts
+        SET points = points - #{points}, update_time = NOW()
+        WHERE user_id = #{userId} AND deleted = 0 AND points &gt;= #{points}
+    </update>
+
+    <update id="add">
+        UPDATE points_accounts
+        SET points = points + #{points}, update_time = NOW()
+        WHERE user_id = #{userId} AND deleted = 0
+    </update>
+</mapper>

@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<!-- 秒杀活动库存：时间/状态/库存都在同一条 UPDATE 里复核，防止先查后改被并发穿透 -->
+<mapper namespace="com.mall.mapper.marketing.SeckillActivityMapper">
+
+    <!-- 扣活动库存并累计已抢。时间用 Java 传入，不用 DB 的 NOW()，避免 MySQL 容器 UTC 与业务东八区错位 -->
+    <update id="deductStock">
+        UPDATE seckill_activities
+        SET stock = stock - #{qty}, sold = sold + #{qty}, update_time = NOW()
+        WHERE id = #{id} AND deleted = 0 AND status = 1 AND stock &gt;= #{qty}
+          AND start_time &lt;= #{now} AND end_time &gt;= #{now}
+    </update>
+
+    <!-- 关单回补活动库存与已抢数量 -->
+    <update id="restoreStock">
+        UPDATE seckill_activities
+        SET stock = stock + #{qty}, sold = GREATEST(sold - #{qty}, 0), update_time = NOW()
+        WHERE id = #{id} AND deleted = 0
+    </update>
+</mapper>

@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<!-- 会员账户：成长值增长是原子 SQL，避免并发支付各算各的 -->
+<mapper namespace="com.mall.mapper.user.MemberAccountMapper">
+
+    <insert id="ensureAccount">
+        INSERT IGNORE INTO member_accounts (user_id, level, growth_value, create_time, update_time, deleted)
+        VALUES (#{userId}, 1, 0, NOW(), NOW(), 0)
+    </insert>
+
+    <update id="addGrowth">
+        UPDATE member_accounts
+        SET growth_value = growth_value + #{growth}, update_time = NOW()
+        WHERE user_id = #{userId} AND deleted = 0
+    </update>
+
+    <update id="updateLevel">
+        UPDATE member_accounts
+        SET level = #{level}, update_time = NOW()
+        WHERE user_id = #{userId} AND deleted = 0
+    </update>
+</mapper>

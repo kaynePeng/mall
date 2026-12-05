@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<!-- 账号与角色关系 -->
+<mapper namespace="com.mall.mapper.system.SysAdminRoleMapper">
+
+    <!--
+      物理删除某账号的全部角色关系。
+      关系表不能用逻辑删除：uk_admin_role(admin_id, role_id) 不含 deleted，
+      逻辑删除后重新授权同一角色会撞唯一键。
+    -->
+    <delete id="deleteByAdminId">
+        DELETE FROM sys_admin_roles WHERE admin_id = #{adminId}
+    </delete>
+</mapper>

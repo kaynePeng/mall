@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<!-- 角色与菜单授权关系 -->
+<mapper namespace="com.mall.mapper.system.SysRoleMenuMapper">
+
+    <!--
+      物理删除某角色的全部菜单授权。
+      关系表不能用逻辑删除：uk_role_menu(role_id, menu_id) 不含 deleted，
+      收回后再授权同一菜单会撞唯一键。
+    -->
+    <delete id="deleteByRoleId">
+        DELETE FROM sys_role_menus WHERE role_id = #{roleId}
+    </delete>
+</mapper>

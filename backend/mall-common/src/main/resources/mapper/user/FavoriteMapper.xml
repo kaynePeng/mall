@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<!-- 商品收藏 -->
+<mapper namespace="com.mall.mapper.user.FavoriteMapper">
+
+    <!-- 收藏幂等：已存在或曾被逻辑删除时恢复为未删除，避免唯一键冲突 -->
+    <insert id="revive">
+        INSERT INTO favorites (user_id, goods_id, deleted, create_time, update_time)
+        VALUES (#{userId}, #{goodsId}, 0, NOW(), NOW())
+        ON DUPLICATE KEY UPDATE deleted = 0, update_time = NOW()
+    </insert>
+</mapper>

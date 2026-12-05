@@ -1,7 +1,8 @@
 package com.mall.common.enums;
 
 /**
- * 售后单状态：pending 待审核 → approved / rejected；approved 收货后 returned；登记退款后 refunded。
+ * 售后单状态：pending 待审核 → approved / rejected；approved 收货后 returned；
+ * 退款类登记退款后 refunded，换货类发出后 exchanged。
  */
 public enum AfterSaleStatus {
 
@@ -9,7 +10,8 @@ public enum AfterSaleStatus {
     APPROVED("approved", "审核通过"),
     REJECTED("rejected", "审核拒绝"),
     RETURNED("returned", "已退货"),
-    REFUNDED("refunded", "已退款");
+    REFUNDED("refunded", "已退款"),
+    EXCHANGED("exchanged", "已换货发出");
 
     private final String code;
     private final String desc;

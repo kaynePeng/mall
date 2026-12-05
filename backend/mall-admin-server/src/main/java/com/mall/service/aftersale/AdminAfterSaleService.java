@@ -16,4 +16,7 @@ public interface AdminAfterSaleService {
     void receive(Long id, String remark);
 
     void refund(Long id, String remark);
+
+    /** 换货发出：收到原商品后按同规格补发，扣同 SKU 库存并记新物流 */
+    void exchangeShip(Long id, String company, String trackingNo, String remark);
 }

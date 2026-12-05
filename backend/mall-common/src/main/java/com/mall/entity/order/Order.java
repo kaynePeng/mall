@@ -31,7 +31,9 @@ public class Order {
     private Integer totalAmount;
     @Schema(description = "优惠金额（分）")
     private Integer discountAmount;
-    @Schema(description = "应付金额（分）")
+    @Schema(description = "运费（分），满额免邮时为 0")
+    private Integer freightAmount;
+    @Schema(description = "应付金额（分），含运费")
     private Integer payAmount;
     @Schema(description = "已退款金额（分），累计到等于应付即整单退完")
     private Integer refundedAmount;

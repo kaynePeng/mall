@@ -4,6 +4,7 @@ import lombok.RequiredArgsConstructor;
 import com.mall.common.PageResult;
 import com.mall.common.Result;
 import com.mall.dto.order.AdminAfterSaleAuditReq;
+import com.mall.dto.order.AdminAfterSaleShipReq;
 import com.mall.dto.order.AdminAfterSaleVO;
 import com.mall.security.RequirePerm;
 import com.mall.service.aftersale.AdminAfterSaleService;
@@ -62,6 +63,13 @@ public class AdminAfterSaleController {
     @PostMapping("/{id}/receive")
     public Result<Void> receive(@PathVariable Long id, @Valid @RequestBody(required = false) AdminAfterSaleAuditReq req) {
         adminAfterSaleService.receive(id, req == null ? null : req.getRemark());
+        return Result.ok();
+    }
+
+    @Operation(summary = "换货发货")
+    @PostMapping("/{id}/exchange-ship")
+    public Result<Void> exchangeShip(@PathVariable Long id, @Valid @RequestBody AdminAfterSaleShipReq req) {
+        adminAfterSaleService.exchangeShip(id, req.getCompany(), req.getTrackingNo(), req.getRemark());
         return Result.ok();
     }
 

@@ -122,6 +122,8 @@ export interface Order {
   items: OrderItem[]
   totalAmount: number
   discountAmount?: number
+  /** 运费（分），满额免邮时为 0 */
+  freightAmount?: number
   pointsUsed?: number
   pointsDiscount?: number
   seckillId?: string

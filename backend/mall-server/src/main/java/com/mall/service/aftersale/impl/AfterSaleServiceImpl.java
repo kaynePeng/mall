@@ -62,6 +62,16 @@ public class AfterSaleServiceImpl implements AfterSaleService {
                 && !(List.of(OrderStatus.SHIPPED.getCode(), OrderStatus.COMPLETED.getCode()).contains(order.getStatus()))) {
             throw new BusinessException(ErrorCode.AFTER_SALE_NOT_ALLOWED, "未发货订单不支持退货退款");
         }
+        boolean exchange = "exchange".equals(req.getType());
+        if (exchange) {
+            // 换货要先把原商品寄回，必须指定商品行，且订单已发货
+            if (req.getOrderItemId() == null) {
+                throw new BusinessException(ErrorCode.AFTER_SALE_NOT_ALLOWED, "换货需指定商品");
+            }
+            if (!(List.of(OrderStatus.SHIPPED.getCode(), OrderStatus.COMPLETED.getCode()).contains(order.getStatus()))) {
+                throw new BusinessException(ErrorCode.AFTER_SALE_NOT_ALLOWED, "未发货订单不支持换货");
+            }
+        }
         OrderItem item = null;
         int amount;
         if (req.getOrderItemId() != null) {
@@ -80,7 +90,8 @@ public class AfterSaleServiceImpl implements AfterSaleService {
             if (itemActive != null && itemActive > 0) {
                 throw new BusinessException(ErrorCode.AFTER_SALE_EXISTS, "该商品正在售后中");
             }
-            amount = linePay - lineRefunded;
+            // 换货不涉及退款，金额记 0；退款类取该行实付减已退
+            amount = exchange ? 0 : linePay - lineRefunded;
         } else {
             // 整单售后只在没退过款时可用，部分退过的单要求按商品申请
             int refunded = order.getRefundedAmount() == null ? 0 : order.getRefundedAmount();
@@ -155,6 +166,9 @@ public class AfterSaleServiceImpl implements AfterSaleService {
         vo.setImages(afterSale.getImages());
         vo.setAmount(afterSale.getAmount());
         vo.setStatus(afterSale.getStatus());
+        vo.setExchangeCompany(afterSale.getExchangeCompany());
+        vo.setExchangeTrackingNo(afterSale.getExchangeTrackingNo());
+        vo.setExchangeShipTime(afterSale.getExchangeShipTime());
         vo.setAuditRemark(afterSale.getAuditRemark());
         vo.setAuditTime(afterSale.getAuditTime());
         vo.setReturnTime(afterSale.getReturnTime());

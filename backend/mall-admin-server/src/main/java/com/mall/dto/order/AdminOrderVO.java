@@ -28,7 +28,10 @@ public class AdminOrderVO {
     @Schema(description = "优惠金额（分）")
     private Integer discountAmount;
 
-    @Schema(description = "实付金额（分）")
+    @Schema(description = "运费（分）")
+    private Integer freightAmount;
+
+    @Schema(description = "实付金额（分，含运费）")
     private Integer payAmount;
 
     @Schema(description = "已退款金额（分）")

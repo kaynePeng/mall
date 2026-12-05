@@ -12,16 +12,21 @@ export interface AfterSale {
   itemName?: string
   itemSpec?: string
   itemQuantity?: number
-  type: 'refund_only' | 'return_refund'
+  type: 'refund_only' | 'return_refund' | 'exchange'
   reason: string
   description?: string
+  /** 凭证图 URL，逗号分隔 */
   images?: string
   amount: number
-  status: 'pending' | 'approved' | 'rejected' | 'returned' | 'refunded'
+  status: 'pending' | 'approved' | 'rejected' | 'returned' | 'refunded' | 'exchanged'
   auditRemark?: string
   auditTime?: string
   returnTime?: string
   refundTime?: string
+  /** 换货物流 */
+  exchangeCompany?: string
+  exchangeTrackingNo?: string
+  exchangeShipTime?: string
   createTime: string
 }
 
@@ -29,9 +34,11 @@ export interface AfterSaleApplyPayload {
   orderId: string
   /** 选中商品行时只退该行，不传表示整单售后 */
   orderItemId?: string
-  type: 'refund_only' | 'return_refund'
+  type: 'refund_only' | 'return_refund' | 'exchange'
   reason: string
   description?: string
+  /** 凭证图 URL，逗号分隔，最多 6 张 */
+  images?: string
 }
 
 export function applyAfterSale(payload: AfterSaleApplyPayload) {

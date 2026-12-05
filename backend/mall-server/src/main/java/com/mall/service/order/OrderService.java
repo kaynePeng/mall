@@ -1,6 +1,7 @@
 package com.mall.service.order;
 
 import com.mall.common.PageResult;
+import com.mall.dto.order.FreightRuleVO;
 import com.mall.dto.order.OrderCreateReq;
 import com.mall.dto.order.OrderVO;
 
@@ -14,6 +15,9 @@ public interface OrderService {
     PageResult<OrderVO> page(Long userId, String status, int page, int pageSize);
 
     OrderVO detail(Long userId, Long id);
+
+    /** 运费规则：前端结算页按商品金额预估运费，实收金额仍由下单接口计算。 */
+    FreightRuleVO freightRule();
 
     void cancel(Long userId, Long id);
 

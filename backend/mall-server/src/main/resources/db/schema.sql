@@ -219,7 +219,8 @@ CREATE TABLE IF NOT EXISTS orders (
     status          VARCHAR(16)  NOT NULL DEFAULT 'unpaid' COMMENT '状态：unpaid 待付款 paid 已付款 shipped 已发货 completed 已完成 closed 已关闭',
     total_amount    INT          NOT NULL COMMENT '商品总额（分）',
     discount_amount INT          NOT NULL DEFAULT 0 COMMENT '优惠金额（分）',
-    pay_amount      INT          NOT NULL COMMENT '应付金额（分）',
+    freight_amount  INT          NOT NULL DEFAULT 0 COMMENT '运费（分），满额免邮时为 0',
+    pay_amount      INT          NOT NULL COMMENT '应付金额（分），含运费',
     refunded_amount INT          NOT NULL DEFAULT 0 COMMENT '已退款金额（分），累计到等于应付即整单退完',
     receiver_name   VARCHAR(32)  DEFAULT NULL COMMENT '收货人',
     receiver_phone  VARCHAR(20)  DEFAULT NULL COMMENT '收货电话',
@@ -254,6 +255,16 @@ PREPARE orders_completed_at_stmt FROM @orders_completed_at_ddl;
 EXECUTE orders_completed_at_stmt;
 DEALLOCATE PREPARE orders_completed_at_stmt;
 
+-- 老库补列：订单运费（满额免邮后的实收运费）
+SET @orders_freight_ddl = IF(
+    (SELECT COUNT(*) FROM information_schema.COLUMNS
+     WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'orders' AND COLUMN_NAME = 'freight_amount') = 0,
+    'ALTER TABLE orders ADD COLUMN freight_amount INT NOT NULL DEFAULT 0 COMMENT ''运费（分），满额免邮时为 0'' AFTER discount_amount',
+    'SELECT 1');
+PREPARE orders_freight_stmt FROM @orders_freight_ddl;
+EXECUTE orders_freight_stmt;
+DEALLOCATE PREPARE orders_freight_stmt;
+
 -- 老库补列：订单累计已退金额（部分退款）
 SET @orders_refunded_ddl = IF(
     (SELECT COUNT(*) FROM information_schema.COLUMNS
@@ -271,12 +282,15 @@ CREATE TABLE IF NOT EXISTS after_sales (
     order_id        BIGINT       NOT NULL COMMENT '关联订单 id',
     order_item_id   BIGINT       DEFAULT NULL COMMENT '关联订单行 id（整单售后为空）',
     user_id         BIGINT       NOT NULL COMMENT '申请人用户 id',
-    type            VARCHAR(16)  NOT NULL COMMENT '类型：refund_only 仅退款 / return_refund 退货退款',
+    type            VARCHAR(16)  NOT NULL COMMENT '类型：refund_only 仅退款 / return_refund 退货退款 / exchange 换货',
     reason          VARCHAR(64)  NOT NULL COMMENT '申请原因编码',
     description     VARCHAR(500) DEFAULT NULL COMMENT '补充描述',
     images          VARCHAR(1000) DEFAULT NULL COMMENT '凭证图 URL，逗号分隔',
     amount          INT          NOT NULL COMMENT '申请退款金额（分）',
-    status          VARCHAR(16)  NOT NULL COMMENT '状态：pending 待审核 / approved 已通过 / rejected 已拒绝 / returned 已收到退货 / refunded 已退款',
+    status          VARCHAR(16)  NOT NULL COMMENT '状态：pending 待审核 / approved 已通过 / rejected 已拒绝 / returned 已收到退货 / refunded 已退款 / exchanged 已换货发出',
+    exchange_company VARCHAR(32) DEFAULT NULL COMMENT '换货物流公司',
+    exchange_tracking_no VARCHAR(64) DEFAULT NULL COMMENT '换货物流单号',
+    exchange_ship_time DATETIME DEFAULT NULL COMMENT '换货发出时间',
     audit_remark    VARCHAR(255) DEFAULT NULL COMMENT '审核备注',
     audit_time      DATETIME     DEFAULT NULL COMMENT '审核时间',
     return_time     DATETIME     DEFAULT NULL COMMENT '确认收到退货时间',
@@ -292,6 +306,34 @@ CREATE TABLE IF NOT EXISTS after_sales (
     KEY idx_user_id (user_id),
     KEY idx_status (status)
 ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COMMENT = '售后单';
+
+-- 老库补列：换货物流（换货类型发出时写入）
+SET @as_exchange_company_ddl = IF(
+    (SELECT COUNT(*) FROM information_schema.COLUMNS
+     WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'after_sales' AND COLUMN_NAME = 'exchange_company') = 0,
+    'ALTER TABLE after_sales ADD COLUMN exchange_company VARCHAR(32) DEFAULT NULL COMMENT ''换货物流公司'' AFTER status',
+    'SELECT 1');
+PREPARE as_exchange_company_stmt FROM @as_exchange_company_ddl;
+EXECUTE as_exchange_company_stmt;
+DEALLOCATE PREPARE as_exchange_company_stmt;
+
+SET @as_exchange_tracking_ddl = IF(
+    (SELECT COUNT(*) FROM information_schema.COLUMNS
+     WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'after_sales' AND COLUMN_NAME = 'exchange_tracking_no') = 0,
+    'ALTER TABLE after_sales ADD COLUMN exchange_tracking_no VARCHAR(64) DEFAULT NULL COMMENT ''换货物流单号'' AFTER exchange_company',
+    'SELECT 1');
+PREPARE as_exchange_tracking_stmt FROM @as_exchange_tracking_ddl;
+EXECUTE as_exchange_tracking_stmt;
+DEALLOCATE PREPARE as_exchange_tracking_stmt;
+
+SET @as_exchange_ship_time_ddl = IF(
+    (SELECT COUNT(*) FROM information_schema.COLUMNS
+     WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'after_sales' AND COLUMN_NAME = 'exchange_ship_time') = 0,
+    'ALTER TABLE after_sales ADD COLUMN exchange_ship_time DATETIME DEFAULT NULL COMMENT ''换货发出时间'' AFTER exchange_tracking_no',
+    'SELECT 1');
+PREPARE as_exchange_ship_time_stmt FROM @as_exchange_ship_time_ddl;
+EXECUTE as_exchange_ship_time_stmt;
+DEALLOCATE PREPARE as_exchange_ship_time_stmt;
 
 -- 商品收藏
 CREATE TABLE IF NOT EXISTS favorites (

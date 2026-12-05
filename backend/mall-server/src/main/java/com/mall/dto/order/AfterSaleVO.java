@@ -27,7 +27,7 @@ public class AfterSaleVO {
     private String orderNo;
     @Schema(description = "订单状态")
     private String orderStatus;
-    @Schema(description = "类型：refund_only/return_refund")
+    @Schema(description = "类型：refund_only/return_refund/exchange")
     private String type;
     @Schema(description = "原因编码")
     private String reason;
@@ -37,8 +37,14 @@ public class AfterSaleVO {
     private String images;
     @Schema(description = "退款金额（分）")
     private Integer amount;
-    @Schema(description = "状态：pending/approved/rejected/returned/refunded")
+    @Schema(description = "状态：pending/approved/rejected/returned/refunded/exchanged")
     private String status;
+    @Schema(description = "换货物流公司")
+    private String exchangeCompany;
+    @Schema(description = "换货物流单号")
+    private String exchangeTrackingNo;
+    @Schema(description = "换货发出时间")
+    private LocalDateTime exchangeShipTime;
     @Schema(description = "审核备注")
     private String auditRemark;
     @Schema(description = "审核时间")

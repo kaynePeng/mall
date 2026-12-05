@@ -29,6 +29,9 @@ public class OrderVO {
     @Schema(description = "优惠金额（分）")
     private Integer discountAmount;
 
+    @Schema(description = "运费（分）")
+    private Integer freightAmount;
+
     @Schema(description = "秒杀活动 id")
     private String seckillId;
 

@@ -158,6 +158,7 @@ public class AdminOrderServiceImpl implements AdminOrderService {
         vo.setStatus(order.getStatus());
         vo.setTotalAmount(order.getTotalAmount());
         vo.setDiscountAmount(order.getDiscountAmount());
+        vo.setFreightAmount(order.getFreightAmount());
         vo.setPayAmount(order.getPayAmount());
         vo.setRefundedAmount(order.getRefundedAmount());
         vo.setReceiverName(order.getReceiverName());

@@ -4,7 +4,7 @@ import { onLoad, onUnload } from '@dcloudio/uni-app'
 import PriceTag from '@/components/PriceTag.vue'
 import { useCartStore } from '@/stores/cart'
 import { useUserStore } from '@/stores/user'
-import { createOrder } from '@/api/order'
+import { createOrder, getFreightRule } from '@/api/order'
 import { payOrder, queryPayResult } from '@/api/pay'
 import { getAddressList, getCouponList, getUserAssets } from '@/api/user'
 import { getGoodsDetail } from '@/api/goods'
@@ -28,6 +28,8 @@ const assets = ref<UserAssets>({
 })
 const usePoints = ref(false)
 const seckillId = ref('')
+/** 运费规则来自后端配置，这里的运费只用于展示，实收由下单接口重算 */
+const freightRule = ref({ fee: 0, freeThreshold: 0 })
 
 const totalAmount = computed(() =>
   items.value.reduce((sum, item) => sum + item.price * item.quantity, 0)
@@ -50,7 +52,10 @@ const maxPointsDiscount = computed(() =>
   Math.min(assets.value.points, Math.floor(afterCoupon.value * 0.5))
 )
 const pointsDiscount = computed(() => (usePoints.value ? maxPointsDiscount.value : 0))
-const payAmount = computed(() => Math.max(0, afterCoupon.value - pointsDiscount.value))
+const freight = computed(() =>
+  totalAmount.value >= freightRule.value.freeThreshold ? 0 : freightRule.value.fee
+)
+const payAmount = computed(() => Math.max(0, afterCoupon.value - pointsDiscount.value) + freight.value)
 
 function couponReason(coupon: Coupon) {
   return `满 ${fenToYuan(coupon.threshold)} 元可用`
@@ -84,6 +89,7 @@ function onPointsToggle(event: Event) {
 
 onLoad(async (options) => {
   seckillId.value = String(options?.seckillId ?? '')
+  freightRule.value = await getFreightRule().catch(() => ({ fee: 0, freeThreshold: 0 }))
   if (user.isLogin) {
     await cart.load().catch(() => void 0)
   }
@@ -287,8 +293,8 @@ async function submit() {
         <text class="summary__discount">-¥{{ fenToYuan(pointsDiscount) }}</text>
       </view>
       <view class="summary__row">
-        <text>运费</text>
-        <text>¥0.00</text>
+        <text>运费{{ freight > 0 && freightRule.freeThreshold > 0 ? `（满 ${fenToYuan(freightRule.freeThreshold)} 元包邮）` : '' }}</text>
+        <text>{{ freight > 0 ? `¥${fenToYuan(freight)}` : '免运费' }}</text>
       </view>
       <view class="summary__row summary__row--total">
         <text>应付金额</text>

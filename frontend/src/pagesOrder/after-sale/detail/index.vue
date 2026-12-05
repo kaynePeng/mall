@@ -5,17 +5,32 @@ import { getAfterSaleDetail, type AfterSale } from '@/api/afterSale'
 
 const afterSale = ref<AfterSale | null>(null)
 
+const imageList = computed(() =>
+  (afterSale.value?.images || '').split(',').map((s) => s.trim()).filter(Boolean)
+)
+
+function preview(index: number) {
+  uni.previewImage({ urls: imageList.value, current: imageList.value[index] })
+}
+
 const statusText: Record<string, string> = {
   pending: '待商家审核',
-  approved: '商家已通过，待退货',
+  approved: '商家已通过，待寄回商品',
   rejected: '商家已拒绝',
-  returned: '商家已收到退货',
-  refunded: '已完成退款'
+  returned: '商家已收到商品',
+  refunded: '已完成退款',
+  exchanged: '换货已发出'
 }
 
 const typeText: Record<string, string> = {
   refund_only: '仅退款',
-  return_refund: '退货退款'
+  return_refund: '退货退款',
+  exchange: '换货'
+}
+
+function copyTracking() {
+  const no = afterSale.value?.exchangeTrackingNo
+  if (no) uni.setClipboardData({ data: no })
 }
 
 const reasonText: Record<string, string> = {
@@ -33,12 +48,13 @@ const steps = computed(() => {
       { label: '商家拒绝', active: true }
     ]
   }
+  const exchange = afterSale.value?.type === 'exchange'
   const order = ['pending', 'approved']
-  if (afterSale.value?.type === 'return_refund') order.push('returned')
-  order.push('refunded')
+  if (afterSale.value?.type !== 'refund_only') order.push('returned')
+  order.push(exchange ? 'exchanged' : 'refunded')
   const currentIndex = order.indexOf(current || '')
   return order.map((key, index) => ({
-    label: statusText[key] || key,
+    label: (statusText[key] || key).replace('商家已通过，待寄回商品', '商家同意'),
     active: currentIndex >= index
   }))
 })
@@ -70,10 +86,25 @@ onLoad(async (query) => {
         <text>售后商品</text>
         <text>{{ afterSale.itemName }}<text v-if="afterSale.itemSpec">（{{ afterSale.itemSpec }}）</text> × {{ afterSale.itemQuantity }}</text>
       </view>
-      <view class="row"><text>退款金额</text><text class="amount">¥{{ (afterSale.amount / 100).toFixed(2) }}</text></view>
+      <view class="row" v-if="afterSale.type !== 'exchange'"><text>退款金额</text><text class="amount">¥{{ (afterSale.amount / 100).toFixed(2) }}</text></view>
+      <view class="row" v-else><text>换货商品</text><text>不退款，补发同款</text></view>
+      <view class="row" v-if="afterSale.exchangeTrackingNo">
+        <text>换货物流</text>
+        <view class="meta__value">
+          <text>{{ afterSale.exchangeCompany }} {{ afterSale.exchangeTrackingNo }}</text>
+          <text class="meta__copy" @tap="copyTracking">复制</text>
+        </view>
+      </view>
       <view class="row"><text>关联订单</text><text>{{ afterSale.orderNo }}</text></view>
       <view class="row"><text>申请原因</text><text>{{ reasonText[afterSale.reason] || afterSale.reason }}</text></view>
       <view class="row" v-if="afterSale.description"><text>问题描述</text><text>{{ afterSale.description }}</text></view>
+      <view v-if="imageList.length" class="row row--block">
+        <text>凭证图</text>
+        <view class="images">
+          <image v-for="(img, index) in imageList" :key="img" class="images__img" :src="img"
+                 mode="aspectFill" @tap="preview(index)" />
+        </view>
+      </view>
       <view class="row"><text>申请时间</text><text>{{ afterSale.createTime }}</text></view>
       <view class="row" v-if="afterSale.auditRemark"><text>商家备注</text><text>{{ afterSale.auditRemark }}</text></view>
       <view class="row" v-if="afterSale.refundTime"><text>退款时间</text><text>{{ afterSale.refundTime }}</text></view>
@@ -156,6 +187,36 @@ onLoad(async (query) => {
 .amount {
   color: $brand-color-deep;
   font-weight: 600;
+}
+
+.row--block {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12rpx;
+}
+
+.images {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12rpx;
+}
+
+.images__img {
+  width: 150rpx;
+  height: 150rpx;
+  border-radius: $radius-sm;
+  background: $bg-image;
+}
+
+.meta__value {
+  display: flex;
+  align-items: center;
+  gap: 12rpx;
+}
+
+.meta__copy {
+  font-size: 22rpx;
+  color: $brand-color-deep;
 }
 
 .tip {

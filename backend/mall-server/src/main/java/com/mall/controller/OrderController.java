@@ -3,6 +3,7 @@ package com.mall.controller;
 import lombok.RequiredArgsConstructor;
 import com.mall.common.PageResult;
 import com.mall.common.Result;
+import com.mall.dto.order.FreightRuleVO;
 import com.mall.dto.order.OrderCreateReq;
 import com.mall.dto.order.OrderVO;
 import com.mall.security.UserContext;
@@ -31,6 +32,12 @@ public class OrderController {
     @PostMapping("/create")
     public Result<OrderVO> create(@RequestBody @Valid OrderCreateReq req) {
         return Result.ok(orderService.create(UserContext.requireUserId(), req));
+    }
+
+    @Operation(summary = "运费规则")
+    @GetMapping("/freight-rule")
+    public Result<FreightRuleVO> freightRule() {
+        return Result.ok(orderService.freightRule());
     }
 
     @Operation(summary = "订单列表")

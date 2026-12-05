@@ -9,6 +9,7 @@ import com.mall.common.enums.CouponStatus;
 import com.mall.common.enums.OrderStatus;
 import com.mall.common.PageResult;
 import com.mall.dto.user.AddressVO;
+import com.mall.dto.order.FreightRuleVO;
 import com.mall.dto.order.OrderCreateReq;
 import com.mall.dto.order.OrderItemReq;
 import com.mall.dto.order.OrderItemVO;
@@ -84,6 +85,14 @@ public class OrderServiceImpl implements OrderService {
     /** 单笔积分最多抵扣订单金额的百分比（默认 50） */
     @Value("${app.order.max-points-discount-percent:50}")
     private int maxPointsDiscountPercent;
+
+    /** 固定运费（分），默认 8 元 */
+    @Value("${app.order.freight-fee:800}")
+    private int freightFee;
+
+    /** 免邮门槛（分），商品金额达到即免运费，默认 99 元 */
+    @Value("${app.order.free-freight-threshold:9900}")
+    private int freeFreightThreshold;
 
     @Transactional
     public OrderVO create(Long userId, OrderCreateReq req) {
@@ -179,15 +188,18 @@ public class OrderServiceImpl implements OrderService {
             pointsUsed = Math.min(pointsService.balance(userId), maxDiscount / rate);
             pointsDiscount = Math.min(maxDiscount, pointsUsed * rate);
         }
-        int payAmount = Math.max(0, afterCoupon - pointsDiscount);
+        // 运费按商品金额（未扣优惠）判断是否包邮，券门槛也用商品金额，运费不参与抵扣
+        int freight = totalAmount >= freeFreightThreshold ? 0 : Math.max(0, freightFee);
+        int goodsPay = Math.max(0, afterCoupon - pointsDiscount);
+        int payAmount = goodsPay + freight;
 
-        // 券与积分优惠按行金额占比分摊到行实付，尾差留给最后一行，保证行实付之和等于订单实付
+        // 券与积分优惠按行金额占比分摊到行实付，尾差留给最后一行，保证行实付之和等于商品实付（不含运费）
         int allocated = 0;
         for (int i = 0; i < items.size(); i++) {
             OrderItem item = items.get(i);
             int lineAmount = item.getPrice() * item.getQuantity();
-            int share = totalAmount <= 0 ? 0 : (int) ((long) lineAmount * payAmount / totalAmount);
-            int linePay = i == items.size() - 1 ? payAmount - allocated : share;
+            int share = totalAmount <= 0 ? 0 : (int) ((long) lineAmount * goodsPay / totalAmount);
+            int linePay = i == items.size() - 1 ? goodsPay - allocated : share;
             item.setPayAmount(linePay);
             item.setRefundedAmount(0);
             allocated += linePay;
@@ -199,6 +211,7 @@ public class OrderServiceImpl implements OrderService {
         order.setStatus(OrderStatus.UNPAID.getCode());
         order.setTotalAmount(totalAmount);
         order.setDiscountAmount(discount + pointsDiscount);
+        order.setFreightAmount(freight);
         order.setPayAmount(payAmount);
         order.setReceiverName(address.getName());
         order.setReceiverPhone(address.getPhone());
@@ -247,8 +260,15 @@ public class OrderServiceImpl implements OrderService {
             coupon.setOrderId(order.getId());
             couponMapper.updateById(coupon);
         }
-        log.info("创建订单 orderNo={} userId={} payAmount={}", order.getOrderNo(), userId, payAmount);
+        log.info("创建订单 orderNo={} userId={} freight={} payAmount={}", order.getOrderNo(), userId, freight, payAmount);
         return toVO(order, items);
+    }
+
+    public FreightRuleVO freightRule() {
+        FreightRuleVO vo = new FreightRuleVO();
+        vo.setFee(Math.max(0, freightFee));
+        vo.setFreeThreshold(Math.max(0, freeFreightThreshold));
+        return vo;
     }
 
     public PageResult<OrderVO> page(Long userId, String status, int page, int pageSize) {
@@ -407,6 +427,7 @@ public class OrderServiceImpl implements OrderService {
         vo.setStatus(order.getStatus());
         vo.setTotalAmount(order.getTotalAmount());
         vo.setDiscountAmount(order.getDiscountAmount());
+        vo.setFreightAmount(order.getFreightAmount() == null ? 0 : order.getFreightAmount());
         OrderPromotion promotion = promotionMapper.selectOne(new LambdaQueryWrapper<OrderPromotion>()
                 .eq(OrderPromotion::getOrderId, order.getId()).last("limit 1"));
         if (promotion != null) {

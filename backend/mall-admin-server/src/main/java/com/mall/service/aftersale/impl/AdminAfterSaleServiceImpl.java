@@ -94,11 +94,11 @@ public class AdminAfterSaleServiceImpl implements AdminAfterSaleService {
         afterSaleMapper.updateById(afterSale);
     }
 
-    /** 确认收到退货：仅退货退款、已审核通过；库存只在这里回一次 */
+    /** 确认收到退货：退货退款与换货都走这里，库存只在这里回一次 */
     @Transactional
     public void receive(Long id, String remark) {
         AfterSale afterSale = require(id, AfterSaleStatus.APPROVED.getCode());
-        if (!"return_refund".equals(afterSale.getType())) {
+        if (!"return_refund".equals(afterSale.getType()) && !"exchange".equals(afterSale.getType())) {
             throw new BusinessException(ErrorCode.AFTER_SALE_STATUS_ILLEGAL, "仅退款无需确认收货");
         }
         afterSale.setStatus(AfterSaleStatus.RETURNED.getCode());
@@ -120,6 +120,34 @@ public class AdminAfterSaleServiceImpl implements AdminAfterSaleService {
                 goodsMapper.updateById(goods);
             }
         }
+    }
+
+    /** 换货发出：原商品已收到（库存已回补），按同规格补发，再扣一次库存并记物流 */
+    @Transactional
+    public void exchangeShip(Long id, String company, String trackingNo, String remark) {
+        AfterSale afterSale = require(id, AfterSaleStatus.RETURNED.getCode());
+        if (!"exchange".equals(afterSale.getType())) {
+            throw new BusinessException(ErrorCode.AFTER_SALE_STATUS_ILLEGAL, "仅换货单可以发货换货");
+        }
+        for (OrderItem item : refundItems(afterSale)) {
+            if (item.getSkuId() != null
+                    && goodsSkuMapper.deductStock(item.getSkuId(), item.getQuantity()) == 0) {
+                throw new BusinessException(ErrorCode.GOODS_STOCK_NOT_ENOUGH, item.getGoodsName() + " 库存不足，无法换货");
+            }
+            Goods goods = goodsMapper.selectById(item.getGoodsId());
+            if (goods != null) {
+                goods.setSales((goods.getSales() == null ? 0 : goods.getSales()) + item.getQuantity());
+                goodsMapper.updateById(goods);
+            }
+        }
+        afterSale.setStatus(AfterSaleStatus.EXCHANGED.getCode());
+        afterSale.setExchangeCompany(company);
+        afterSale.setExchangeTrackingNo(trackingNo);
+        afterSale.setExchangeShipTime(LocalDateTime.now());
+        if (remark != null && !remark.isBlank()) {
+            afterSale.setAuditRemark(remark.trim());
+        }
+        afterSaleMapper.updateById(afterSale);
     }
 
     /** 登记退款结果：真实退款由商户平台手工操作，本系统不伪造支付渠道成功 */
@@ -147,10 +175,15 @@ public class AdminAfterSaleServiceImpl implements AdminAfterSaleService {
             return;
         }
         int payAmount = order.getPayAmount() == null ? 0 : order.getPayAmount();
+        // 行退款只覆盖商品实付，运费不在行里；商品全部退完时运费一并退回，累计退到应付即整单退完
+        int freight = order.getFreightAmount() == null ? 0 : order.getFreightAmount();
+        int goodsPay = Math.max(0, payAmount - freight);
         int refunded = order.getRefundedAmount() == null ? 0 : order.getRefundedAmount();
         int amount = Math.max(0, Math.min(afterSale.getAmount() == null ? 0 : afterSale.getAmount(), payAmount - refunded));
-        order.setRefundedAmount(refunded + amount);
-        boolean fullRefund = order.getRefundedAmount() >= payAmount;
+        // 行退款只覆盖商品实付，运费不在行里；商品全部退完（整单申请或行累计退满）时运费一并退回
+        int goodsRefunded = Math.min(goodsPay, refunded + amount);
+        boolean fullRefund = goodsRefunded >= goodsPay;
+        order.setRefundedAmount(fullRefund ? payAmount : Math.min(payAmount, refunded + amount));
         if (fullRefund && !OrderStatus.CLOSED.getCode().equals(order.getStatus())) {
             order.setStatus(OrderStatus.CLOSED.getCode());
             order.setCloseTime(LocalDateTime.now());
@@ -275,6 +308,9 @@ public class AdminAfterSaleServiceImpl implements AdminAfterSaleService {
         vo.setImages(afterSale.getImages());
         vo.setAmount(afterSale.getAmount());
         vo.setStatus(afterSale.getStatus());
+        vo.setExchangeCompany(afterSale.getExchangeCompany());
+        vo.setExchangeTrackingNo(afterSale.getExchangeTrackingNo());
+        vo.setExchangeShipTime(afterSale.getExchangeShipTime());
         vo.setAuditRemark(afterSale.getAuditRemark());
         vo.setAuditTime(afterSale.getAuditTime());
         vo.setReturnTime(afterSale.getReturnTime());

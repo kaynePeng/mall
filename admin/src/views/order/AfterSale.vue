@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { Search, View, Check, Close, Box, Money } from '@element-plus/icons-vue'
+import { Search, View, Check, Close, Box, Money, Van } from '@element-plus/icons-vue'
 import PageWrap from '../../components/PageWrap.vue'
 import BaseDialog from '../../components/BaseDialog.vue'
 import DataTable from '../../components/DataTable.vue'
@@ -24,15 +24,20 @@ interface AfterSaleRow {
   itemQuantity?: number
   receiverName: string
   receiverPhone: string
-  type: 'refund_only' | 'return_refund'
+  type: 'refund_only' | 'return_refund' | 'exchange'
   reason: string
   description?: string
+  /** 凭证图，逗号分隔 */
+  images?: string
   amount: number
   status: string
   auditRemark?: string
   auditTime?: string
   returnTime?: string
   refundTime?: string
+  exchangeCompany?: string
+  exchangeTrackingNo?: string
+  exchangeShipTime?: string
   createTime: string
 }
 
@@ -40,11 +45,12 @@ const statusMap: Record<string, { label: string; type: 'warning' | 'primary' | '
   pending: { label: '待审核', type: 'warning' },
   approved: { label: '待退货', type: 'primary' },
   rejected: { label: '已拒绝', type: 'info' },
-  returned: { label: '待退款', type: 'success' },
-  refunded: { label: '已退款', type: 'info' }
+  returned: { label: '待处理', type: 'success' },
+  refunded: { label: '已退款', type: 'info' },
+  exchanged: { label: '已换货发出', type: 'success' }
 }
 
-const typeMap: Record<string, string> = { refund_only: '仅退款', return_refund: '退货退款' }
+const typeMap: Record<string, string> = { refund_only: '仅退款', return_refund: '退货退款', exchange: '换货' }
 const columns: ColumnConfig[] = [
   { prop: 'afterSaleNo', label: '售后单号', minWidth: 190 },
   { prop: 'orderNo', label: '订单号', minWidth: 190 },
@@ -75,8 +81,49 @@ const detailVisible = ref(false)
 const detailLoading = ref(false)
 const current = ref<AfterSaleRow | null>(null)
 
+const companies = ['顺丰速运', '京东物流', '中通快递', '圆通速递', '韵达快递', '邮政EMS', '其他']
+const shipVisible = ref(false)
+const shipping = ref(false)
+const shipForm = ref({ id: '', company: companies[0], trackingNo: '', remark: '' })
+
+const statusLabel = (row: AfterSaleRow) => {
+  const item = statusOf(row.status)
+  if (row.status === 'returned') return row.type === 'exchange' ? '待换货发出' : '待退款'
+  if (row.status === 'approved') return row.type === 'exchange' ? '待买家寄回' : '待退货'
+  return item.label
+}
+
+function openShip(row: AfterSaleRow) {
+  shipForm.value = { id: row.id, company: companies[0], trackingNo: '', remark: '' }
+  shipVisible.value = true
+}
+
+async function submitShip() {
+  if (!shipForm.value.trackingNo.trim()) {
+    ElMessage.warning('请填写物流单号')
+    return
+  }
+  shipping.value = true
+  try {
+    await adminAfterSaleAction(shipForm.value.id, 'exchange-ship', {
+      company: shipForm.value.company,
+      trackingNo: shipForm.value.trackingNo.trim(),
+      remark: shipForm.value.remark.trim() || undefined
+    })
+    ElMessage.success('换货已发出')
+    shipVisible.value = false
+    load()
+    if (detailVisible.value && current.value) current.value = await adminAfterSaleDetail(current.value.id)
+  } catch (err) {
+    ElMessage.error(err instanceof Error ? err.message : '操作失败')
+  } finally {
+    shipping.value = false
+  }
+}
+
 const yuan = (fen?: number) => `¥${((fen ?? 0) / 100).toFixed(2)}`
 const statusOf = (value: string) => statusMap[value] ?? { label: value, type: 'info' as const }
+const imageList = (value?: string) => (value || '').split(',').map((s) => s.trim()).filter(Boolean)
 
 async function load() {
   loading.value = true
@@ -168,24 +215,46 @@ onMounted(load)
         </template>
         <span v-else class="muted">整单</span>
       </template>
-      <template #amount="{ row }">{{ yuan(row.amount) }}</template>
+      <template #amount="{ row }">{{ row.type === 'exchange' ? '—' : yuan(row.amount) }}</template>
       <template #buyer="{ row }">
         <div>{{ row.receiverName || '-' }}</div>
         <div class="muted">{{ row.receiverPhone || '-' }}</div>
       </template>
       <template #status="{ row }">
-        <el-tag :type="statusOf(row.status).type">{{ statusOf(row.status).label }}</el-tag>
+        <el-tag :type="statusOf(row.status).type">{{ statusLabel(row) }}</el-tag>
       </template>
       <template #actions="{ row }">
         <TableAction name="详情" :icon="View" @click="openDetail(row)" />
         <TableAction v-if="row.status === 'pending'" name="通过" :icon="Check" type="success" @click="runAction(row, 'approve')" />
         <TableAction v-if="row.status === 'pending'" name="拒绝" :icon="Close" type="danger" @click="runAction(row, 'reject')" />
-        <TableAction v-if="row.status === 'approved' && row.type === 'return_refund'" name="确认收货" :icon="Box"
+        <TableAction v-if="row.status === 'approved' && row.type !== 'refund_only'" name="确认收货" :icon="Box"
                      type="warning" @click="runAction(row, 'receive')" />
-        <TableAction v-if="(row.status === 'approved' && row.type === 'refund_only') || row.status === 'returned'"
+        <TableAction v-if="row.status === 'returned' && row.type === 'exchange'" name="换货发货" :icon="Van"
+                     type="success" @click="openShip(row)" />
+        <TableAction v-if="(row.status === 'approved' && row.type === 'refund_only') || (row.status === 'returned' && row.type === 'return_refund')"
                      name="登记退款" :icon="Money" type="success" @click="runAction(row, 'refund')" />
       </template>
     </DataTable>
+
+    <BaseDialog v-model="shipVisible" title="换货发货" width="520px">
+      <el-form label-width="90px">
+        <el-form-item label="物流公司" required>
+          <el-select v-model="shipForm.company" style="width: 100%">
+            <el-option v-for="item in companies" :key="item" :label="item" :value="item" />
+          </el-select>
+        </el-form-item>
+        <el-form-item label="物流单号" required>
+          <el-input v-model="shipForm.trackingNo" placeholder="补发商品的运单号" maxlength="64" />
+        </el-form-item>
+        <el-form-item label="备注">
+          <el-input v-model="shipForm.remark" type="textarea" :rows="2" maxlength="255" show-word-limit />
+        </el-form-item>
+      </el-form>
+      <template #footer>
+        <el-button @click="shipVisible = false">取消</el-button>
+        <el-button type="primary" :loading="shipping" @click="submitShip">确认发货</el-button>
+      </template>
+    </BaseDialog>
 
     <BaseDialog v-model="detailVisible" title="售后详情" width="680px">
       <div v-loading="detailLoading">
@@ -202,7 +271,7 @@ onMounted(load)
               <template v-if="current.itemName">{{ current.itemName }}（{{ current.itemSpec || '-' }}）× {{ current.itemQuantity }}</template>
               <template v-else>整单</template>
             </el-descriptions-item>
-            <el-descriptions-item label="退款金额">{{ yuan(current.amount) }}</el-descriptions-item>
+            <el-descriptions-item label="退款金额">{{ current.type === 'exchange' ? '不退款（换货）' : yuan(current.amount) }}</el-descriptions-item>
             <el-descriptions-item label="订单累计已退">
               {{ yuan(current.orderRefundedAmount) }} / {{ yuan(current.orderPayAmount) }}
             </el-descriptions-item>
@@ -211,7 +280,24 @@ onMounted(load)
             <el-descriptions-item label="申请原因">{{ reasonMap[current.reason] || current.reason }}</el-descriptions-item>
             <el-descriptions-item label="申请时间">{{ current.createTime }}</el-descriptions-item>
             <el-descriptions-item label="问题描述" :span="2">{{ current.description || '无' }}</el-descriptions-item>
+            <el-descriptions-item label="凭证图" :span="2">
+              <div v-if="imageList(current.images).length" class="proofs">
+                <el-image
+                  v-for="img in imageList(current.images)"
+                  :key="img"
+                  class="proofs__img"
+                  :src="img"
+                  :preview-src-list="imageList(current.images)"
+                  preview-teleported
+                  fit="cover"
+                />
+              </div>
+              <span v-else class="muted">无</span>
+            </el-descriptions-item>
             <el-descriptions-item v-if="current.auditRemark" label="审核备注" :span="2">{{ current.auditRemark }}</el-descriptions-item>
+            <el-descriptions-item v-if="current.exchangeTrackingNo" label="换货物流" :span="2">
+              {{ current.exchangeCompany }}　{{ current.exchangeTrackingNo }}　{{ current.exchangeShipTime }}
+            </el-descriptions-item>
           </el-descriptions>
         </template>
       </div>
@@ -232,5 +318,15 @@ onMounted(load)
 .muted {
   font-size: 12px;
   color: var(--ui-text-3);
+}
+.proofs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.proofs__img {
+  width: 72px;
+  height: 72px;
+  border-radius: 4px;
 }
 </style>

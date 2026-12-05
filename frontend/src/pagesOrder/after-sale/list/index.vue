@@ -11,10 +11,17 @@ const loading = ref(false)
 
 const statusText: Record<string, string> = {
   pending: '待审核',
-  approved: '待退货',
+  approved: '待寄回',
   rejected: '已拒绝',
-  returned: '待退款',
-  refunded: '已退款'
+  returned: '商家已收货',
+  refunded: '已退款',
+  exchanged: '已换货发出'
+}
+
+const typeText: Record<string, string> = {
+  refund_only: '仅退款',
+  return_refund: '退货退款',
+  exchange: '换货'
 }
 
 async function load(reset = false) {
@@ -50,8 +57,8 @@ function goDetail(id: string) {
         <text class="item__status">{{ statusText[item.status] || item.status }}</text>
       </view>
       <view class="item__body">
-        <text>{{ item.itemName || '整单' }} · {{ item.type === 'refund_only' ? '仅退款' : '退货退款' }}</text>
-        <text class="item__amount">¥{{ (item.amount / 100).toFixed(2) }}</text>
+        <text>{{ item.itemName || '整单' }} · {{ typeText[item.type] || item.type }}</text>
+        <text class="item__amount">{{ item.type === 'exchange' ? '换货' : `¥${(item.amount / 100).toFixed(2)}` }}</text>
       </view>
       <text class="item__time">{{ item.createTime }}</text>
     </view>

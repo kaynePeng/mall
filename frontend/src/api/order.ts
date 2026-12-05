@@ -10,6 +10,17 @@ export interface CreateOrderPayload {
   remark?: string
 }
 
+export interface FreightRule {
+  /** 固定运费（分） */
+  fee: number
+  /** 免邮门槛（分） */
+  freeThreshold: number
+}
+
+export function getFreightRule() {
+  return http.get<FreightRule>('/order/freight-rule')
+}
+
 export function createOrder(payload: CreateOrderPayload) {
   return http.post<Order>('/order/create', payload as unknown as Record<string, unknown>)
 }

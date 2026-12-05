@@ -159,6 +159,7 @@ function copyTracking() {
       <view class="meta__row" v-if="order.payTime"><text>支付时间</text><text>{{ order.payTime }}</text></view>
       <view class="meta__row"><text>商品总额</text><PriceTag :value="order.totalAmount" :size="28" /></view>
       <view class="meta__row" v-if="order.discountAmount"><text>优惠金额</text><text>-¥{{ (order.discountAmount / 100).toFixed(2) }}</text></view>
+      <view class="meta__row"><text>运费</text><text>{{ order.freightAmount ? `¥${(order.freightAmount / 100).toFixed(2)}` : '免运费' }}</text></view>
       <view class="meta__row" v-if="order.pointsUsed"><text>其中积分抵扣</text><text>{{ order.pointsUsed }} 积分 · -¥{{ ((order.pointsDiscount ?? 0) / 100).toFixed(2) }}</text></view>
       <view class="meta__row"><text>实付金额</text><PriceTag :value="order.payAmount" :size="28" /></view>
     </view>

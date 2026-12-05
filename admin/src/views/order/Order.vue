@@ -26,6 +26,7 @@ interface OrderRow {
   status: string
   totalAmount: number
   discountAmount: number
+  freightAmount?: number
   payAmount: number
   receiverName: string
   receiverPhone: string
@@ -280,6 +281,7 @@ onMounted(load)
           <div class="amounts">
             <span>商品总额 {{ yuan(currentOrder.totalAmount) }}</span>
             <span>优惠 {{ yuan(currentOrder.discountAmount) }}</span>
+            <span>运费 {{ yuan(currentOrder.freightAmount) }}</span>
             <span class="pay">实付 {{ yuan(currentOrder.payAmount) }}</span>
             <span v-if="currentOrder.refundedAmount">已退 {{ yuan(currentOrder.refundedAmount) }}</span>
           </div>

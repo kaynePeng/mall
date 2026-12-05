@@ -27,7 +27,7 @@ public class AfterSale {
     private Long orderItemId;
     @Schema(description = "申请人用户 id")
     private Long userId;
-    @Schema(description = "类型：refund_only 仅退款 / return_refund 退货退款")
+    @Schema(description = "类型：refund_only 仅退款 / return_refund 退货退款 / exchange 换货")
     private String type;
     @Schema(description = "申请原因编码")
     private String reason;
@@ -37,8 +37,14 @@ public class AfterSale {
     private String images;
     @Schema(description = "申请退款金额（分）")
     private Integer amount;
-    @Schema(description = "状态：pending/approved/rejected/returned/refunded")
+    @Schema(description = "状态：pending 待审核 / approved 已通过 / rejected 已拒绝 / returned 已收到退货 / refunded 已退款 / exchanged 已换货发出")
     private String status;
+    @Schema(description = "换货物流公司")
+    private String exchangeCompany;
+    @Schema(description = "换货物流单号")
+    private String exchangeTrackingNo;
+    @Schema(description = "换货发出时间")
+    private LocalDateTime exchangeShipTime;
     @Schema(description = "审核备注")
     private String auditRemark;
     @Schema(description = "审核时间")

@@ -51,6 +51,9 @@ app:
     # 积分抵扣规则：1 积分抵多少分，以及单笔最多抵订单金额的百分比
     points-per-fen: ${ORDER_POINTS_PER_FEN:1}
     max-points-discount-percent: ${ORDER_MAX_POINTS_DISCOUNT_PERCENT:50}
+    # 运费：未达免邮门槛收固定运费，门槛按商品金额（未扣优惠）判断
+    freight-fee: ${ORDER_FREIGHT_FEE:800}
+    free-freight-threshold: ${ORDER_FREE_FREIGHT_THRESHOLD:9900}
 
   # 短信：真实通道未接入，本地关闭；固定验证码仅本地联调用
   sms:

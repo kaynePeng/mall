@@ -16,6 +16,28 @@ import type { Banner, Category, Coupon, Goods, PageResult, SeckillItem } from '@
 const user = useUserStore()
 const couponCount = ref(0)
 
+/** 自定义导航：小程序要把状态栏让出来，并给右上角胶囊留位置 */
+const statusBarHeight = ref(0)
+const capsuleGap = ref(0)
+// #ifdef MP-WEIXIN
+const sysInfo = uni.getSystemInfoSync()
+statusBarHeight.value = sysInfo.statusBarHeight || 0
+try {
+  const menu = uni.getMenuButtonBoundingClientRect()
+  capsuleGap.value = Math.max(0, sysInfo.windowWidth - menu.left + 8)
+} catch {
+  capsuleGap.value = 0
+}
+// #endif
+
+/** 金刚区只放有真实落地页的入口，没页面的（品牌好物/签到有礼）按文档不摆 */
+const entries = [
+  { key: 'seckill', icon: '⚡', text: '限时秒杀' },
+  { key: 'coupon', icon: '🎟', text: '领券中心' },
+  { key: 'favorite', icon: '♡', text: '我的收藏' },
+  { key: 'order', icon: '📦', text: '我的订单' }
+]
+
 const banners = ref<Banner[]>([])
 const channels = ref<{ id: string; name: string }[]>([{ id: '', name: '为你推荐' }])
 const activeChannel = ref('')
@@ -183,6 +205,18 @@ function goSeckillPage() {
   uni.navigateTo({ url: '/pagesGoods/seckill/index' })
 }
 
+function goEntry(key: string) {
+  if (key === 'seckill') {
+    goSeckillPage()
+  } else if (key === 'coupon') {
+    uni.navigateTo({ url: '/pagesUser/coupon-center/index' })
+  } else if (key === 'favorite') {
+    uni.navigateTo({ url: '/pagesUser/favorite/index' })
+  } else {
+    uni.navigateTo({ url: '/pagesOrder/list/index' })
+  }
+}
+
 function buySeckill(item: SeckillItem) {
   if (item.status !== 'live' || item.stock <= 0) {
     uni.showToast({ title: item.status === 'upcoming' ? '秒杀即将开始' : '本场已结束', icon: 'none' })
@@ -200,8 +234,8 @@ function buySeckill(item: SeckillItem) {
 
 <template>
   <view class="page">
-    <view class="hero">
-      <view class="hero__bar">
+    <view class="hero" :style="{ paddingTop: statusBarHeight + 'px' }">
+      <view class="hero__bar" :style="capsuleGap ? { paddingRight: capsuleGap + 'px' } : {}">
         <text class="hero__logo">{{ APP_NAME }}</text>
         <view class="hero__search" @tap="goSearch">
           <text class="hero__search-icon">⌕</text>
@@ -232,6 +266,13 @@ function buySeckill(item: SeckillItem) {
         <image class="banner__image" :src="item.image" mode="aspectFill" />
       </swiper-item>
     </swiper>
+
+    <view class="quick">
+      <view v-for="item in entries" :key="item.key" class="quick__item" @tap="goEntry(item.key)">
+        <view class="quick__dot">{{ item.icon }}</view>
+        <text class="quick__text">{{ item.text }}</text>
+      </view>
+    </view>
 
     <view v-if="couponCount" class="coupon-bar" @tap="goCoupons">
       <text class="coupon-bar__tag">券</text>

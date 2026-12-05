@@ -101,7 +101,7 @@ async function removeSelected() {
 </script>
 
 <template>
-  <view class="page">
+  <view class="page" :class="{ 'page--managing': managing && goods.length }">
     <view class="bar" v-if="goods.length || managing">
       <text class="bar__title">我的收藏</text>
       <text class="bar__action" @tap="toggleManage">{{ managing ? '完成' : '管理' }}</text>
@@ -132,6 +132,11 @@ async function removeSelected() {
 <style scoped lang="scss">
 .page {
   padding-bottom: calc(24rpx + env(safe-area-inset-bottom));
+}
+
+/* 管理模式底部有固定操作栏，留出位置，否则最后一行会被盖住 */
+.page--managing {
+  padding-bottom: calc(140rpx + env(safe-area-inset-bottom));
 }
 
 .bar {
@@ -202,8 +207,12 @@ async function removeSelected() {
 }
 
 .manage-bar {
-  position: sticky;
+  /* 固定到视口底部：页面内容不足一屏时 sticky 会停在内容末尾，看起来悬在中间 */
+  position: fixed;
+  left: 0;
+  right: 0;
   bottom: 0;
+  z-index: 10;
   display: flex;
   align-items: center;
   justify-content: space-between;

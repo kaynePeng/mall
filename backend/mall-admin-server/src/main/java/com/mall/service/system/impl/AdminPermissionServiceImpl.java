@@ -15,6 +15,7 @@ import com.mall.mapper.SysMenuMapper;
 import com.mall.mapper.SysRoleMapper;
 import com.mall.mapper.SysRoleMenuMapper;
 import com.mall.service.system.AdminPermissionService;
+import com.mall.service.system.AdminRoleGrant;
 import org.springframework.stereotype.Service;
 
 import java.util.HashSet;
@@ -39,6 +40,7 @@ public class AdminPermissionServiceImpl implements AdminPermissionService {
     private final SysMenuMapper sysMenuMapper;
 
 
+    @Override
     public SysAdmin requireAdmin(Long adminId) {
         SysAdmin admin = adminId == null ? null : sysAdminMapper.selectById(adminId);
         if (admin == null || admin.getStatus() == null || admin.getStatus() != 1) {
@@ -47,30 +49,46 @@ public class AdminPermissionServiceImpl implements AdminPermissionService {
         return admin;
     }
 
-    /** 账号挂的角色 id；为空即超级管理员 */
+    @Override
     public List<Long> roleIdsOf(Long adminId) {
         return sysAdminRoleMapper.selectList(Wrappers.<SysAdminRole>lambdaQuery()
                         .eq(SysAdminRole::getAdminId, adminId))
                 .stream().map(SysAdminRole::getRoleId).distinct().toList();
     }
 
-    public boolean isSuperAdmin(Long adminId) {
-        return roleIdsOf(adminId).isEmpty();
-    }
-
-    /** 可见菜单 id 集合；超级管理员返回 null 表示不限 */
-    public Set<Long> allowedMenuIds(Long adminId) {
+    @Override
+    public List<String> roleCodes(Long adminId) {
         List<Long> roleIds = roleIdsOf(adminId);
         if (roleIds.isEmpty()) {
+            return List.of("SUPER_ADMIN");
+        }
+        return sysRoleMapper.selectBatchIds(roleIds).stream().map(SysRole::getRoleCode).toList();
+    }
+
+    @Override
+    public AdminRoleGrant loadRoleGrant(Long roleId) {
+        SysRole role = roleId == null ? null : sysRoleMapper.selectById(roleId);
+        if (role == null) {
             return null;
         }
         Set<Long> granted = sysRoleMenuMapper.selectList(Wrappers.<SysRoleMenu>lambdaQuery()
-                        .in(SysRoleMenu::getRoleId, roleIds))
+                        .eq(SysRoleMenu::getRoleId, roleId))
                 .stream().map(SysRoleMenu::getMenuId).collect(Collectors.toSet());
+        Set<Long> menuIds = withAncestors(granted);
+
+        AdminRoleGrant grant = new AdminRoleGrant();
+        grant.setRoleId(roleId);
+        grant.setRoleCode(role.getRoleCode());
+        grant.setMenuIds(menuIds);
+        grant.setPermissions(permsOf(menuIds));
+        return grant;
+    }
+
+    /** 勾了子菜单但没勾父级时，父级也要出现，否则菜单树断层 */
+    private Set<Long> withAncestors(Set<Long> granted) {
         if (granted.isEmpty()) {
             return Set.of();
         }
-        // 勾了子菜单但没勾父级时，父级也要出现，否则菜单树断层
         Map<Long, Long> parentOf = sysMenuMapper.selectList(Wrappers.<SysMenu>lambdaQuery())
                 .stream().collect(Collectors.toMap(SysMenu::getId,
                         m -> m.getParentId() == null ? 0L : m.getParentId()));
@@ -84,12 +102,7 @@ public class AdminPermissionServiceImpl implements AdminPermissionService {
         return withAncestors;
     }
 
-    /** 权限码集合；超级管理员返回 ["*"] */
-    public Set<String> permissions(Long adminId) {
-        Set<Long> menuIds = allowedMenuIds(adminId);
-        if (menuIds == null) {
-            return Set.of("*");
-        }
+    private Set<String> permsOf(Set<Long> menuIds) {
         if (menuIds.isEmpty()) {
             return Set.of();
         }
@@ -97,14 +110,5 @@ public class AdminPermissionServiceImpl implements AdminPermissionService {
                 .map(SysMenu::getPerm)
                 .filter(p -> p != null && !p.isBlank())
                 .collect(Collectors.toCollection(LinkedHashSet::new));
-    }
-
-    /** 角色编码列表；超级管理员返回 SUPER_ADMIN */
-    public List<String> roleCodes(Long adminId) {
-        List<Long> roleIds = roleIdsOf(adminId);
-        if (roleIds.isEmpty()) {
-            return List.of("SUPER_ADMIN");
-        }
-        return sysRoleMapper.selectBatchIds(roleIds).stream().map(SysRole::getRoleCode).toList();
     }
 }

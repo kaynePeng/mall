@@ -4,8 +4,7 @@ import lombok.RequiredArgsConstructor;
 import com.mall.common.Result;
 import com.mall.dto.AdminMenuReq;
 import com.mall.dto.AdminMenuVO;
-import com.mall.security.AdminContext;
-import com.mall.service.system.AdminPermissionService;
+import com.mall.security.AdminUserContext;
 import com.mall.service.system.SysMenuService;
 import com.mall.security.RequirePerm;
 import io.swagger.v3.oas.annotations.Operation;
@@ -29,16 +28,14 @@ import java.util.List;
 public class SysMenuController {
 
     private final SysMenuService adminMenuService;
-    private final AdminPermissionService adminPermissionService;
 
 
     /** 菜单树：前端据此注册动态路由 + 渲染侧栏（只含启用项） */
     @Operation(summary = "启用菜单树（路由与侧栏）")
     @GetMapping
     public Result<List<AdminMenuVO>> tree() {
-        // 按当前管理员的角色授权过滤，超级管理员不限
-        return Result.ok(adminMenuService.tree(
-                adminPermissionService.allowedMenuIds(adminPermissionService.requireAdmin(AdminContext.get()).getId())));
+        // 按当前管理员的角色授权过滤，超级管理员 menuIds 为 null 即不限
+        return Result.ok(adminMenuService.tree(AdminUserContext.require().getMenuIds()));
     }
 
     @RequirePerm("system:menu")

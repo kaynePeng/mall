@@ -1,15 +1,12 @@
 package com.mall.security;
 
-import java.util.Set;
-
 /**
- * 当前请求的管理员 id（审计字段 created_by 用）与权限码缓存。
- * 权限码由 AdminPermInterceptor 在第一次判定时解析（一次查库），同一请求内后续判定直接读缓存，请求结束统一 clear。
+ * 当前请求的管理员 id（审计字段 created_by 用）。
+ * 管理员资料与权限码不放这里：那是账号维度的数据，跨请求复用，统一在 AdminPrincipalService（Redis）。
  */
 public final class AdminContext {
 
     private static final ThreadLocal<Long> CURRENT = new ThreadLocal<>();
-    private static final ThreadLocal<Set<String>> PERMS = new ThreadLocal<>();
 
     private AdminContext() {
     }
@@ -30,18 +27,7 @@ public final class AdminContext {
         return id;
     }
 
-    /** 缓存本请求解析出的权限码；null 表示尚未解析 */
-    public static void cachePermissions(Set<String> perms) {
-        PERMS.set(perms);
-    }
-
-    public static Set<String> cachedPermissions() {
-        return PERMS.get();
-    }
-
     public static void clear() {
         CURRENT.remove();
-        PERMS.remove();
     }
 }
-

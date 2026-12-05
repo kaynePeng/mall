@@ -12,6 +12,7 @@ import com.mall.entity.SysMenu;
 import com.mall.mapper.SysMenuMapper;
 import com.mall.mapper.SysRoleMapper;
 import com.mall.mapper.SysRoleMenuMapper;
+import com.mall.service.system.AdminUserInfoService;
 import com.mall.service.system.SysRoleService;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -32,6 +33,7 @@ public class SysRoleServiceImpl implements SysRoleService {
     private final SysRoleMapper adminRoleMapper;
     private final SysRoleMenuMapper adminRoleMenuMapper;
     private final SysMenuMapper adminMenuMapper;
+    private final AdminUserInfoService adminUserInfoService;
 
 
     public List<SysRoleVO> list() {
@@ -61,17 +63,18 @@ public class SysRoleServiceImpl implements SysRoleService {
         } else {
             adminRoleMapper.updateById(role);
         }
+        // 只清这个角色的授权缓存；挂它的账号下次请求自然读到新权限，不用重算账号资料
+        adminUserInfoService.evictRole(role.getId());
         return role.getId();
     }
 
     @Transactional
     public void delete(Long id) {
         requireRole(id);
-        // 角色删除时连带清掉授权关系，避免留下孤儿授权
+        // 角色删除时连带清掉授权关系，避免留下孤儿授权（关系表物理删除，唯一键不含 deleted）
         adminRoleMapper.deleteById(id);
-        List<SysRoleMenu> grants = adminRoleMenuMapper.selectList(
-                Wrappers.<SysRoleMenu>lambdaQuery().eq(SysRoleMenu::getRoleId, id));
-        grants.forEach(g -> adminRoleMenuMapper.deleteById(g.getId()));
+        adminRoleMenuMapper.deleteByRoleId(id);
+        adminUserInfoService.evictRole(id);
     }
 
     /** 角色已授权的菜单 id（含父级，前端树回显用） */
@@ -85,9 +88,10 @@ public class SysRoleServiceImpl implements SysRoleService {
     @Transactional
     public void saveMenus(Long roleId, List<Long> menuIds) {
         requireRole(roleId);
-        List<SysRoleMenu> old = adminRoleMenuMapper.selectList(
-                Wrappers.<SysRoleMenu>lambdaQuery().eq(SysRoleMenu::getRoleId, roleId));
-        old.forEach(g -> adminRoleMenuMapper.deleteById(g.getId()));
+        // 关系表必须物理删除，逻辑删除会撞 uk_role_menu（唯一键不含 deleted）
+        adminRoleMenuMapper.deleteByRoleId(roleId);
+        // 先清缓存再写新授权：清空授权的分支也会走到，不能只在方法末尾清
+        adminUserInfoService.evictRole(roleId);
         if (menuIds == null || menuIds.isEmpty()) {
             return;
         }

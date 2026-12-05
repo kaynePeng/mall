@@ -8,6 +8,7 @@ import com.mall.dto.AdminMenuReq;
 import com.mall.dto.AdminMenuVO;
 import com.mall.entity.SysMenu;
 import com.mall.mapper.SysMenuMapper;
+import com.mall.service.system.AdminUserInfoService;
 import com.mall.service.system.SysMenuService;
 import org.springframework.stereotype.Service;
 
@@ -27,6 +28,7 @@ import java.util.stream.Collectors;
 public class SysMenuServiceImpl implements SysMenuService {
 
     private final SysMenuMapper adminMenuMapper;
+    private final AdminUserInfoService adminUserInfoService;
 
 
     /** 侧栏/路由用的树：只要启用项；allowedIds 为 null 表示不限（超级管理员） */
@@ -71,6 +73,8 @@ public class SysMenuServiceImpl implements SysMenuService {
         } else {
             adminMenuMapper.updateById(menu);
         }
+        // 菜单的 perm/父子关系变了，权限码与可见菜单都得重算
+        adminUserInfoService.evictAllRoles();
         return menu.getId();
     }
 
@@ -80,6 +84,7 @@ public class SysMenuServiceImpl implements SysMenuService {
             throw new BusinessException(ErrorCode.CONFLICT, "请先删除子菜单");
         }
         adminMenuMapper.deleteById(id);
+        adminUserInfoService.evictAllRoles();
     }
 
     private List<AdminMenuVO> buildTree(boolean enabledOnly, Set<Long> allowedIds) {

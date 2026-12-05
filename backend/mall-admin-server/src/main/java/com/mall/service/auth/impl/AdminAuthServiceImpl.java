@@ -9,8 +9,10 @@ import com.mall.dto.AdminProfileVO;
 import com.mall.entity.SysAdmin;
 import com.mall.mapper.SysAdminMapper;
 import com.mall.security.AdminJwtUtil;
+import com.mall.security.AdminUserContext;
 import com.mall.service.audit.LoginLogService;
 import com.mall.service.system.AdminPermissionService;
+import com.mall.service.system.AdminUserInfo;
 import com.mall.service.auth.AdminAuthService;
 import com.mall.service.auth.PasswordHasher;
 import org.slf4j.Logger;
@@ -37,7 +39,8 @@ public class AdminAuthServiceImpl implements AdminAuthService {
     private final String bootstrapPassword;
 
     public AdminAuthServiceImpl(SysAdminMapper adminMapper, AdminJwtUtil adminJwtUtil,
-                            AdminPermissionService adminPermissionService, LoginLogService loginLogService,
+                            AdminPermissionService adminPermissionService,
+                            LoginLogService loginLogService,
                             @Value("${app.admin.bootstrap-username:admin}") String bootstrapUsername,
                             @Value("${app.admin.bootstrap-password:}") String bootstrapPassword) {
         this.adminMapper = adminMapper;
@@ -69,15 +72,15 @@ public class AdminAuthServiceImpl implements AdminAuthService {
         return resp;
     }
 
-    /** 当前登录管理员信息（前端守卫刷新后会拉一次，菜单/权限都从这里起步） */
+    /** 当前登录管理员信息（前端守卫刷新后会拉一次，菜单/权限都从这里起步）；数据由 AdminPermInterceptor 装配到上下文 */
     public AdminProfileVO profile(Long adminId) {
-        SysAdmin admin = adminPermissionService.requireAdmin(adminId);
+        AdminUserInfo userInfo = AdminUserContext.require();
         AdminProfileVO vo = new AdminProfileVO();
-        vo.setUsername(admin.getUsername());
-        vo.setRealName(admin.getRealName());
-        vo.setAdmin(adminPermissionService.isSuperAdmin(adminId));
-        vo.setPermissions(List.copyOf(adminPermissionService.permissions(adminId)));
-        vo.setRoles(adminPermissionService.roleCodes(adminId));
+        vo.setUsername(userInfo.getUsername());
+        vo.setRealName(userInfo.getRealName());
+        vo.setAdmin(userInfo.isSuperAdmin());
+        vo.setPermissions(List.copyOf(userInfo.getPermissions()));
+        vo.setRoles(userInfo.getRoleCodes());
         return vo;
     }
 

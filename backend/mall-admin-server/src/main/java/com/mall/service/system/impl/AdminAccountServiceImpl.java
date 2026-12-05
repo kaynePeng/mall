@@ -18,11 +18,14 @@ import com.mall.mapper.SysRoleMapper;
 import com.mall.security.AdminContext;
 import com.mall.service.auth.PasswordHasher;
 import com.mall.service.system.AdminAccountService;
+import com.mall.service.system.AdminUserInfoService;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.format.DateTimeFormatter;
 import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
 
 /**
  * 管理后台账号维护。口令沿用 PasswordHasher 的 PBKDF2 摘要，不另起一套；
@@ -37,6 +40,7 @@ public class AdminAccountServiceImpl implements AdminAccountService {
     private final SysAdminMapper adminMapper;
     private final SysAdminRoleMapper adminRoleMapper;
     private final SysRoleMapper roleMapper;
+    private final AdminUserInfoService adminUserInfoService;
 
 
     public PageResult<AdminAccountVO> page(long page, long pageSize, String keyword) {
@@ -45,7 +49,11 @@ public class AdminAccountServiceImpl implements AdminAccountService {
                         q -> q.like(SysAdmin::getUsername, keyword).or().like(SysAdmin::getRealName, keyword))
                 .orderByAsc(SysAdmin::getId);
         Page<SysAdmin> p = adminMapper.selectPage(new Page<>(page, pageSize), w);
-        List<AdminAccountVO> list = p.getRecords().stream().map(this::toVO).toList();
+        // 角色关系一次批量捞回来，避免每条账号单独查一次 sys_admin_roles（原 N+1：pageSize=100 就是 101 条 SQL）
+        Map<Long, List<Long>> roleIdsByAdmin = roleIdsOf(p.getRecords().stream().map(SysAdmin::getId).toList());
+        List<AdminAccountVO> list = p.getRecords().stream()
+                .map(a -> toVO(a, roleIdsByAdmin.getOrDefault(a.getId(), List.of())))
+                .toList();
         return PageResult.of(p.getTotal(), page, pageSize, list);
     }
 
@@ -79,6 +87,8 @@ public class AdminAccountServiceImpl implements AdminAccountService {
         if (req.getRoleIds() != null) {
             replaceRoles(admin.getId(), req.getRoleIds());
         }
+        // 提交后删 + 1 秒补删，见 AdminUserInfoServiceImpl.evictSafely
+        adminUserInfoService.evictAccount(admin.getId());
         return admin.getId();
     }
 
@@ -95,14 +105,14 @@ public class AdminAccountServiceImpl implements AdminAccountService {
             }
         }
         adminMapper.deleteById(id);
-        adminRoleMapper.selectList(Wrappers.<SysAdminRole>lambdaQuery().eq(SysAdminRole::getAdminId, id))
-                .forEach(r -> adminRoleMapper.deleteById(r.getId()));
+        adminRoleMapper.deleteByAdminId(id);
+        adminUserInfoService.evictAccount(id);
     }
 
     /** 覆盖式替换角色：先清旧关系再按新列表写入，只接受库里存在的角色 id */
     private void replaceRoles(Long adminId, List<Long> roleIds) {
-        adminRoleMapper.selectList(Wrappers.<SysAdminRole>lambdaQuery().eq(SysAdminRole::getAdminId, adminId))
-                .forEach(r -> adminRoleMapper.deleteById(r.getId()));
+        // 关系表必须物理删除，逻辑删除会撞 uk_admin_role（唯一键不含 deleted）
+        adminRoleMapper.deleteByAdminId(adminId);
         if (roleIds.isEmpty()) {
             return;
         }
@@ -126,16 +136,26 @@ public class AdminAccountServiceImpl implements AdminAccountService {
         return admin;
     }
 
-    private AdminAccountVO toVO(SysAdmin admin) {
+    private AdminAccountVO toVO(SysAdmin admin, List<Long> roleIds) {
         AdminAccountVO vo = new AdminAccountVO();
         vo.setId(admin.getId());
         vo.setUsername(admin.getUsername());
         vo.setRealName(admin.getRealName());
         vo.setStatus(admin.getStatus());
-        vo.setRoleIds(adminRoleMapper.selectList(Wrappers.<SysAdminRole>lambdaQuery()
-                        .eq(SysAdminRole::getAdminId, admin.getId()))
-                .stream().map(SysAdminRole::getRoleId).toList());
+        vo.setRoleIds(roleIds);
         vo.setCreatedAt(admin.getCreateTime() == null ? null : admin.getCreateTime().format(TIME_FMT));
         return vo;
+    }
+
+    /** 按账号 id 批量取角色 id，一个 select ... in 解决整页 */
+    private Map<Long, List<Long>> roleIdsOf(List<Long> adminIds) {
+        if (adminIds.isEmpty()) {
+            return Map.of();
+        }
+        return adminRoleMapper.selectList(Wrappers.<SysAdminRole>lambdaQuery()
+                        .in(SysAdminRole::getAdminId, adminIds))
+                .stream()
+                .collect(Collectors.groupingBy(SysAdminRole::getAdminId,
+                        Collectors.mapping(SysAdminRole::getRoleId, Collectors.toList())));
     }
 }

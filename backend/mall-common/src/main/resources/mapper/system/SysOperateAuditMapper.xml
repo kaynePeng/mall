@@ -18,4 +18,11 @@
         </foreach>
     </insert>
 
+    <!-- 分批清理：一次最多删 limit 行，由调用方循环直到删空 -->
+    <delete id="deleteBefore">
+        DELETE FROM sys_operate_audits
+        WHERE create_time &lt; #{deadline}
+        LIMIT #{limit}
+    </delete>
+
 </mapper>

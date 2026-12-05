@@ -25,6 +25,8 @@ app:
   # 管理后台请求量小，GET 查询也记审计（C 端只记写操作）
   audit:
     record-get: true
+    # 清理日志时保留几个月内的数据（前端不传，统一由这里决定）
+    retain-months: ${AUDIT_RETAIN_MONTHS:6}
   jwt:
     # 与 mall-server 必须同密钥，否则两端 token 互不认账；生产由 APP_JWT_SECRET 提供
     secret: ${APP_JWT_SECRET:mall-backend-secret-key-please-change-in-production-2026}

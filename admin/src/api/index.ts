@@ -32,7 +32,7 @@ export const myMenus = () =>
 /* ---------- 操作审计（platform: admin 后台 / mall 小程序与H5，空=两端） ---------- */
 export const listAudits = (params) => http.get('/admin/audits', { params })
 export const getAudit = (id) => http.get(`/admin/audits/${id}`)
-export const cleanAudits = (months) => http.delete('/admin/audits/clean', { params: { months } })
+export const cleanAudits = () => http.delete('/admin/audits/clean')
 
 /* ---------- 登录日志 ---------- */
 export const listLoginLogs = (params) => http.get('/admin/login-logs', { params })

@@ -46,11 +46,11 @@ public class AuditController {
         return Result.ok(vo);
     }
 
-    /** 删除 months 个月前（默认 6）的记录，返回删除条数 */
+    /** 清理保留期之前的记录（保留月数由 app.audit.retain-months 决定），返回删除条数 */
     @Operation(summary = "清理审计日志")
     @DeleteMapping("/clean")
     @RequirePerm("system:audit:clean")
-    public Result<Integer> clean(@RequestParam(required = false) Integer months) {
-        return Result.ok(auditService.cleanBefore(months == null || months < 1 ? 6 : months));
+    public Result<Integer> clean() {
+        return Result.ok(auditService.clean());
     }
 }

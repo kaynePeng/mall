@@ -13,5 +13,6 @@ public interface AuditService {
 
     SysOperateAuditVO detail(Long id);
 
-    int cleanBefore(int months);
+    /** 清理保留期之前的审计日志，保留月数来自配置 app.audit.retain-months */
+    int clean();
 }

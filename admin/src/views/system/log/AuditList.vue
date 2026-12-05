@@ -141,7 +141,7 @@ const goDetail = (id) => router.push({ path: '/system/log/auditDetail', query: {
 const confirmClean = async () => {
   try {
     await ElMessageBox.confirm(
-      '将删除 6 个月之前的全部操作审计日志，删除后不可恢复，确定继续？',
+      '将删除保留期之前的全部操作审计日志（保留月数由服务端配置决定），删除后不可恢复，确定继续？',
       '清理日志',
       { type: 'warning', confirmButtonText: '确定清理', cancelButtonText: '取消' }
     )
@@ -149,8 +149,8 @@ const confirmClean = async () => {
     return
   }
   try {
-    const res = await cleanAudits(6)
-    ElMessage.success(`已清理 ${res ?? 0} 条半年前的审计日志`)
+    const res = await cleanAudits()
+    ElMessage.success(`已清理 ${res ?? 0} 条过期的审计日志`)
     reload()
   } catch {
     /* 失败提示已由 http 拦截器统一处理 */

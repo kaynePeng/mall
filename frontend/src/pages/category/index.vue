@@ -77,7 +77,9 @@ onLoad(loadCategories)
       <scroll-view class="side" scroll-y>
         <view v-for="item in categories" :key="item.id" class="side__item"
           :class="{ 'side__item--active': item.id === activeId || item.id === activeParent?.id }" @tap="switchCategory(item.id)">
-          <text>{{ item.name }}</text>
+          <image v-if="isImageIcon(item.icon)" class="side__icon-img" :src="item.icon" mode="aspectFit" />
+          <text v-else class="side__icon">{{ item.icon || '📦' }}</text>
+          <text class="side__name">{{ item.name }}</text>
         </view>
       </scroll-view>
 
@@ -145,21 +147,46 @@ onLoad(loadCategories)
 }
 
 .side {
-  width: 172rpx;
-  background: $bg-side;
+  width: 176rpx;
+  background: #fcfbf9;
   height: 100%;
+  border-right: 1rpx solid $border-color;
 }
 
 .side__item {
-  padding: 30rpx 12rpx;
-  text-align: center;
-  font-size: 25rpx;
+  display: flex;
+  align-items: center;
+  gap: 14rpx;
+  padding: 28rpx 20rpx;
+  font-size: 26rpx;
   color: $text-secondary;
   position: relative;
 }
 
+.side__item:active {
+  background: $bg-subtle;
+}
+
+.side__icon {
+  font-size: 32rpx;
+  width: 36rpx;
+  text-align: center;
+  flex-shrink: 0;
+}
+
+.side__icon-img {
+  width: 36rpx;
+  height: 36rpx;
+  flex-shrink: 0;
+  border-radius: 50%;
+}
+
+.side__name {
+  line-height: 1.4;
+}
+
 .side__item--active {
-  background: $bg-card;
+  background: $brand-color-weak;
   color: $brand-color-deep;
   font-weight: 600;
 }
@@ -171,8 +198,8 @@ onLoad(loadCategories)
   top: 50%;
   transform: translateY(-50%);
   width: 6rpx;
-  height: 40rpx;
-  border-radius: 3rpx;
+  height: 36rpx;
+  border-radius: 0 3rpx 3rpx 0;
   background: $brand-color;
 }
 

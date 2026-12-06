@@ -16,10 +16,11 @@
     <version>1.0.0</version>
     <packaging>pom</packaging>
     <name>mall-parent</name>
-    <description>商城父工程：mall-common 公共 / mall-server 商城服务 / mall-admin-server 管理后台服务</description>
+    <description>商城父工程：mall-common 公共 / mall-logistics 物流能力 / mall-server 商城服务 / mall-admin-server 管理后台服务</description>
 
     <modules>
         <module>mall-common</module>
+        <module>mall-logistics</module>
         <module>mall-server</module>
         <module>mall-admin-server</module>
     </modules>
@@ -38,6 +39,11 @@
             <dependency>
                 <groupId>com.mall</groupId>
                 <artifactId>mall-common</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.mall</groupId>
+                <artifactId>mall-logistics</artifactId>
                 <version>${project.version}</version>
             </dependency>
             <dependency>

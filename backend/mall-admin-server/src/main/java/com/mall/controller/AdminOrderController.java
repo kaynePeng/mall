@@ -6,6 +6,8 @@ import com.mall.common.Result;
 import com.mall.dto.order.AdminOrderRemarkReq;
 import com.mall.dto.order.AdminOrderVO;
 import com.mall.dto.order.AdminShipReq;
+import com.mall.dto.order.OrderTraceListVO;
+import com.mall.express.OrderTraceService;
 import com.mall.security.RequirePerm;
 import com.mall.service.order.AdminOrderService;
 import com.mall.support.ExcelResponse;
@@ -16,6 +18,7 @@ import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -32,6 +35,7 @@ import java.time.LocalDate;
 public class AdminOrderController {
 
     private final AdminOrderService adminOrderService;
+    private final OrderTraceService orderTraceService;
 
 
     @Operation(summary = "订单分页列表")
@@ -83,5 +87,17 @@ public class AdminOrderController {
     public Result<Void> remark(@PathVariable Long id, @Valid @RequestBody AdminOrderRemarkReq req) {
         adminOrderService.remark(id, req);
         return Result.ok();
+    }
+
+    @Operation(summary = "物流轨迹（只读缓存）")
+    @GetMapping("/{id}/traces")
+    public Result<OrderTraceListVO> traces(@PathVariable Long id) {
+        return Result.ok(orderTraceService.cached(adminOrderService.shipment(id)));
+    }
+
+    @Operation(summary = "手动刷新物流轨迹（强制回源一次）")
+    @PostMapping("/{id}/traces/refresh")
+    public Result<OrderTraceListVO> refreshTraces(@PathVariable Long id) {
+        return Result.ok(orderTraceService.refresh(adminOrderService.shipment(id)));
     }
 }

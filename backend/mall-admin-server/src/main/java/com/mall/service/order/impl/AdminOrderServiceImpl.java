@@ -12,6 +12,7 @@ import com.mall.dto.order.AdminOrderItemVO;
 import com.mall.dto.order.AdminOrderRemarkReq;
 import com.mall.dto.order.AdminOrderVO;
 import com.mall.dto.order.AdminShipReq;
+import com.mall.dto.order.OrderShipment;
 import com.mall.entity.order.Order;
 import com.mall.entity.order.OrderItem;
 import com.mall.entity.order.OrderPromotion;
@@ -131,6 +132,12 @@ public class AdminOrderServiceImpl implements AdminOrderService {
         AdminOrderVO vo = toVO(order, null);
         attachItems(List.of(order), List.of(vo));
         return vo;
+    }
+
+    @Override
+    public OrderShipment shipment(Long id) {
+        Order order = requireOrder(id);
+        return new OrderShipment(order.getId(), order.getOrderNo(), order.getCompany(), order.getTrackingNo());
     }
 
     @Transactional

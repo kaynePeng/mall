@@ -424,6 +424,26 @@ PREPARE order_items_refunded_stmt FROM @order_items_refunded_ddl;
 EXECUTE order_items_refunded_stmt;
 DEALLOCATE PREPARE order_items_refunded_stmt;
 
+-- 物流轨迹：从快递查询服务拉回来的节点快照，只追加。
+-- 唯一键 order_id + trace_time + context 前缀保证重复拉取幂等，写入失败即跳过。
+CREATE TABLE IF NOT EXISTS order_traces (
+    id          BIGINT       NOT NULL AUTO_INCREMENT COMMENT '主键',
+    order_id    BIGINT       NOT NULL COMMENT '所属订单 id',
+    order_no    VARCHAR(32)  NOT NULL COMMENT '业务单号，便于按单排查',
+    tracking_no VARCHAR(64)  NOT NULL COMMENT '物流单号',
+    state       VARCHAR(16)  NOT NULL COMMENT '节点状态：collected 已揽收 transit 运输中 delivering 派送中 signed 已签收 problem 异常',
+    context     VARCHAR(255) NOT NULL COMMENT '轨迹描述（第三方原文）',
+    trace_time  DATETIME     NOT NULL COMMENT '节点时间，以快递公司为准',
+    create_time DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+    update_time DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
+    created_by  VARCHAR(32)  DEFAULT NULL COMMENT '创建人',
+    updated_by  VARCHAR(32)  DEFAULT NULL COMMENT '修改人',
+    deleted     TINYINT      NOT NULL DEFAULT 0 COMMENT '逻辑删除：0 未删除 1 已删除',
+    PRIMARY KEY (id),
+    UNIQUE KEY uk_order_id_time_context (order_id, trace_time, context(64)),
+    KEY idx_tracking_no (tracking_no)
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COMMENT = '订单物流轨迹';
+
 -- 会员成长账户：等级只由累计成长值决定，points_rate 是积分赠送倍率
 CREATE TABLE IF NOT EXISTS member_accounts (
     id           BIGINT   NOT NULL AUTO_INCREMENT COMMENT '主键',

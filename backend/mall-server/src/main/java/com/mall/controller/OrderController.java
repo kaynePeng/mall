@@ -5,7 +5,9 @@ import com.mall.common.PageResult;
 import com.mall.common.Result;
 import com.mall.dto.order.FreightRuleVO;
 import com.mall.dto.order.OrderCreateReq;
+import com.mall.dto.order.OrderTraceListVO;
 import com.mall.dto.order.OrderVO;
+import com.mall.express.OrderTraceService;
 import com.mall.security.UserContext;
 import com.mall.service.order.OrderService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -26,6 +28,7 @@ import org.springframework.web.bind.annotation.RestController;
 public class OrderController {
 
     private final OrderService orderService;
+    private final OrderTraceService orderTraceService;
 
 
     @Operation(summary = "创建订单")
@@ -66,5 +69,12 @@ public class OrderController {
     public Result<Void> confirm(@PathVariable Long id) {
         orderService.confirmReceipt(UserContext.requireUserId(), id);
         return Result.ok();
+    }
+
+    @Operation(summary = "物流轨迹（按需回源，签收后读缓存）")
+    @GetMapping("/{id}/traces")
+    public Result<OrderTraceListVO> traces(@PathVariable Long id) {
+        // 归属校验在订单域做，物流模块只认 OrderShipment
+        return Result.ok(orderTraceService.list(orderService.shipment(UserContext.requireUserId(), id)));
     }
 }

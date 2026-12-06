@@ -13,6 +13,7 @@ import com.mall.dto.order.FreightRuleVO;
 import com.mall.dto.order.OrderCreateReq;
 import com.mall.dto.order.OrderItemReq;
 import com.mall.dto.order.OrderItemVO;
+import com.mall.dto.order.OrderShipment;
 import com.mall.dto.order.OrderVO;
 import com.mall.entity.user.Address;
 import com.mall.entity.order.Cart;
@@ -284,6 +285,12 @@ public class OrderServiceImpl implements OrderService {
     public OrderVO detail(Long userId, Long id) {
         Order order = requireOwned(userId, id);
         return toVO(order, listItems(id));
+    }
+
+    @Override
+    public OrderShipment shipment(Long userId, Long id) {
+        Order order = requireOwned(userId, id);
+        return new OrderShipment(order.getId(), order.getOrderNo(), order.getCompany(), order.getTrackingNo());
     }
 
     @Transactional

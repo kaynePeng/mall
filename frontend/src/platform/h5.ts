@@ -70,6 +70,11 @@ export const h5Adapter: PlatformAdapter = {
     uni.setClipboardData({ data: `${options.title} ${url}` })
   },
 
+  async openExpress(_company: string, trackingNo: string): Promise<void> {
+    // 快递100 的免登录查询页，按单号直接出结果
+    window.open(`https://m.kuaidi100.com/result.jsp?nu=${encodeURIComponent(trackingNo)}`, '_blank')
+  },
+
   getEnv() {
     return { ua: navigator.userAgent, origin: window.location.origin }
   }

@@ -37,6 +37,12 @@ x-backend-env: &backend-env
   # true 桶匿名可读；改 false 后桶转私有，素材基址要改成 http://localhost:8080/api/file
   MINIO_PUBLIC_READ: ${MINIO_PUBLIC_READ:-true}
   WX_ENABLED: "false"
+  # 物流轨迹：默认关；开了要同时填 EBusinessID 与接口密钥，否则只展示单号
+  EXPRESS_ENABLED: ${EXPRESS_ENABLED:-false}
+  EXPRESS_EBUSINESS_ID: ${EXPRESS_EBUSINESS_ID:-}
+  EXPRESS_APP_KEY: ${EXPRESS_APP_KEY:-}
+  EXPRESS_DAILY_QUOTA: ${EXPRESS_DAILY_QUOTA:-300}
+  EXPRESS_CACHE_MINUTES: ${EXPRESS_CACHE_MINUTES:-30}
 
 services:
   mysql:

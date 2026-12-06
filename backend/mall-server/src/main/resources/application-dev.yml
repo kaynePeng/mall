@@ -60,6 +60,15 @@ app:
     enabled: ${APP_SMS_ENABLED:false}
     dev-fixed-code: ${APP_SMS_DEV_FIXED_CODE:123456}
 
+  # 物流轨迹：默认关闭，本地没有快递鸟凭证；未配置时只展示单号，不返回伪造轨迹
+  express:
+    enabled: ${EXPRESS_ENABLED:false}
+    e-business-id: ${EXPRESS_EBUSINESS_ID:}
+    app-key: ${EXPRESS_APP_KEY:}
+    # 免费档 500 次/天，留余量
+    daily-quota: ${EXPRESS_DAILY_QUOTA:300}
+    cache-minutes: ${EXPRESS_CACHE_MINUTES:30}
+
   # 本地联调：开启 /api/auth/login/dev，创建真实用户与真实 JWT（生产必须 false）
   dev-login-enabled: ${APP_DEV_LOGIN_ENABLED:true}
 

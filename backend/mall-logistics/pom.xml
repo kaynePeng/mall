@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <parent>
+        <groupId>com.mall</groupId>
+        <artifactId>mall-parent</artifactId>
+        <version>1.0.0</version>
+    </parent>
+
+    <artifactId>mall-logistics</artifactId>
+    <name>mall-logistics</name>
+    <description>
+        物流轨迹能力：快递查询适配、缓存、配额与降级。
+        对外只暴露 ExpressProvider / OrderTraceService 接口与 OrderTrace*VO；
+        第三方报文、签名、状态码只允许出现在 com.mall.express.impl 内，
+        交易侧（订单、售后）不得直接依赖实现类。将来真要拆成独立服务，把这个模块整体搬走即可。
+    </description>
+
+    <dependencies>
+        <dependency>
+            <groupId>com.mall</groupId>
+            <artifactId>mall-common</artifactId>
+        </dependency>
+        <!-- common 里的 lombok 是 optional，不传递，本模块自己声明一次 -->
+        <dependency>
+            <groupId>org.projectlombok</groupId>
+            <artifactId>lombok</artifactId>
+            <optional>true</optional>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-test</artifactId>
+            <scope>test</scope>
+        </dependency>
+    </dependencies>
+</project>

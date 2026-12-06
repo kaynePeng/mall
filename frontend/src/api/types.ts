@@ -140,6 +140,22 @@ export interface Order {
   shipRemark?: string
 }
 
+/** 物流轨迹节点 */
+export interface OrderTrace {
+  state: 'collected' | 'transit' | 'delivering' | 'signed' | 'problem'
+  stateText: string
+  context: string
+  traceTime: string
+}
+
+export interface OrderTraceList {
+  /** 按时间倒序，第 0 条是最新节点 */
+  list: OrderTrace[]
+  /** 是否已接入该快递公司的查询服务，false 时只展示单号 */
+  supported: boolean
+  message?: string
+}
+
 export interface UserProfile {
   id: string
   nickname: string

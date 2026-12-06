@@ -1,12 +1,21 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { Search, View, Van, CircleClose, Download } from '@element-plus/icons-vue'
+import { Search, View, Van, CircleClose, Download, Refresh } from '@element-plus/icons-vue'
 import PageWrap from '../../components/PageWrap.vue'
 import TableAction from '../../components/TableAction.vue'
 import { DEFAULT_PAGE_SIZE } from '../../utils/constants'
 import { saveExcel } from '../../utils/download'
-import { adminOrderClose, adminOrderDetail, adminOrderExport, adminOrderList, adminOrderRemark, adminOrderShip } from '../../api'
+import {
+  adminOrderClose,
+  adminOrderDetail,
+  adminOrderExport,
+  adminOrderList,
+  adminOrderRefreshTraces,
+  adminOrderRemark,
+  adminOrderShip,
+  adminOrderTraces
+} from '../../api'
 
 interface OrderItem {
   goodsId: string
@@ -69,6 +78,17 @@ const detailVisible = ref(false)
 const detailLoading = ref(false)
 const currentOrder = ref<OrderRow | null>(null)
 
+interface OrderTrace {
+  state: string
+  stateText: string
+  context: string
+  traceTime: string
+}
+
+const traces = ref<OrderTrace[]>([])
+const traceLoading = ref(false)
+const traceMessage = ref('')
+
 const shipVisible = ref(false)
 const shipping = ref(false)
 const shipForm = ref({ id: '', company: companies[0], trackingNo: '', shipRemark: '' })
@@ -127,11 +147,50 @@ async function exportExcel() {
 async function openDetail(row: OrderRow) {
   detailVisible.value = true
   detailLoading.value = true
+  traces.value = []
+  traceMessage.value = ''
   try {
     currentOrder.value = await adminOrderDetail(row.id)
+    // 详情先出来，轨迹慢一点不影响看单
+    if (currentOrder.value?.trackingNo) loadTraces(row.id)
   } finally {
     detailLoading.value = false
   }
+}
+
+async function loadTraces(id: string) {
+  traceLoading.value = true
+  try {
+    const data = await adminOrderTraces(id)
+    traces.value = data.list || []
+    traceMessage.value = data.message || ''
+  } catch (err) {
+    traceMessage.value = err instanceof Error ? err.message : '轨迹加载失败'
+  } finally {
+    traceLoading.value = false
+  }
+}
+
+async function refreshTraces() {
+  if (!currentOrder.value) return
+  traceLoading.value = true
+  try {
+    const data = await adminOrderRefreshTraces(currentOrder.value.id)
+    traces.value = data.list || []
+    traceMessage.value = data.message || ''
+    ElMessage.success(data.message || '轨迹已刷新')
+  } catch (err) {
+    traceMessage.value = err instanceof Error ? err.message : '刷新失败'
+  } finally {
+    traceLoading.value = false
+  }
+}
+
+const timelineType = (state: string) => {
+  if (state === 'signed') return 'success'
+  if (state === 'problem') return 'danger'
+  if (state === 'delivering') return 'warning'
+  return 'primary'
 }
 
 function openShip(row: OrderRow) {
@@ -304,6 +363,25 @@ onMounted(load)
             <span class="pay">实付 {{ yuan(currentOrder.payAmount) }}</span>
             <span v-if="currentOrder.refundedAmount">已退 {{ yuan(currentOrder.refundedAmount) }}</span>
           </div>
+
+          <div v-if="currentOrder.trackingNo" class="trace-panel">
+            <div class="trace-head">
+              <span class="trace-title">物流轨迹</span>
+              <el-button size="small" :icon="Refresh" :loading="traceLoading" @click="refreshTraces">刷新轨迹</el-button>
+            </div>
+            <el-timeline v-if="traces.length" class="trace-list">
+              <el-timeline-item
+                v-for="(trace, index) in traces"
+                :key="`${trace.traceTime}-${index}`"
+                :timestamp="trace.traceTime"
+                :type="timelineType(trace.state)"
+                :hollow="index !== 0"
+              >
+                {{ trace.context }}
+              </el-timeline-item>
+            </el-timeline>
+            <div v-else class="muted trace-empty">{{ traceMessage || '暂无轨迹' }}</div>
+          </div>
         </template>
       </div>
       <template #footer>
@@ -381,5 +459,27 @@ onMounted(load)
 .amounts .pay {
   color: var(--ui-danger, #f56c6c);
   font-weight: 600;
+}
+.trace-panel {
+  margin-top: 18px;
+  padding-top: 14px;
+  border-top: 1px solid var(--ui-border, #ebeef5);
+}
+.trace-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 10px;
+}
+.trace-title {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--ui-text-1);
+}
+.trace-list {
+  padding-left: 2px;
+}
+.trace-empty {
+  padding: 8px 0;
 }
 </style>

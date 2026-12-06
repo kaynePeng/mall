@@ -86,6 +86,9 @@ export const adminOrderDetail = (id) => http.get(`/admin/orders/${id}`)
 export const adminOrderShip = (id, data) => http.put(`/admin/orders/${id}/ship`, data)
 export const adminOrderClose = (id) => http.put(`/admin/orders/${id}/close`)
 export const adminOrderRemark = (id, data) => http.put(`/admin/orders/${id}/remark`, data)
+/** 物流轨迹：只读缓存；refresh 会强制回源一次，受每日配额约束 */
+export const adminOrderTraces = (id) => http.get(`/admin/orders/${id}/traces`)
+export const adminOrderRefreshTraces = (id) => http.post(`/admin/orders/${id}/traces/refresh`)
 
 /* ---------- 商城管理：会员 / 优惠券 / 评价 / 看板 ---------- */
 export const adminMemberList = (params) => http.get('/admin/members', { params })

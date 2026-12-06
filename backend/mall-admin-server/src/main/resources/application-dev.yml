@@ -39,3 +39,10 @@ app:
     public-base-url: ${MINIO_PUBLIC_BASE_URL:}
     # 与 mall-server 同一只桶：两边都启动时以最后启动的设置为准，必须保持一致
     public-read: ${MINIO_PUBLIC_READ:true}
+  # 物流轨迹：与 mall-server 同一套凭证，后台「刷新轨迹」也走这里
+  express:
+    enabled: ${EXPRESS_ENABLED:false}
+    e-business-id: ${EXPRESS_EBUSINESS_ID:}
+    app-key: ${EXPRESS_APP_KEY:}
+    daily-quota: ${EXPRESS_DAILY_QUOTA:300}
+    cache-minutes: ${EXPRESS_CACHE_MINUTES:30}

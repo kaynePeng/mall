@@ -1,5 +1,5 @@
 import { http } from '@/utils/request'
-import type { CartItem, Order, PageResult } from './types'
+import type { CartItem, Order, OrderTraceList, PageResult } from './types'
 
 export interface CreateOrderPayload {
   items: Pick<CartItem, 'goodsId' | 'skuId' | 'quantity'>[]
@@ -39,4 +39,9 @@ export function cancelOrder(id: string, reason?: string) {
 
 export function confirmReceipt(id: string) {
   return http.post<null>(`/order/${id}/confirm`, {})
+}
+
+/** 物流轨迹：后端按需回源并缓存，签收后只读库 */
+export function getOrderTraces(id: string) {
+  return http.get<OrderTraceList>(`/order/${id}/traces`)
 }

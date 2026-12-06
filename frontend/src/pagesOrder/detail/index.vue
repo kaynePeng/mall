@@ -2,13 +2,29 @@
 import { computed, ref } from 'vue'
 import { onLoad } from '@dcloudio/uni-app'
 import PriceTag from '@/components/PriceTag.vue'
-import { cancelOrder, confirmReceipt, getOrderDetail } from '@/api/order'
+import { cancelOrder, confirmReceipt, getOrderDetail, getOrderTraces } from '@/api/order'
 import { payOrder, queryPayResult } from '@/api/pay'
+import { platform } from '@/platform'
 import { useCartStore } from '@/stores/cart'
-import type { Order } from '@/api/types'
+import type { Order, OrderTrace } from '@/api/types'
 
 const order = ref<Order | null>(null)
 const cart = useCartStore()
+
+// 轨迹是增强信息：查不到只影响这一块，不影响订单本身
+const traces = ref<OrderTrace[]>([])
+const traceMessage = ref('')
+const showAllTraces = ref(false)
+// 物流描述常带电话和地址，一屏放不下：默认露出 3 条，单条文案折两行、点一下展开
+const previewNodes = 3
+const expandedTraces = ref<Record<number, boolean>>({})
+const visibleTraces = computed(() =>
+  showAllTraces.value ? traces.value : traces.value.slice(0, previewNodes)
+)
+
+function toggleTrace(index: number) {
+  expandedTraces.value = { ...expandedTraces.value, [index]: !expandedTraces.value[index] }
+}
 
 // 状态文案与订单列表页保持一致，closed/completed 不能都显示成“进行中”
 const statusText: Record<string, string> = {
@@ -23,7 +39,24 @@ onLoad(async (query) => {
   const id = (query?.id as string) || ''
   if (!id) return
   order.value = await getOrderDetail(id).catch(() => null)
+  await loadTraces()
 })
+
+async function loadTraces() {
+  if (!order.value?.trackingNo) return
+  try {
+    const data = await getOrderTraces(order.value.id)
+    traces.value = data.list || []
+    traceMessage.value = data.message || ''
+  } catch {
+    traceMessage.value = '物流信息暂时查不到，可复制单号自行查询'
+  }
+}
+
+function openExpress() {
+  if (!order.value?.trackingNo) return
+  platform.openExpress(order.value.company || '', order.value.trackingNo)
+}
 
 async function payAgain() {
   if (!order.value) return
@@ -128,16 +161,55 @@ function copyTracking() {
     </view>
 
     <view class="card logistics" v-if="order.trackingNo">
-      <view class="meta__row"><text>物流公司</text><text>{{ order.company }}</text></view>
-      <view class="meta__row">
-        <text>物流单号</text>
-        <view class="meta__value">
-          <text class="meta__no" selectable @tap="copyTracking">{{ order.trackingNo }}</text>
-          <text class="meta__copy" @tap="copyTracking">复制</text>
+      <view class="logistics__head">
+        <text class="logistics__title">物流信息</text>
+        <text class="logistics__link" @tap="openExpress">去查询 ›</text>
+      </view>
+
+      <!-- 承运信息：公司 + 单号一行，单号可复制 -->
+      <view class="carrier">
+        <text class="carrier__name">{{ order.company }}</text>
+        <text class="carrier__no" selectable>{{ order.trackingNo }}</text>
+        <text class="carrier__copy" @tap="copyTracking">复制</text>
+      </view>
+
+      <view class="timeline" v-if="traces.length">
+        <view class="node" v-for="(item, index) in visibleTraces" :key="`${item.traceTime}-${index}`">
+          <view class="node__rail">
+            <view
+              class="node__dot"
+              :class="[`node__dot--${item.state}`, { 'node__dot--lead': index === 0 }]"
+            ></view>
+            <view class="node__line" v-if="index < visibleTraces.length - 1"></view>
+          </view>
+          <view class="node__body">
+            <view class="node__meta">
+              <text
+                class="node__state"
+                :class="[`node__state--${item.state}`, { 'node__state--lead': index === 0 }]"
+              >{{ item.stateText }}</text>
+              <text class="node__time">{{ item.traceTime }}</text>
+            </view>
+            <text
+              class="node__text"
+              :class="{ 'node__text--clamp': !expandedTraces[index] }"
+              @tap="toggleTrace(index)"
+            >{{ item.context }}</text>
+          </view>
+        </view>
+        <view class="timeline__more" v-if="traces.length > previewNodes" @tap="showAllTraces = !showAllTraces">
+          {{ showAllTraces ? '收起物流信息' : `展开全部 ${traces.length} 条` }}
+          <text class="timeline__caret">{{ showAllTraces ? '⌃' : '⌄' }}</text>
         </view>
       </view>
-      <view class="meta__row" v-if="order.shipTime"><text>发货时间</text><text>{{ order.shipTime }}</text></view>
-      <view class="meta__row" v-if="order.shipRemark"><text>发货备注</text><text>{{ order.shipRemark }}</text></view>
+      <view class="logistics__empty" v-else>
+        <text class="logistics__empty-text">{{ traceMessage || '物流信息更新中' }}</text>
+      </view>
+
+      <view class="logistics__foot">
+        <text v-if="order.shipTime">发货时间 {{ order.shipTime }}</text>
+        <text v-if="order.shipRemark" class="logistics__remark">发货备注 {{ order.shipRemark }}</text>
+      </view>
     </view>
 
     <view class="card goods">
@@ -275,28 +347,220 @@ function copyTracking() {
   word-break: break-all;
 }
 
-.meta__value {
-  flex: 1;
-  min-width: 0;
+/* ---- 物流信息 ---- */
+/* 卡片左右外边距：.card 只给了 padding，不补 margin 会贴到屏幕边缘 */
+.logistics {
+  margin: 0 $page-padding 16rpx;
+  padding: 28rpx;
+}
+
+.logistics__head {
   display: flex;
   align-items: center;
-  justify-content: flex-end;
+  justify-content: space-between;
+  margin-bottom: 20rpx;
+}
+
+.logistics__title {
+  font-size: 30rpx;
+  font-weight: 700;
+  color: $text-primary;
+}
+
+.logistics__link {
+  font-size: 24rpx;
+  color: $brand-color-deep;
+  padding: 8rpx 0 8rpx 24rpx;
+}
+
+/* 空态：浅底提示块，别让它看起来像报错 */
+.logistics__empty {
+  margin-bottom: 24rpx;
+  padding: 20rpx 24rpx;
+  border-left: 6rpx solid $brand-color-border;
+  border-radius: $radius-sm;
+  background: $bg-subtle;
+}
+
+.logistics__empty-text {
+  font-size: 25rpx;
+  line-height: 38rpx;
+  color: $text-secondary;
+}
+
+/* 承运信息：公司 + 单号 + 复制，一行放下；单号长时省略中间不换行 */
+.carrier {
+  display: flex;
+  align-items: center;
+  gap: 12rpx;
+  padding-bottom: 20rpx;
+  margin-bottom: 24rpx;
+  border-bottom: 1rpx solid $border-color;
+}
+
+.carrier__name {
+  flex-shrink: 0;
+  font-size: 26rpx;
+  font-weight: 600;
+  color: $text-primary;
+}
+
+.carrier__no {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: 26rpx;
+  letter-spacing: 1rpx;
+  color: $text-secondary;
+}
+
+.carrier__copy {
+  flex-shrink: 0;
+  padding: 2rpx 16rpx;
+  border: 1rpx solid $brand-color-border;
+  border-radius: $radius-pill;
+  font-size: 22rpx;
+  line-height: 34rpx;
+  color: $brand-color-deep;
+}
+
+/* 时间线：左侧圆点 + 竖线，最新一条加粗着色 */
+.timeline {
+  display: flex;
+  flex-direction: column;
+}
+
+.node {
+  display: flex;
+  gap: 20rpx;
+}
+
+.node__rail {
+  flex-shrink: 0;
+  width: 24rpx;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.node__dot {
+  width: 14rpx;
+  height: 14rpx;
+  margin-top: 12rpx;
+  border-radius: 50%;
+  background: $border-strong;
+}
+
+/* 最新节点：外圈 + 实心，视觉上"当前进度" */
+.node__dot--lead {
+  width: 20rpx;
+  height: 20rpx;
+  margin-top: 9rpx;
+  background: $brand-color-deep;
+  box-shadow: 0 0 0 6rpx $brand-color-weak;
+}
+
+.node__dot--signed {
+  background: $wechat-green;
+}
+
+.node__dot--problem {
+  background: $accent-hot;
+}
+
+.node__line {
+  flex: 1;
+  width: 2rpx;
+  margin: 6rpx 0;
+  background: $border-color;
+}
+
+.node__body {
+  flex: 1;
+  min-width: 0;
+  padding-bottom: 28rpx;
+}
+
+.node__meta {
+  display: flex;
+  align-items: baseline;
   gap: 16rpx;
 }
 
-.meta__no {
+.node__state {
+  font-size: 27rpx;
+  font-weight: 600;
+  color: $text-secondary;
+}
+
+.node__state--lead {
+  font-size: 30rpx;
+  font-weight: 700;
   color: $text-primary;
+}
+
+/* 当前节点的颜色跟状态走：签收绿、问题件红，其余用品牌色 */
+.node__state--lead.node__state--signed {
+  color: $wechat-green;
+}
+
+.node__state--lead.node__state--problem {
+  color: $accent-hot;
+}
+
+.node__time {
+  font-size: 22rpx;
+  color: $text-placeholder;
+}
+
+.node__text {
+  display: block;
+  margin-top: 8rpx;
+  font-size: 25rpx;
+  line-height: 38rpx;
+  color: $text-secondary;
   word-break: break-all;
 }
 
-/* 复制：独立点按区，不再和单号拼成一段文字（长单号会把它挤到看不见） */
-.meta__copy {
-  flex-shrink: 0;
-  padding: 4rpx 16rpx;
-  border: 1rpx solid $brand-color-border;
-  border-radius: $radius-pill;
+/* 折两行，点一下展开全文 */
+.node__text--clamp {
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.timeline__more {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8rpx;
+  padding-top: 4rpx;
   font-size: 24rpx;
   color: $brand-color-deep;
+}
+
+.timeline__caret {
+  font-size: 22rpx;
+}
+
+/* 发货时间/备注：弱化的脚注，不抢时间线 */
+.logistics__foot {
+  display: flex;
+  flex-direction: column;
+  gap: 6rpx;
+  margin-top: 24rpx;
+  padding-top: 20rpx;
+  border-top: 1rpx solid $border-color;
+  font-size: 23rpx;
+  line-height: 34rpx;
+  color: $text-placeholder;
+}
+
+.logistics__remark {
+  word-break: break-all;
 }
 
 .actions {

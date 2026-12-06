@@ -46,6 +46,30 @@ export const mpWeixinAdapter: PlatformAdapter = {
     console.warn('[share] 小程序端请在页面内实现 onShareAppMessage', options)
   },
 
+  async openExpress(_company: string, trackingNo: string): Promise<void> {
+    // 微信物流助手未开通（或单号不是微信渠道下单）时 openBusinessView 会失败，一律退化为复制单号
+    const wxApi = (globalThis as unknown as {
+      wx?: { openBusinessView?: (options: Record<string, unknown>) => void }
+    }).wx
+    if (wxApi?.openBusinessView) {
+      try {
+        await new Promise<void>((resolve, reject) => {
+          wxApi.openBusinessView?.({
+            businessType: 'weappLogistics',
+            extraData: { trackingNo },
+            success: () => resolve(),
+            fail: (err: unknown) => reject(err)
+          })
+        })
+        return
+      } catch {
+        // 落到下面的复制单号
+      }
+    }
+    uni.setClipboardData({ data: trackingNo })
+    uni.showToast({ title: '单号已复制，可在微信中查询', icon: 'none' })
+  },
+
   getEnv() {
     return uni.getSystemInfoSync() as unknown as Record<string, unknown>
   }

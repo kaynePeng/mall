@@ -4,6 +4,7 @@ import com.mall.common.PageResult;
 import com.mall.dto.order.AdminOrderRemarkReq;
 import com.mall.dto.order.AdminOrderVO;
 import com.mall.dto.order.AdminShipReq;
+import com.mall.dto.order.OrderShipment;
 
 import java.time.LocalDate;
 
@@ -13,6 +14,9 @@ public interface AdminOrderService {
                                   LocalDate startDate, LocalDate endDate);
 
     AdminOrderVO detail(Long id);
+
+    /** 物流模块入参：只取发货需要的字段，物流域不直接查 orders 表 */
+    OrderShipment shipment(Long id);
 
     void ship(Long id, AdminShipReq req);
 

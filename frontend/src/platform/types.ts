@@ -33,5 +33,7 @@ export interface PlatformAdapter {
   login(): Promise<LoginResult>
   requestPayment(params: PayRequest): Promise<void>
   share(options: ShareOptions): Promise<void>
+  /** 用单号去第三方页面查物流；端上没有可用入口时降级为复制单号 */
+  openExpress(company: string, trackingNo: string): Promise<void>
   getEnv(): Record<string, unknown>
 }

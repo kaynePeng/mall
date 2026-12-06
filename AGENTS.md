@@ -37,6 +37,7 @@ mall/
 ├─ frontend/   # 前端：uni-app + Vue3 + TS，一套代码产出 mp-weixin 与 h5（src/、package.json、vite.config.ts 都在这里）
 ├─ backend/    # 后端父工程（Maven 多模块，Spring Boot 3.3.5 + MyBatis-Plus + MySQL 8）
 │  ├─ mall-common/       # 公共层：Result/异常、entity、mapper、JWT 与鉴权、通用配置
+│  ├─ mall-logistics/    # 物流域：快递查询与轨迹缓存（被两个服务依赖，不反向依赖订单表）
 │  ├─ mall-server/       # 商城服务（小程序/H5 用户端），端口 8080，负责建表与种子
 │  └─ mall-admin-server/ # 管理后台服务（/api/admin/**，端口 8081），不做 sql 初始化
 └─ admin/      # 管理后台前端：Vue3 + Element Plus，端口 5175
@@ -52,7 +53,7 @@ mall/
 # 后端编译：PATH 里默认 JDK 17，项目要 21，必须显式指定
 $env:JAVA_HOME='C:\software\softwarePackage\jdk_21'
 cd C:\workspace\my-workspace\mall\backend
-mvn -q -DskipTests package          # 父工程一次构建三个模块
+mvn -q -DskipTests package          # 父工程一次构建全部模块（common / logistics / server / admin-server）
 
 # 后端启动（两个进程：商城 8080 / 管理后台 8081；接口都自带 /api 前缀，代理不做 rewrite）
 java -jar mall-server/target/mall-server.jar
@@ -99,6 +100,7 @@ npm run build
 ## 3. 后端规范（`com.mall`）
 
 - 包结构：`common`（Result / PageResult / ErrorCode / BusinessException / GlobalExceptionHandler）、`config`、`security`（JwtUtil / AuthInterceptor / UserContext）、`controller`、`service`、`mapper`、`entity`、`dto`。
+- **`mall-logistics` 模块边界**：物流域代码只放这里（`com.mall.express`），两个服务依赖它、不复制实现。它不认识订单实体、不注入 `OrderMapper`，入参统一用 `com.mall.dto.order.OrderShipment`；订单归属校验与读取留在订单域（`OrderService.shipment` / `AdminOrderService.shipment`）。改这块保持「可拆成独立服务」的形态：接口 + DTO 契约，别塞回 `mall-common` 或 `mall-server`。
 - **service 按业务域分子包，接口 + 实现两层**：接口在 `com.mall.service.<域>`（`auth` / `user` / `goods` / `cart` / `order` / `pay` / `catalog` / `system` / `audit` / `storage`），实现类在 `com.mall.service.<域>.impl.XxxServiceImpl`，`@Service` / `@Transactional` 只打在实现类上。Controller 与跨域调用一律按**接口**注入，不要 import `impl` 包。
 - 接口级权限走自研注解：controller（方法或类）标 `@RequirePerm("mall:goods")`，多码 `@RequirePerm({"mall:goods", "mall:banner"})`（任一命中即通过），由 `AdminPermInterceptor` 判定（权限码来源 `sys_menus.perm`，超管 `*` 直接放行）。**不要引 Spring Security，也不要写 SpEL 调 bean 的 `@PreAuthorize`**；忘标注解会被 `AdminPermCoverageCheck` 在启动时拦下。
 - 管理端口令摘要集中在 `com.mall.service.auth.PasswordHasher`（`hash` / `verify`），登录校验与账号维护共用，不要各自复制一份。
@@ -130,7 +132,7 @@ npm run build
 
 ## 5. 改完自检
 
-- 后端：`mvn -q -DskipTests package          # 父工程一次构建三个模块` 通过；涉及建表/种子需重启后端确认数据到位（`SHOW TABLES` + 行数）。
+- 后端：`mvn -q -DskipTests package          # 父工程一次构建全部模块` 通过；涉及建表/种子需重启后端确认数据到位（`SHOW TABLES` + 行数）。
 - 前端：`npm run type-check` 与 `npm run build:h5` 通过。
 - 小程序端：`npm run dev:mp-weixin` 产物能在微信开发者工具打开，`manifest.json` 的 `mp-weixin.appid` 已填。
 - 新增/改动接口必须同步 `src/api/*.ts` 与 `src/api/types.ts`，路径与字段名两端对齐。

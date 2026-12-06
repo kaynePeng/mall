@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { computed, nextTick, ref } from 'vue'
-import { onLoad } from '@dcloudio/uni-app'
+import { computed, nextTick, ref, watch } from 'vue'
+import { onLoad, onUnload } from '@dcloudio/uni-app'
 import GoodsCard from '@/components/GoodsCard.vue'
 import EmptyState from '@/components/EmptyState.vue'
 import { getBannerList, getCategoryList, getGoodsList } from '@/api/goods'
@@ -16,10 +16,27 @@ const active = computed(() => {
   }
   return undefined
 })
-const goods = ref<Goods[]>([])
+// 已加载的商品按一级分类分段，便于滚动时定位高亮（上滑可回退）
+const segments = ref<{ topId: string; items: Goods[] }[]>([])
+const goods = computed(() => segments.value.flatMap((s) => s.items))
 const banner = ref<Banner | null>(null)
 const scrollTop = ref(0)
+const loadingMore = ref(false)
 const activeParent = computed(() => categories.value.find((c) => c.children?.some((x) => x.id === activeId.value)))
+
+// 当前已展开到的一级分类下标；到底后从它后面一类继续追加
+const topIndex = ref(0)
+
+async function fetchGoods(categoryId: string) {
+  // shortcut: 分类页不滚动分页，一次取 100 条；某个分类真超过 100 个商品再改续拉
+  const res = await getGoodsList({ categoryId, page: 1, pageSize: 100 }).catch(() => null)
+  return res?.list ?? []
+}
+
+function topCategoryId(id: string) {
+  const top = categories.value.find((c) => c.id === id || c.children?.some((x) => x.id === id))
+  return top?.id ?? id
+}
 
 async function loadCategories() {
   const [list, banners] = await Promise.all([
@@ -29,24 +46,132 @@ async function loadCategories() {
   categories.value = list
   banner.value = banners[0] ?? null
   if (list.length) {
+    topIndex.value = 0
     activeId.value = list[0].id
-    loadGoods(list[0].id)
+    const items = await fetchGoods(list[0].id)
+    segments.value = [{ topId: list[0].id, items }]
   }
 }
 
-async function loadGoods(categoryId: string) {
-  const res = await getGoodsList({ categoryId, page: 1, pageSize: 20 }).catch(() => null)
-  goods.value = res?.list ?? []
+function topIndexOf(id: string) {
+  const idx = categories.value.findIndex((c) => c.id === id || c.children?.some((x) => x.id === id))
+  return idx >= 0 ? idx : 0
 }
 
-function switchCategory(id: string) {
+async function switchCategory(id: string) {
   if (id === activeId.value) return
+  topIndex.value = topIndexOf(id)
   activeId.value = id
-  loadGoods(id)
+  const items = await fetchGoods(id)
+  segments.value = [{ topId: topCategoryId(id), items }]
   scrollTop.value = 0
   nextTick(() => {
     scrollTop.value = 1
   })
+}
+
+// 滚到底：自动加载下一个一级分类的商品并追加，左侧高亮跟随
+async function onReachBottom() {
+  if (loadingMore.value || topIndex.value >= categories.value.length - 1) return
+  loadingMore.value = true
+  try {
+    const next = categories.value[topIndex.value + 1]
+    topIndex.value += 1
+    const items = await fetchGoods(next.id)
+    segments.value.push({ topId: next.id, items })
+    activeId.value = next.id
+  } finally {
+    loadingMore.value = false
+  }
+}
+
+// 分段高亮：优先用 IntersectionObserver（小程序与 H5 均为原生能力，不用逐帧查节点），
+// 老 WebView 没有原生 IntersectionObserver 时退回节流的滚动查询
+const HIGH_LIGHT_OFFSET = 80
+let observerSupported = true
+let observers: { topId: string; ob: UniApp.IntersectionObserver }[] = []
+const visibleTops = new Map<string, number>()
+
+function clearObservers() {
+  observers.forEach((o) => o.ob.disconnect())
+  observers = []
+  visibleTops.clear()
+}
+
+// 视口顶部所属分段：取「进入视口且顶端在阈值以上」的最后一类，都没有则取最靠上的一类
+function refreshActive() {
+  let chosen = ''
+  for (const seg of segments.value) {
+    const top = visibleTops.get(seg.topId)
+    if (top === undefined) continue
+    if (top <= HIGH_LIGHT_OFFSET) {
+      chosen = seg.topId
+    } else if (!chosen) {
+      chosen = seg.topId
+      break
+    } else {
+      break
+    }
+  }
+  if (chosen && chosen !== activeId.value) activeId.value = chosen
+}
+
+function setupObservers() {
+  clearObservers()
+  if (!observerSupported || !segments.value.length) return
+  try {
+    for (const seg of segments.value) {
+      const ob = uni.createIntersectionObserver({ thresholds: [0, 1] })
+      ob.relativeTo('.content').observe(`#seg-${seg.topId}`, (res) => {
+        if (res.intersectionRatio > 0) {
+          // 目标顶端相对参照区域（.content）顶端的偏移
+          visibleTops.set(seg.topId, res.boundingClientRect.top - (res.relativeRect?.top ?? 0))
+        } else {
+          visibleTops.delete(seg.topId)
+        }
+        refreshActive()
+      })
+      observers.push({ topId: seg.topId, ob })
+    }
+  } catch (e) {
+    observerSupported = false
+    clearObservers()
+  }
+}
+
+watch(
+  () => segments.value.map((s) => s.topId).join('|'),
+  () => nextTick(setupObservers)
+)
+onUnload(clearObservers)
+
+// 兜底：老 WebView 无 IntersectionObserver 时，滚动按 150ms 节流查一次位置
+let lastScrollAt = 0
+function onContentScroll() {
+  if (observerSupported) return
+  const now = Date.now()
+  if (now - lastScrollAt < 150) return
+  lastScrollAt = now
+  const query = uni.createSelectorQuery()
+  query.select('.content').boundingClientRect()
+  segments.value.forEach((s) => query.select(`#seg-${s.topId}`).boundingClientRect())
+  query.exec((res) => {
+    const box = res[0]
+    if (!box) return
+    const threshold = box.top + HIGH_LIGHT_OFFSET
+    let hitId = segments.value[0]?.topId
+    for (let i = 1; i < segments.value.length; i += 1) {
+      const r = res[i]
+      if (r && r.top <= threshold) hitId = segments.value[i].topId
+      else break
+    }
+    if (hitId && hitId !== activeId.value) activeId.value = hitId
+  })
+}
+
+function categoryName(id: string) {
+  const c = categories.value.find((x) => x.id === id)
+  return c?.name ?? ''
 }
 
 function isImageIcon(icon?: string) {
@@ -83,7 +208,7 @@ onLoad(loadCategories)
         </view>
       </scroll-view>
 
-      <scroll-view class="content" scroll-y :scroll-top="scrollTop">
+      <scroll-view class="content" scroll-y :scroll-top="scrollTop" lower-threshold="120" @scrolltolower="onReachBottom" @scroll="onContentScroll">
         <view v-if="banner" class="topic" @tap="banner.link && goDetail(banner.link)">
           <image class="topic__image" :src="banner.image" mode="aspectFill" />
           <view class="topic__mask">
@@ -106,9 +231,13 @@ onLoad(loadCategories)
           <text class="list-head__count">共 {{ goods.length }} 件</text>
         </view>
 
-        <view class="goods-grid">
-          <GoodsCard v-for="item in goods" :key="item.id" :goods="item" />
+        <view v-for="(seg, segIndex) in segments" :key="seg.topId" :id="`seg-${seg.topId}`" class="seg">
+          <view v-if="segments.length > 1 && segIndex > 0" class="seg-title">{{ categoryName(seg.topId) }}</view>
+          <view class="goods-grid">
+            <GoodsCard v-for="item in seg.items" :key="item.id" :goods="item" />
+          </view>
         </view>
+        <view v-if="goods.length && topIndex >= categories.length - 1" class="end-hint">已经到底啦</view>
         <EmptyState v-if="!goods.length" text="该分类下暂无商品" />
       </scroll-view>
     </view>
@@ -116,9 +245,17 @@ onLoad(loadCategories)
 </template>
 
 <style scoped lang="scss">
+.page {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  overflow: hidden;
+}
+
 .top {
   padding: 16rpx $page-padding;
   background: $bg-card;
+  flex-shrink: 0;
 }
 
 .top__search {
@@ -143,7 +280,8 @@ onLoad(loadCategories)
 
 .body {
   display: flex;
-  height: calc(100vh - 96rpx);
+  flex: 1;
+  min-height: 0;
 }
 
 .side {
@@ -301,10 +439,24 @@ onLoad(loadCategories)
   color: $text-placeholder;
 }
 
+.seg-title {
+  padding: 12rpx 16rpx 4rpx;
+  font-size: 24rpx;
+  font-weight: 600;
+  color: $text-secondary;
+}
+
 .goods-grid {
   padding: 0 16rpx 40rpx;
   display: grid;
   grid-template-columns: repeat(2, 1fr);
   gap: 16rpx;
+}
+
+.end-hint {
+  padding: 0 16rpx 40rpx;
+  text-align: center;
+  font-size: 22rpx;
+  color: $text-placeholder;
 }
 </style>

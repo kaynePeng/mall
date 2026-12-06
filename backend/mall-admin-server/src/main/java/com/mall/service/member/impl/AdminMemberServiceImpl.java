@@ -12,6 +12,7 @@ import com.mall.entity.user.User;
 import com.mall.mapper.user.MemberAccountMapper;
 import com.mall.mapper.user.UserMapper;
 import com.mall.service.member.AdminMemberService;
+import com.mall.support.ExcelColumn;
 import com.mall.support.ExcelExporter;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -25,7 +26,6 @@ import java.util.stream.Collectors;
 public class AdminMemberServiceImpl implements AdminMemberService {
 
     private static final String[] LEVEL_NAMES = {"普通会员", "银卡会员", "金卡会员", "钻石会员"};
-    private static final String[] EXPORT_HEADERS = {"用户ID", "昵称", "手机号", "状态", "会员等级", "成长值", "注册时间"};
 
     private final UserMapper userMapper;
     private final MemberAccountMapper memberAccountMapper;
@@ -44,12 +44,19 @@ public class AdminMemberServiceImpl implements AdminMemberService {
         List<User> users = userMapper.selectPage(new Page<>(1, ExcelExporter.MAX_ROWS), filter(keyword, status))
                 .getRecords();
         Map<Long, MemberAccount> accounts = accounts(users.stream().map(User::getId).toList());
-        return ExcelExporter.export("会员", EXPORT_HEADERS, users, user -> {
-            AdminMemberVO vo = toVO(user, accounts.get(user.getId()));
-            return new Object[]{vo.getId(), vo.getNickname(), vo.getPhone(),
-                    Integer.valueOf(1).equals(vo.getStatus()) ? "正常" : "停用",
-                    vo.getLevelName(), vo.getGrowthValue(), vo.getCreatedAt()};
-        });
+        List<AdminMemberVO> rows = users.stream()
+                .map(user -> toVO(user, accounts.get(user.getId())))
+                .toList();
+
+        List<ExcelColumn<AdminMemberVO>> columns = List.of(
+                ExcelColumn.of("用户ID", AdminMemberVO::getId),
+                ExcelColumn.of("昵称", AdminMemberVO::getNickname),
+                ExcelColumn.of("手机号", AdminMemberVO::getPhone),
+                ExcelColumn.of("状态", member -> Integer.valueOf(1).equals(member.getStatus()) ? "正常" : "停用"),
+                ExcelColumn.of("会员等级", AdminMemberVO::getLevelName),
+                ExcelColumn.of("成长值", AdminMemberVO::getGrowthValue),
+                ExcelColumn.of("注册时间", AdminMemberVO::getCreatedAt));
+        return ExcelExporter.export("会员", columns, rows);
     }
 
     private LambdaQueryWrapper<User> filter(String keyword, Integer status) {

@@ -28,6 +28,7 @@ import com.mall.mapper.user.UserCouponMapper;
 import com.mall.service.aftersale.AdminAfterSaleService;
 import com.mall.service.member.MemberLevelService;
 import com.mall.service.points.PointsService;
+import com.mall.support.ExcelColumn;
 import com.mall.support.ExcelExporter;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -43,10 +44,6 @@ import java.util.stream.Collectors;
 @Service
 @RequiredArgsConstructor
 public class AdminAfterSaleServiceImpl implements AdminAfterSaleService {
-
-    private static final String[] EXPORT_HEADERS = {"售后单号", "订单号", "类型", "状态", "收货人", "收货电话",
-            "商品", "规格", "数量", "退款金额(元)", "原因", "换货物流公司", "换货物流单号", "换货发货时间",
-            "申请时间", "审核时间", "收货时间", "退款时间", "备注"};
 
 
     private final AfterSaleMapper afterSaleMapper;
@@ -74,34 +71,40 @@ public class AdminAfterSaleServiceImpl implements AdminAfterSaleService {
         Map<Long, Order> orders = loadOrders(records);
         Map<Long, OrderItem> items = loadItems(records);
 
-        return ExcelExporter.export("售后", EXPORT_HEADERS, records, afterSale -> exportRow(afterSale,
-                orders.get(afterSale.getOrderId()),
-                afterSale.getOrderItemId() == null ? null : items.get(afterSale.getOrderItemId())));
+        List<ExcelColumn<AfterSale>> columns = List.of(
+                ExcelColumn.of("售后单号", AfterSale::getAfterSaleNo),
+                ExcelColumn.of("订单号", afterSale -> valueOf(orderOf(afterSale, orders), Order::getOrderNo)),
+                ExcelColumn.of("类型", afterSale -> typeText(afterSale.getType())),
+                ExcelColumn.of("状态", afterSale -> statusText(afterSale.getStatus())),
+                ExcelColumn.of("收货人", afterSale -> valueOf(orderOf(afterSale, orders), Order::getReceiverName)),
+                ExcelColumn.of("收货电话", afterSale -> valueOf(orderOf(afterSale, orders), Order::getReceiverPhone)),
+                ExcelColumn.of("商品", afterSale -> valueOf(itemOf(afterSale, items), OrderItem::getGoodsName)),
+                ExcelColumn.of("规格", afterSale -> valueOf(itemOf(afterSale, items), OrderItem::getSkuSpec)),
+                ExcelColumn.of("数量", afterSale -> valueOf(itemOf(afterSale, items), OrderItem::getQuantity)),
+                ExcelColumn.of("退款金额(元)", afterSale -> yuan(afterSale.getAmount())),
+                ExcelColumn.of("原因", AfterSale::getReason),
+                ExcelColumn.of("换货物流公司", AfterSale::getExchangeCompany),
+                ExcelColumn.of("换货物流单号", AfterSale::getExchangeTrackingNo),
+                ExcelColumn.of("换货发货时间", AfterSale::getExchangeShipTime),
+                ExcelColumn.of("申请时间", AfterSale::getCreateTime),
+                ExcelColumn.of("审核时间", AfterSale::getAuditTime),
+                ExcelColumn.of("收货时间", AfterSale::getReturnTime),
+                ExcelColumn.of("退款时间", AfterSale::getRefundTime),
+                ExcelColumn.of("备注", AfterSale::getAuditRemark));
+        return ExcelExporter.export("售后", columns, records);
     }
 
-    /** 顺序必须与 EXPORT_HEADERS 一致；订单或订单行缺失时该列留空，不抛异常 */
-    private static Object[] exportRow(AfterSale afterSale, Order order, OrderItem item) {
-        return new Object[]{
-                afterSale.getAfterSaleNo(),
-                order == null ? null : order.getOrderNo(),
-                typeText(afterSale.getType()),
-                statusText(afterSale.getStatus()),
-                order == null ? null : order.getReceiverName(),
-                order == null ? null : order.getReceiverPhone(),
-                item == null ? null : item.getGoodsName(),
-                item == null ? null : item.getSkuSpec(),
-                item == null ? null : item.getQuantity(),
-                yuan(afterSale.getAmount()),
-                afterSale.getReason(),
-                afterSale.getExchangeCompany(),
-                afterSale.getExchangeTrackingNo(),
-                afterSale.getExchangeShipTime(),
-                afterSale.getCreateTime(),
-                afterSale.getAuditTime(),
-                afterSale.getReturnTime(),
-                afterSale.getRefundTime(),
-                afterSale.getAuditRemark()
-        };
+    private static Order orderOf(AfterSale afterSale, Map<Long, Order> orders) {
+        return afterSale.getOrderId() == null ? null : orders.get(afterSale.getOrderId());
+    }
+
+    private static OrderItem itemOf(AfterSale afterSale, Map<Long, OrderItem> items) {
+        return afterSale.getOrderItemId() == null ? null : items.get(afterSale.getOrderItemId());
+    }
+
+    /** 关联的订单/订单行缺失时该格留空，不抛异常 */
+    private static <S, V> V valueOf(S source, Function<S, V> getter) {
+        return source == null ? null : getter.apply(source);
     }
 
     private Map<Long, Order> loadOrders(List<AfterSale> records) {

@@ -24,6 +24,7 @@ import com.mall.mapper.marketing.SeckillActivityMapper;
 import com.mall.mapper.user.UserCouponMapper;
 import com.mall.service.order.AdminOrderService;
 import com.mall.service.points.PointsService;
+import com.mall.support.ExcelColumn;
 import com.mall.support.ExcelExporter;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -40,10 +41,6 @@ import java.util.stream.Collectors;
 @Service
 @RequiredArgsConstructor
 public class AdminOrderServiceImpl implements AdminOrderService {
-
-    private static final String[] ORDER_EXPORT_HEADERS = {"订单号", "下单时间", "状态", "收货人", "收货电话", "收货地址",
-            "商品摘要", "商品总额(元)", "优惠(元)", "运费(元)", "实付(元)", "已退款(元)",
-            "物流公司", "物流单号", "发货时间", "支付时间"};
 
 
     private final OrderMapper orderMapper;
@@ -75,24 +72,24 @@ public class AdminOrderServiceImpl implements AdminOrderService {
                         .in(OrderItem::getOrderId, orders.stream().map(Order::getId).toList()))
                 .stream().collect(Collectors.groupingBy(OrderItem::getOrderId));
 
-        return ExcelExporter.export("订单", ORDER_EXPORT_HEADERS, orders, order -> new Object[]{
-                order.getOrderNo(),
-                order.getCreateTime(),
-                statusText(order.getStatus()),
-                order.getReceiverName(),
-                order.getReceiverPhone(),
-                order.getReceiverAddress(),
-                goodsSummary(itemMap.getOrDefault(order.getId(), List.of())),
-                yuan(order.getTotalAmount()),
-                yuan(order.getDiscountAmount()),
-                yuan(order.getFreightAmount()),
-                yuan(order.getPayAmount()),
-                yuan(order.getRefundedAmount()),
-                order.getCompany(),
-                order.getTrackingNo(),
-                order.getShipTime(),
-                order.getPayTime()
-        });
+        List<ExcelColumn<Order>> columns = List.of(
+                ExcelColumn.of("订单号", Order::getOrderNo),
+                ExcelColumn.of("下单时间", Order::getCreateTime),
+                ExcelColumn.of("状态", order -> statusText(order.getStatus())),
+                ExcelColumn.of("收货人", Order::getReceiverName),
+                ExcelColumn.of("收货电话", Order::getReceiverPhone),
+                ExcelColumn.of("收货地址", Order::getReceiverAddress),
+                ExcelColumn.of("商品摘要", order -> goodsSummary(itemMap.getOrDefault(order.getId(), List.of()))),
+                ExcelColumn.of("商品总额(元)", order -> yuan(order.getTotalAmount())),
+                ExcelColumn.of("优惠(元)", order -> yuan(order.getDiscountAmount())),
+                ExcelColumn.of("运费(元)", order -> yuan(order.getFreightAmount())),
+                ExcelColumn.of("实付(元)", order -> yuan(order.getPayAmount())),
+                ExcelColumn.of("已退款(元)", order -> yuan(order.getRefundedAmount())),
+                ExcelColumn.of("物流公司", Order::getCompany),
+                ExcelColumn.of("物流单号", Order::getTrackingNo),
+                ExcelColumn.of("发货时间", Order::getShipTime),
+                ExcelColumn.of("支付时间", Order::getPayTime));
+        return ExcelExporter.export("订单", columns, orders);
     }
 
     private static String goodsSummary(List<OrderItem> items) {

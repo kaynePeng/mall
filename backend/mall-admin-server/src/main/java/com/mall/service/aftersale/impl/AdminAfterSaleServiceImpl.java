@@ -28,11 +28,17 @@ import com.mall.mapper.user.UserCouponMapper;
 import com.mall.service.aftersale.AdminAfterSaleService;
 import com.mall.service.member.MemberLevelService;
 import com.mall.service.points.PointsService;
+import com.mall.support.ExcelExporter;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 
 @Service
 @RequiredArgsConstructor
@@ -52,6 +58,43 @@ public class AdminAfterSaleServiceImpl implements AdminAfterSaleService {
 
 
     public PageResult<AdminAfterSaleVO> page(int page, int size, String status, String keyword) {
+        Page<AfterSale> result = afterSaleMapper.selectPage(new Page<>(page, size), filter(status, keyword));
+        List<AdminAfterSaleVO> list = result.getRecords().stream().map(this::toVOWithOrder).toList();
+        return PageResult.of(result.getTotal(), result.getCurrent(), result.getSize(), list);
+    }
+
+    /** 导出与列表同一套筛选，取前 ExcelExporter.MAX_ROWS 条，订单与订单行按 id 批量取，避免逐行查库 */
+    public byte[] exportExcel(String status, String keyword) {
+        List<AfterSale> records = afterSaleMapper.selectPage(new Page<>(1, ExcelExporter.MAX_ROWS),
+                filter(status, keyword)).getRecords();
+        Map<Long, Order> orderMap = records.isEmpty() ? Map.of()
+                : orderMapper.selectBatchIds(records.stream().map(AfterSale::getOrderId)
+                        .filter(Objects::nonNull).distinct().toList())
+                .stream().collect(Collectors.toMap(Order::getId, Function.identity()));
+        List<Long> itemIds = records.stream().map(AfterSale::getOrderItemId).filter(Objects::nonNull).toList();
+        Map<Long, OrderItem> itemMap = itemIds.isEmpty() ? Map.of()
+                : orderItemMapper.selectBatchIds(itemIds).stream()
+                        .collect(Collectors.toMap(OrderItem::getId, Function.identity()));
+
+        ExcelExporter excel = new ExcelExporter("售后", "售后单号", "订单号", "类型", "状态", "收货人", "收货电话",
+                "商品", "规格", "数量", "退款金额(元)", "原因", "换货物流公司", "换货物流单号", "换货发货时间",
+                "申请时间", "审核时间", "收货时间", "退款时间", "备注");
+        for (AfterSale as : records) {
+            Order order = orderMap.get(as.getOrderId());
+            OrderItem item = as.getOrderItemId() == null ? null : itemMap.get(as.getOrderItemId());
+            excel.row(as.getAfterSaleNo(), order == null ? null : order.getOrderNo(), typeText(as.getType()),
+                    statusText(as.getStatus()), order == null ? null : order.getReceiverName(),
+                    order == null ? null : order.getReceiverPhone(),
+                    item == null ? null : item.getGoodsName(), item == null ? null : item.getSkuSpec(),
+                    item == null ? null : item.getQuantity(), yuan(as.getAmount()),
+                    as.getReason(), as.getExchangeCompany(), as.getExchangeTrackingNo(), as.getExchangeShipTime(),
+                    as.getCreateTime(), as.getAuditTime(), as.getReturnTime(), as.getRefundTime(),
+                    as.getAuditRemark());
+        }
+        return excel.bytes();
+    }
+
+    private LambdaQueryWrapper<AfterSale> filter(String status, String keyword) {
         LambdaQueryWrapper<AfterSale> wrapper = new LambdaQueryWrapper<AfterSale>()
                 .eq(status != null && !status.isBlank(), AfterSale::getStatus, status)
                 .orderByDesc(AfterSale::getId);
@@ -67,9 +110,32 @@ public class AdminAfterSaleServiceImpl implements AdminAfterSaleService {
                 }
             });
         }
-        Page<AfterSale> result = afterSaleMapper.selectPage(new Page<>(page, size), wrapper);
-        List<AdminAfterSaleVO> list = result.getRecords().stream().map(this::toVOWithOrder).toList();
-        return PageResult.of(result.getTotal(), result.getCurrent(), result.getSize(), list);
+        return wrapper;
+    }
+
+    private static String typeText(String type) {
+        if (type == null) {
+            return null;
+        }
+        return switch (type) {
+            case "refund_only" -> "仅退款";
+            case "return_refund" -> "退货退款";
+            case "exchange" -> "换货";
+            default -> type;
+        };
+    }
+
+    private static String statusText(String code) {
+        for (AfterSaleStatus status : AfterSaleStatus.values()) {
+            if (status.getCode().equals(code)) {
+                return status.getDesc();
+            }
+        }
+        return code;
+    }
+
+    private static BigDecimal yuan(Integer fen) {
+        return BigDecimal.valueOf(fen == null ? 0 : fen).movePointLeft(2);
     }
 
     public AdminAfterSaleVO detail(Long id) {

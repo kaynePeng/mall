@@ -19,4 +19,7 @@ public interface AdminAfterSaleService {
 
     /** 换货发出：收到原商品后按同规格补发，扣同 SKU 库存并记新物流 */
     void exchangeShip(Long id, String company, String trackingNo, String remark);
+
+    /** 按当前筛选条件导出 .xlsx（上限 ExcelExporter.MAX_ROWS 条） */
+    byte[] exportExcel(String status, String keyword);
 }

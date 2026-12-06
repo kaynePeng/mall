@@ -8,10 +8,12 @@ import com.mall.dto.order.AdminOrderVO;
 import com.mall.dto.order.AdminShipReq;
 import com.mall.security.RequirePerm;
 import com.mall.service.order.AdminOrderService;
+import com.mall.support.ExcelResponse;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import org.springframework.format.annotation.DateTimeFormat;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PutMapping;
@@ -43,6 +45,17 @@ public class AdminOrderController {
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate endDate) {
         return Result.ok(adminOrderService.page(page, Math.min(Math.max(size, 1), 100),
                 status, keyword, startDate, endDate));
+    }
+
+    @Operation(summary = "导出订单 Excel（按当前筛选条件）")
+    @GetMapping("/export")
+    public ResponseEntity<byte[]> export(
+            @RequestParam(required = false) String status,
+            @RequestParam(required = false) String keyword,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate startDate,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate endDate) {
+        return ExcelResponse.of(adminOrderService.exportExcel(status, keyword, startDate, endDate),
+                "订单导出_" + LocalDate.now());
     }
 
     @Operation(summary = "订单详情")

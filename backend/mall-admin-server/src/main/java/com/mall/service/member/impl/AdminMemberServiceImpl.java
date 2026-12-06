@@ -12,6 +12,7 @@ import com.mall.entity.user.User;
 import com.mall.mapper.user.MemberAccountMapper;
 import com.mall.mapper.user.UserMapper;
 import com.mall.service.member.AdminMemberService;
+import com.mall.support.ExcelExporter;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -30,6 +31,30 @@ public class AdminMemberServiceImpl implements AdminMemberService {
 
 
     public PageResult<AdminMemberVO> page(int page, int size, String keyword, Integer status) {
+        Page<User> result = userMapper.selectPage(new Page<>(page, size), filter(keyword, status));
+        List<Long> userIds = result.getRecords().stream().map(User::getId).toList();
+        Map<Long, MemberAccount> accounts = accounts(userIds);
+        return PageResult.of(result.getTotal(), result.getCurrent(), result.getSize(),
+                result.getRecords().stream().map(user -> toVO(user, accounts.get(user.getId()))).toList());
+    }
+
+    /** 导出与列表同一套筛选，取前 ExcelExporter.MAX_ROWS 条 */
+    public byte[] exportExcel(String keyword, Integer status) {
+        List<User> users = userMapper.selectPage(new Page<>(1, ExcelExporter.MAX_ROWS), filter(keyword, status))
+                .getRecords();
+        Map<Long, MemberAccount> accounts = accounts(users.stream().map(User::getId).toList());
+        ExcelExporter excel = new ExcelExporter("会员", "用户ID", "昵称", "手机号", "状态", "会员等级",
+                "成长值", "注册时间");
+        for (User user : users) {
+            AdminMemberVO vo = toVO(user, accounts.get(user.getId()));
+            excel.row(vo.getId(), vo.getNickname(), vo.getPhone(),
+                    Integer.valueOf(1).equals(vo.getStatus()) ? "正常" : "停用",
+                    vo.getLevelName(), vo.getGrowthValue(), vo.getCreatedAt());
+        }
+        return excel.bytes();
+    }
+
+    private LambdaQueryWrapper<User> filter(String keyword, Integer status) {
         LambdaQueryWrapper<User> wrapper = new LambdaQueryWrapper<User>()
                 .eq(status != null, User::getStatus, status)
                 .orderByDesc(User::getId);
@@ -37,14 +62,14 @@ public class AdminMemberServiceImpl implements AdminMemberService {
             String trimmed = keyword.trim();
             wrapper.and(w -> w.like(User::getNickname, trimmed).or().like(User::getPhone, trimmed));
         }
-        Page<User> result = userMapper.selectPage(new Page<>(page, size), wrapper);
-        List<Long> userIds = result.getRecords().stream().map(User::getId).toList();
-        Map<Long, MemberAccount> accounts = userIds.isEmpty() ? Map.of()
+        return wrapper;
+    }
+
+    private Map<Long, MemberAccount> accounts(List<Long> userIds) {
+        return userIds.isEmpty() ? Map.of()
                 : memberAccountMapper.selectList(new LambdaQueryWrapper<MemberAccount>()
                         .in(MemberAccount::getUserId, userIds))
                 .stream().collect(Collectors.toMap(MemberAccount::getUserId, a -> a, (a, b) -> a));
-        return PageResult.of(result.getTotal(), result.getCurrent(), result.getSize(),
-                result.getRecords().stream().map(user -> toVO(user, accounts.get(user.getId()))).toList());
     }
 
     @Transactional

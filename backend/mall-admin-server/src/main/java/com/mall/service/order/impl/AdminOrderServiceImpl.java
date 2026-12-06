@@ -24,10 +24,12 @@ import com.mall.mapper.marketing.SeckillActivityMapper;
 import com.mall.mapper.user.UserCouponMapper;
 import com.mall.service.order.AdminOrderService;
 import com.mall.service.points.PointsService;
+import com.mall.support.ExcelExporter;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
@@ -50,6 +52,42 @@ public class AdminOrderServiceImpl implements AdminOrderService {
 
     public PageResult<AdminOrderVO> page(int page, int size, String status, String keyword,
                                          LocalDate startDate, LocalDate endDate) {
+        Page<Order> result = orderMapper.selectPage(new Page<>(page, size),
+                filter(status, keyword, startDate, endDate));
+        List<AdminOrderVO> list = result.getRecords().stream()
+                .map(order -> toVO(order, null))
+                .toList();
+        attachItems(result.getRecords(), list);
+        return PageResult.of(result.getTotal(), result.getCurrent(), result.getSize(), list);
+    }
+
+    /** 导出与列表同一套筛选，按 id 倒序取前 ExcelExporter.MAX_ROWS 条，避免一次拉全库 */
+    public byte[] exportExcel(String status, String keyword, LocalDate startDate, LocalDate endDate) {
+        List<Order> orders = orderMapper.selectPage(new Page<>(1, ExcelExporter.MAX_ROWS),
+                        filter(status, keyword, startDate, endDate))
+                .getRecords();
+        Map<Long, List<OrderItem>> itemMap = orders.isEmpty() ? Map.of()
+                : orderItemMapper.selectList(new LambdaQueryWrapper<OrderItem>()
+                        .in(OrderItem::getOrderId, orders.stream().map(Order::getId).toList()))
+                .stream().collect(Collectors.groupingBy(OrderItem::getOrderId));
+
+        ExcelExporter excel = new ExcelExporter("订单", "订单号", "下单时间", "状态", "收货人", "收货电话", "收货地址",
+                "商品摘要", "商品总额(元)", "优惠(元)", "运费(元)", "实付(元)", "已退款(元)",
+                "物流公司", "物流单号", "发货时间", "支付时间");
+        for (Order order : orders) {
+            String summary = itemMap.getOrDefault(order.getId(), List.of()).stream()
+                    .map(item -> item.getGoodsName() + "×" + item.getQuantity())
+                    .collect(Collectors.joining("；"));
+            excel.row(order.getOrderNo(), order.getCreateTime(), statusText(order.getStatus()),
+                    order.getReceiverName(), order.getReceiverPhone(), order.getReceiverAddress(),
+                    summary, yuan(order.getTotalAmount()), yuan(order.getDiscountAmount()),
+                    yuan(order.getFreightAmount()), yuan(order.getPayAmount()), yuan(order.getRefundedAmount()),
+                    order.getCompany(), order.getTrackingNo(), order.getShipTime(), order.getPayTime());
+        }
+        return excel.bytes();
+    }
+
+    private LambdaQueryWrapper<Order> filter(String status, String keyword, LocalDate startDate, LocalDate endDate) {
         LambdaQueryWrapper<Order> wrapper = new LambdaQueryWrapper<Order>()
                 .eq(status != null && !status.isBlank(), Order::getStatus, status)
                 .ge(startDate != null, Order::getCreateTime, startDate == null ? null : startDate.atStartOfDay())
@@ -61,12 +99,20 @@ public class AdminOrderServiceImpl implements AdminOrderService {
                     .or().like(Order::getReceiverName, trimmed)
                     .or().like(Order::getReceiverPhone, trimmed));
         }
-        Page<Order> result = orderMapper.selectPage(new Page<>(page, size), wrapper);
-        List<AdminOrderVO> list = result.getRecords().stream()
-                .map(order -> toVO(order, null))
-                .toList();
-        attachItems(result.getRecords(), list);
-        return PageResult.of(result.getTotal(), result.getCurrent(), result.getSize(), list);
+        return wrapper;
+    }
+
+    private static String statusText(String code) {
+        for (OrderStatus status : OrderStatus.values()) {
+            if (status.getCode().equals(code)) {
+                return status.getDesc();
+            }
+        }
+        return code;
+    }
+
+    private static BigDecimal yuan(Integer fen) {
+        return BigDecimal.valueOf(fen == null ? 0 : fen).movePointLeft(2);
     }
 
     public AdminOrderVO detail(Long id) {

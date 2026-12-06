@@ -1,11 +1,12 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { Search, View, Van, CircleClose } from '@element-plus/icons-vue'
+import { Search, View, Van, CircleClose, Download } from '@element-plus/icons-vue'
 import PageWrap from '../../components/PageWrap.vue'
 import TableAction from '../../components/TableAction.vue'
 import { DEFAULT_PAGE_SIZE } from '../../utils/constants'
-import { adminOrderClose, adminOrderDetail, adminOrderList, adminOrderRemark, adminOrderShip } from '../../api'
+import { saveExcel } from '../../utils/download'
+import { adminOrderClose, adminOrderDetail, adminOrderExport, adminOrderList, adminOrderRemark, adminOrderShip } from '../../api'
 
 interface OrderItem {
   goodsId: string
@@ -106,6 +107,23 @@ function reset() {
   search()
 }
 
+const exporting = ref(false)
+
+async function exportExcel() {
+  exporting.value = true
+  try {
+    await saveExcel(await adminOrderExport({
+      keyword: keyword.value || undefined,
+      status: status.value,
+      startDate: dateRange.value?.[0],
+      endDate: dateRange.value?.[1]
+    }), '订单导出')
+    ElMessage.success('导出完成')
+  } finally {
+    exporting.value = false
+  }
+}
+
 async function openDetail(row: OrderRow) {
   detailVisible.value = true
   detailLoading.value = true
@@ -187,6 +205,7 @@ onMounted(load)
       />
       <el-button type="primary" :icon="Search" @click="search">查询</el-button>
       <el-button @click="reset">重置</el-button>
+      <el-button :icon="Download" :loading="exporting" @click="exportExcel">导出 Excel</el-button>
     </div>
 
     <el-table v-loading="loading" :data="rows" border stripe>

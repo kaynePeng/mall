@@ -1,12 +1,13 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
 import { ElMessage } from 'element-plus'
-import { Search } from '@element-plus/icons-vue'
+import { Search, Download } from '@element-plus/icons-vue'
 import PageWrap from '../../components/PageWrap.vue'
 import DataTable from '../../components/DataTable.vue'
 import { DEFAULT_PAGE_SIZE } from '../../utils/constants'
+import { saveExcel } from '../../utils/download'
 import type { ColumnConfig } from '../../components/table.types'
-import { adminMemberList, adminMemberStatus } from '../../api'
+import { adminMemberExport, adminMemberList, adminMemberStatus } from '../../api'
 
 interface MemberRow {
   id: number
@@ -68,6 +69,21 @@ function reset() {
   search()
 }
 
+const exporting = ref(false)
+
+async function exportExcel() {
+  exporting.value = true
+  try {
+    await saveExcel(await adminMemberExport({
+      keyword: keyword.value || undefined,
+      status: status.value
+    }), '会员导出')
+    ElMessage.success('导出完成')
+  } finally {
+    exporting.value = false
+  }
+}
+
 async function toggle(row: MemberRow, value: number) {
   try {
     await adminMemberStatus(row.id, value)
@@ -95,6 +111,7 @@ onMounted(load)
       </el-select>
       <el-button type="primary" :icon="Search" @click="search">查询</el-button>
       <el-button @click="reset">重置</el-button>
+      <el-button :icon="Download" :loading="exporting" @click="exportExcel">导出 Excel</el-button>
     </div>
 
     <DataTable v-model:page="page" v-model:size="size" :columns="columns" :data="rows" :loading="loading"

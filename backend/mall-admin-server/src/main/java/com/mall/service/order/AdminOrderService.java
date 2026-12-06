@@ -19,4 +19,7 @@ public interface AdminOrderService {
     void close(Long id);
 
     void remark(Long id, AdminOrderRemarkReq req);
+
+    /** 按当前筛选条件导出 .xlsx（上限 ExcelExporter.MAX_ROWS 条） */
+    byte[] exportExcel(String status, String keyword, LocalDate startDate, LocalDate endDate);
 }

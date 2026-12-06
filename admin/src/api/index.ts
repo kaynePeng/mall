@@ -81,6 +81,7 @@ export const adminUpload = (file) => {
 
 /* ---------- 商城管理：订单 / 售后 ---------- */
 export const adminOrderList = (params) => http.get('/admin/orders', { params })
+export const adminOrderExport = (params) => http.get<Blob>('/admin/orders/export', { params, responseType: 'blob' })
 export const adminOrderDetail = (id) => http.get(`/admin/orders/${id}`)
 export const adminOrderShip = (id, data) => http.put(`/admin/orders/${id}/ship`, data)
 export const adminOrderClose = (id) => http.put(`/admin/orders/${id}/close`)
@@ -88,6 +89,7 @@ export const adminOrderRemark = (id, data) => http.put(`/admin/orders/${id}/rema
 
 /* ---------- 商城管理：会员 / 优惠券 / 评价 / 看板 ---------- */
 export const adminMemberList = (params) => http.get('/admin/members', { params })
+export const adminMemberExport = (params) => http.get<Blob>('/admin/members/export', { params, responseType: 'blob' })
 export const adminMemberStatus = (id, status) => http.put(`/admin/members/${id}/status`, null, { params: { status } })
 
 export const adminCouponList = () => http.get('/admin/coupons')
@@ -110,5 +112,6 @@ export const adminReviewDelete = (id) => http.delete(`/admin/reviews/${id}`)
 export const adminDashboard = () => http.get('/admin/dashboard')
 
 export const adminAfterSaleList = (params) => http.get('/admin/after-sales', { params })
+export const adminAfterSaleExport = (params) => http.get<Blob>('/admin/after-sales/export', { params, responseType: 'blob' })
 export const adminAfterSaleDetail = (id) => http.get(`/admin/after-sales/${id}`)
 export const adminAfterSaleAction = (id, action, data) => http.post(`/admin/after-sales/${id}/${action}`, data || {})

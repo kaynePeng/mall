@@ -1,14 +1,15 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { Search, View, Check, Close, Box, Money, Van } from '@element-plus/icons-vue'
+import { Search, View, Check, Close, Box, Money, Van, Download } from '@element-plus/icons-vue'
 import PageWrap from '../../components/PageWrap.vue'
 import BaseDialog from '../../components/BaseDialog.vue'
 import DataTable from '../../components/DataTable.vue'
 import TableAction from '../../components/TableAction.vue'
 import type { ColumnConfig } from '../../components/table.types'
 import { DEFAULT_PAGE_SIZE } from '../../utils/constants'
-import { adminAfterSaleAction, adminAfterSaleDetail, adminAfterSaleList } from '../../api'
+import { saveExcel } from '../../utils/download'
+import { adminAfterSaleAction, adminAfterSaleDetail, adminAfterSaleExport, adminAfterSaleList } from '../../api'
 
 interface AfterSaleRow {
   id: string
@@ -152,6 +153,21 @@ function reset() {
   search()
 }
 
+const exporting = ref(false)
+
+async function exportExcel() {
+  exporting.value = true
+  try {
+    await saveExcel(await adminAfterSaleExport({
+      keyword: keyword.value || undefined,
+      status: status.value
+    }), '售后导出')
+    ElMessage.success('导出完成')
+  } finally {
+    exporting.value = false
+  }
+}
+
 async function openDetail(row: AfterSaleRow) {
   detailVisible.value = true
   detailLoading.value = true
@@ -203,6 +219,7 @@ onMounted(load)
       </el-select>
       <el-button type="primary" :icon="Search" @click="search">查询</el-button>
       <el-button @click="reset">重置</el-button>
+      <el-button :icon="Download" :loading="exporting" @click="exportExcel">导出 Excel</el-button>
     </div>
 
     <DataTable v-model:page="page" v-model:size="size" :columns="columns" :data="rows" :loading="loading"

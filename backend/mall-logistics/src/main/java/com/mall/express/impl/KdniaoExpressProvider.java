@@ -5,6 +5,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.mall.common.enums.TraceState;
 import com.mall.express.ExpressProperties;
 import com.mall.express.ExpressProvider;
+import com.mall.express.ExpressQueryResult;
 import com.mall.express.ExpressTraceNode;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -56,9 +57,9 @@ public class KdniaoExpressProvider implements ExpressProvider {
     }
 
     @Override
-    public List<ExpressTraceNode> query(String companyCode, String trackingNo) {
+    public ExpressQueryResult query(String companyCode, String trackingNo) {
         if (!configured()) {
-            return List.of();
+            return ExpressQueryResult.empty();
         }
         try {
             String requestData = objectMapper.writeValueAsString(
@@ -78,24 +79,28 @@ public class KdniaoExpressProvider implements ExpressProvider {
                     .body(String.class);
             return parse(body, trackingNo);
         } catch (Exception e) {
-            // 第三方异常/超时一律降级：上层只拿到空列表，用户仍能看到单号
+            // 第三方异常/超时一律降级：上层只拿到空结果，用户仍能看到单号
             log.warn("快递鸟查询失败 trackingNo={} {}", trackingNo, e.toString());
-            return List.of();
+            return ExpressQueryResult.empty();
         }
     }
 
-    private List<ExpressTraceNode> parse(String body, String trackingNo) throws Exception {
+    private ExpressQueryResult parse(String body, String trackingNo) throws Exception {
         if (body == null || body.isBlank()) {
-            return List.of();
+            return ExpressQueryResult.empty();
         }
         JsonNode root = objectMapper.readTree(body);
         if (!root.path("Success").asBoolean(false)) {
-            log.warn("快递鸟返回失败 trackingNo={} reason={}", trackingNo, root.path("Reason").asText());
-            return List.of();
+            String reason = root.path("Reason").asText("");
+            log.warn("快递鸟返回失败 trackingNo={} reason={}", trackingNo, reason);
+            // 免费版只覆盖 4 家快递，其余公司会一直失败。别让用户以为是"还没更新"
+            return unsupported(reason)
+                    ? ExpressQueryResult.rejected("该物流公司暂不支持轨迹查询，可复制单号自行查询")
+                    : ExpressQueryResult.empty();
         }
         JsonNode traces = root.path("Traces");
         if (!traces.isArray() || traces.isEmpty()) {
-            return List.of();
+            return ExpressQueryResult.empty();
         }
         String rootState = root.path("State").asText("");
         List<ExpressTraceNode> nodes = new ArrayList<>();
@@ -109,7 +114,12 @@ public class KdniaoExpressProvider implements ExpressProvider {
             }
             nodes.add(new ExpressTraceNode(stateOf(i, size, rootState), context, time));
         }
-        return nodes;
+        return ExpressQueryResult.ok(nodes);
+    }
+
+    /** 快递鸟对"不在套餐内"的快递返回 1002/1004 之类的失败码，Reason 里带"不支持" */
+    private boolean unsupported(String reason) {
+        return reason != null && (reason.contains("不支持") || reason.contains("无法查询"));
     }
 
     /**

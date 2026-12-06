@@ -9,6 +9,7 @@ import com.mall.entity.order.OrderTrace;
 import com.mall.express.ExpressProvider;
 import com.mall.express.ExpressProperties;
 import com.mall.express.ExpressQuota;
+import com.mall.express.ExpressQueryResult;
 import com.mall.express.ExpressTraceNode;
 import com.mall.mapper.order.OrderTraceMapper;
 import org.apache.ibatis.builder.MapperBuilderAssistant;
@@ -99,9 +100,9 @@ class OrderTraceServiceImplTest {
                 .thenReturn(List.of(traceAt("delivering", LocalDateTime.now())));
         when(expressProvider.configured()).thenReturn(true);
         when(expressQuota.tryAcquire()).thenReturn(true);
-        when(expressProvider.query("ZTO", "780123456789")).thenReturn(List.of(
+        when(expressProvider.query("ZTO", "780123456789")).thenReturn(ExpressQueryResult.ok(List.of(
                 new ExpressTraceNode("delivering", "【永州市】快件已到达冷水滩营业点", LocalDateTime.now()),
-                new ExpressTraceNode("transit", "【长沙市】快件已发出", LocalDateTime.now().minusHours(6))));
+                new ExpressTraceNode("transit", "【长沙市】快件已发出", LocalDateTime.now().minusHours(6)))));
 
         OrderTraceListVO vo = service.list(shipped());
 
@@ -114,6 +115,38 @@ class OrderTraceServiceImplTest {
         });
         assertThat(vo.getList()).hasSize(1);
         assertThat(vo.getList().get(0).getStateText()).isEqualTo("派送中");
+    }
+
+    @Test
+    void providerRejectionSurfacesItsOwnMessage() {
+        when(orderTraceMapper.selectList(any())).thenReturn(List.of());
+        when(expressProvider.configured()).thenReturn(true);
+        when(expressQuota.tryAcquire()).thenReturn(true);
+        when(expressProvider.query("SF", "SF2026120600001"))
+                .thenReturn(ExpressQueryResult.rejected("该物流公司暂不支持轨迹查询，可复制单号自行查询"));
+
+        OrderTraceListVO vo = service.list(new OrderShipment(1L, "M202612060000001", "顺丰速运", "SF2026120600001"));
+
+        assertThat(vo.getSupported()).isTrue();
+        assertThat(vo.getList()).isEmpty();
+        assertThat(vo.getMessage()).contains("暂不支持轨迹查询");
+        verify(orderTraceMapper, never()).insert(any(OrderTrace.class));
+    }
+
+    @Test
+    void emptyResultStillCachedInProcess() {
+        when(orderTraceMapper.selectList(any())).thenReturn(List.of());
+        when(expressProvider.configured()).thenReturn(true);
+        when(expressQuota.tryAcquire()).thenReturn(true);
+        when(expressProvider.query(any(), any())).thenReturn(ExpressQueryResult.empty());
+
+        service.list(shipped());
+        OrderTraceListVO second = service.list(shipped());
+
+        // 没查到节点不会落库，但同一次访问窗口内不能再打第三方，否则每次开详情都烧一次额度
+        verify(expressProvider, times(1)).query(any(), any());
+        verify(expressQuota, times(1)).tryAcquire();
+        assertThat(second.getMessage()).contains("更新中");
     }
 
     @Test

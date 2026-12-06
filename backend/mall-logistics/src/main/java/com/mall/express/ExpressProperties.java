@@ -1,6 +1,9 @@
 package com.mall.express;
 
+import jakarta.annotation.PostConstruct;
 import lombok.Data;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.stereotype.Component;
 
@@ -13,6 +16,8 @@ import org.springframework.stereotype.Component;
 @Component
 @ConfigurationProperties(prefix = "app.express")
 public class ExpressProperties {
+
+    private static final Logger log = LoggerFactory.getLogger(ExpressProperties.class);
 
     /** 是否启用真实物流查询 */
     private boolean enabled;
@@ -31,6 +36,29 @@ public class ExpressProperties {
 
     public boolean configured() {
         return enabled && notBlank(eBusinessId) && notBlank(appKey);
+    }
+
+    /**
+     * 启动时把配置状态打出来：凭证填错/只填一半时，看日志就能定位，不用等到用户点开订单详情。
+     */
+    @PostConstruct
+    void reportStatus() {
+        if (configured()) {
+            log.info("物流轨迹查询已启用：provider={} EBusinessID={} 每日额度={} 缓存={}分钟",
+                    provider, mask(eBusinessId), dailyQuota, cacheMinutes);
+        } else if (enabled) {
+            log.warn("物流轨迹查询已开启但凭证不完整（EXPRESS_EBUSINESS_ID / EXPRESS_APP_KEY），"
+                    + "将按未配置处理：只返回已缓存轨迹");
+        } else {
+            log.info("物流轨迹查询未启用（EXPRESS_ENABLED=false）：只返回已缓存轨迹，不调用第三方");
+        }
+    }
+
+    private String mask(String value) {
+        if (value == null || value.length() <= 4) {
+            return "****";
+        }
+        return value.substring(0, 4) + "****";
     }
 
     private boolean notBlank(String s) {

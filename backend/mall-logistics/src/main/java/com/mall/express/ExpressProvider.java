@@ -1,7 +1,5 @@
 package com.mall.express;
 
-import java.util.List;
-
 /**
  * 物流轨迹查询适配：不同服务商实现这一层，上层的缓存、配额、落库逻辑不感知第三方。
  */
@@ -11,8 +9,8 @@ public interface ExpressProvider {
     boolean configured();
 
     /**
-     * 查询轨迹，按时间倒序返回。查询失败返回空列表，不抛异常——
-     * 轨迹查不到不能影响订单详情主流程。
+     * 查询轨迹，按时间倒序返回。查询失败不抛异常——
+     * 轨迹查不到不能影响订单详情主流程，失败原因放在结果的 message 里。
      */
-    List<ExpressTraceNode> query(String companyCode, String trackingNo);
+    ExpressQueryResult query(String companyCode, String trackingNo);
 }

@@ -12,6 +12,7 @@ import com.mall.entity.order.OrderTrace;
 import com.mall.express.ExpressProvider;
 import com.mall.express.ExpressProperties;
 import com.mall.express.ExpressQuota;
+import com.mall.express.ExpressQueryResult;
 import com.mall.express.ExpressTraceNode;
 import com.mall.express.OrderTraceService;
 import com.mall.mapper.order.OrderTraceMapper;
@@ -23,6 +24,8 @@ import org.springframework.stereotype.Service;
 
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * 轨迹按需回源：详情页每次打开先看缓存，命中就不打第三方。
@@ -41,6 +44,13 @@ public class OrderTraceServiceImpl implements OrderTraceService {
     private final ExpressProvider expressProvider;
     private final ExpressQuota expressQuota;
     private final ExpressProperties expressProperties;
+
+    /**
+     * 查过但没查到节点的订单（例如免费版不支持的快递）不会落库，光看 order_traces 无法判断"刚查过"，
+     * 否则用户每次刷新详情都会打一次第三方、把每天 500 次额度耗光。
+     * shortcut: 进程内记录，重启或多实例会各算各的；额度本身也是进程内计数，量上来一起换 Redis。
+     */
+    private final Map<Long, LocalDateTime> fetchedAt = new ConcurrentHashMap<>();
 
     @Override
     public OrderTraceListVO list(OrderShipment shipment) {
@@ -77,6 +87,9 @@ public class OrderTraceServiceImpl implements OrderTraceService {
             if (fresh(cached)) {
                 return toVO(cached, true, null);
             }
+            if (recentlyQueried(shipment.orderId())) {
+                return toVO(cached, true, cached.isEmpty() ? "物流信息更新中，暂无轨迹" : null);
+            }
         }
         ExpressCompany company = ExpressCompany.ofName(shipment.company());
         if (company == null) {
@@ -88,12 +101,27 @@ public class OrderTraceServiceImpl implements OrderTraceService {
         if (!expressQuota.tryAcquire()) {
             return toVO(cached, false, "今日物流查询额度已用完，请明天再试");
         }
-        List<ExpressTraceNode> nodes = expressProvider.query(company.getCode(), shipment.trackingNo());
-        save(shipment, nodes);
-        if (nodes.isEmpty()) {
-            return toVO(cached, true, cached.isEmpty() ? "物流信息更新中，暂无轨迹" : null);
+        ExpressQueryResult result = expressProvider.query(company.getCode(), shipment.trackingNo());
+        markQueried(shipment.orderId());
+        save(shipment, result.nodes());
+        if (result.nodes().isEmpty()) {
+            String message = result.message() != null ? result.message()
+                    : (cached.isEmpty() ? "物流信息更新中，暂无轨迹" : null);
+            return toVO(cached, true, message);
         }
         return toVO(list(shipment.orderId()), true, null);
+    }
+
+    private boolean recentlyQueried(Long orderId) {
+        LocalDateTime at = fetchedAt.get(orderId);
+        return at != null && at.isAfter(LocalDateTime.now().minusMinutes(expressProperties.getCacheMinutes()));
+    }
+
+    private void markQueried(Long orderId) {
+        LocalDateTime expireBefore = LocalDateTime.now().minusMinutes(expressProperties.getCacheMinutes());
+        // 顺手清掉过期记录，避免长期运行后 map 无界增长
+        fetchedAt.entrySet().removeIf(e -> e.getValue().isBefore(expireBefore));
+        fetchedAt.put(orderId, LocalDateTime.now());
     }
 
     private List<OrderTrace> list(Long orderId) {

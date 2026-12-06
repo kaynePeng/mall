@@ -240,8 +240,11 @@ npm run build
 | `WX_PAY_*`、`WX_ENABLED` | 微信支付 API v3 凭证与开关 | 空 / `false` |
 | `MINIO_ENDPOINT`、`MINIO_BUCKET` | 素材存储 | `http://127.0.0.1:9000`、`mall` |
 | `ORDER_UNPAID_TIMEOUT_MINUTES` | 未支付订单关闭时长 | 30 |
+| `EXPRESS_ENABLED`、`EXPRESS_EBUSINESS_ID`、`EXPRESS_APP_KEY` | 快递鸟物流轨迹查询（免费版即可） | `false` / 空 |
 
 微信能力未配置时接口返回明确错误码（如 `PAY_NOT_CONFIGURED`、`WX_NOT_CONFIGURED`、`SMS_NOT_CONFIGURED`），不会伪造成功。
+
+物流轨迹：在[快递鸟](https://www.kdniao.com/reg)注册企业账号 → 实名认证 → 开通「在途监控（免费版）」→ 后台取 `EBusinessID` 与 `AppKey`，配成上面三个环境变量后重启**商城与管理端两个服务**（两边各有一份配置）。凭证不全时启动日志会给 WARN，订单详情退回「只展示单号 + 可复制自行查询」，不伪造轨迹。
 
 前端环境变量在 `frontend/.env.*`：`VITE_API_BASE`（小程序域名）、`VITE_H5_API_BASE`（默认 `/api`，走 Vite 代理）、`VITE_WX_APPID`。
 
@@ -270,6 +273,7 @@ npm run build
 ## 已知限制
 
 - 微信支付、短信需要自备凭证，仓库里跑不通真实支付 / 真实发短信。
+- 物流轨迹用快递鸟免费版：只覆盖申通、圆通、百世、极兔四家，其余公司查不到节点会一直显示「物流信息更新中」；免费版每日 500 次查询、套餐有效期 6 个月。每日额度是**进程内计数**，两个服务各算各的，两边 `EXPRESS_DAILY_QUOTA` 之和不要超过真实额度。
 - 售后退款为人工登记，不调用微信退款接口。
 - 定时关单按单实例设计，多实例部署前需要分布式锁。
 - 后台登录失败锁定尚未实现；生产需在网关层加限流。

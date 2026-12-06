@@ -44,5 +44,5 @@ app:
     enabled: ${EXPRESS_ENABLED:false}
     e-business-id: ${EXPRESS_EBUSINESS_ID:}
     app-key: ${EXPRESS_APP_KEY:}
-    daily-quota: ${EXPRESS_DAILY_QUOTA:300}
+    daily-quota: ${EXPRESS_DAILY_QUOTA:250}
     cache-minutes: ${EXPRESS_CACHE_MINUTES:30}

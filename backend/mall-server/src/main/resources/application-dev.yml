@@ -66,7 +66,7 @@ app:
     e-business-id: ${EXPRESS_EBUSINESS_ID:}
     app-key: ${EXPRESS_APP_KEY:}
     # 免费档 500 次/天，留余量
-    daily-quota: ${EXPRESS_DAILY_QUOTA:300}
+    daily-quota: ${EXPRESS_DAILY_QUOTA:250}
     cache-minutes: ${EXPRESS_CACHE_MINUTES:30}
 
   # 本地联调：开启 /api/auth/login/dev，创建真实用户与真实 JWT（生产必须 false）

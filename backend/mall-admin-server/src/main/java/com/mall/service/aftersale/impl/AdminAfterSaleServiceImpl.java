@@ -44,6 +44,10 @@ import java.util.stream.Collectors;
 @RequiredArgsConstructor
 public class AdminAfterSaleServiceImpl implements AdminAfterSaleService {
 
+    private static final String[] EXPORT_HEADERS = {"售后单号", "订单号", "类型", "状态", "收货人", "收货电话",
+            "商品", "规格", "数量", "退款金额(元)", "原因", "换货物流公司", "换货物流单号", "换货发货时间",
+            "申请时间", "审核时间", "收货时间", "退款时间", "备注"};
+
 
     private final AfterSaleMapper afterSaleMapper;
     private final OrderMapper orderMapper;
@@ -67,31 +71,57 @@ public class AdminAfterSaleServiceImpl implements AdminAfterSaleService {
     public byte[] exportExcel(String status, String keyword) {
         List<AfterSale> records = afterSaleMapper.selectPage(new Page<>(1, ExcelExporter.MAX_ROWS),
                 filter(status, keyword)).getRecords();
-        Map<Long, Order> orderMap = records.isEmpty() ? Map.of()
-                : orderMapper.selectBatchIds(records.stream().map(AfterSale::getOrderId)
-                        .filter(Objects::nonNull).distinct().toList())
-                .stream().collect(Collectors.toMap(Order::getId, Function.identity()));
-        List<Long> itemIds = records.stream().map(AfterSale::getOrderItemId).filter(Objects::nonNull).toList();
-        Map<Long, OrderItem> itemMap = itemIds.isEmpty() ? Map.of()
-                : orderItemMapper.selectBatchIds(itemIds).stream()
-                        .collect(Collectors.toMap(OrderItem::getId, Function.identity()));
+        Map<Long, Order> orders = loadOrders(records);
+        Map<Long, OrderItem> items = loadItems(records);
 
-        ExcelExporter excel = new ExcelExporter("售后", "售后单号", "订单号", "类型", "状态", "收货人", "收货电话",
-                "商品", "规格", "数量", "退款金额(元)", "原因", "换货物流公司", "换货物流单号", "换货发货时间",
-                "申请时间", "审核时间", "收货时间", "退款时间", "备注");
-        for (AfterSale as : records) {
-            Order order = orderMap.get(as.getOrderId());
-            OrderItem item = as.getOrderItemId() == null ? null : itemMap.get(as.getOrderItemId());
-            excel.row(as.getAfterSaleNo(), order == null ? null : order.getOrderNo(), typeText(as.getType()),
-                    statusText(as.getStatus()), order == null ? null : order.getReceiverName(),
-                    order == null ? null : order.getReceiverPhone(),
-                    item == null ? null : item.getGoodsName(), item == null ? null : item.getSkuSpec(),
-                    item == null ? null : item.getQuantity(), yuan(as.getAmount()),
-                    as.getReason(), as.getExchangeCompany(), as.getExchangeTrackingNo(), as.getExchangeShipTime(),
-                    as.getCreateTime(), as.getAuditTime(), as.getReturnTime(), as.getRefundTime(),
-                    as.getAuditRemark());
+        ExcelExporter excel = new ExcelExporter("售后", EXPORT_HEADERS);
+        for (AfterSale afterSale : records) {
+            excel.row(exportRow(afterSale,
+                    orders.get(afterSale.getOrderId()),
+                    afterSale.getOrderItemId() == null ? null : items.get(afterSale.getOrderItemId())));
         }
         return excel.bytes();
+    }
+
+    /** 顺序必须与 EXPORT_HEADERS 一致；订单或订单行缺失时该列留空，不抛异常 */
+    private static Object[] exportRow(AfterSale afterSale, Order order, OrderItem item) {
+        return new Object[]{
+                afterSale.getAfterSaleNo(),
+                order == null ? null : order.getOrderNo(),
+                typeText(afterSale.getType()),
+                statusText(afterSale.getStatus()),
+                order == null ? null : order.getReceiverName(),
+                order == null ? null : order.getReceiverPhone(),
+                item == null ? null : item.getGoodsName(),
+                item == null ? null : item.getSkuSpec(),
+                item == null ? null : item.getQuantity(),
+                yuan(afterSale.getAmount()),
+                afterSale.getReason(),
+                afterSale.getExchangeCompany(),
+                afterSale.getExchangeTrackingNo(),
+                afterSale.getExchangeShipTime(),
+                afterSale.getCreateTime(),
+                afterSale.getAuditTime(),
+                afterSale.getReturnTime(),
+                afterSale.getRefundTime(),
+                afterSale.getAuditRemark()
+        };
+    }
+
+    private Map<Long, Order> loadOrders(List<AfterSale> records) {
+        List<Long> orderIds = records.stream().map(AfterSale::getOrderId)
+                .filter(Objects::nonNull).distinct().toList();
+        return orderIds.isEmpty() ? Map.of()
+                : orderMapper.selectBatchIds(orderIds).stream()
+                        .collect(Collectors.toMap(Order::getId, Function.identity()));
+    }
+
+    private Map<Long, OrderItem> loadItems(List<AfterSale> records) {
+        List<Long> itemIds = records.stream().map(AfterSale::getOrderItemId)
+                .filter(Objects::nonNull).distinct().toList();
+        return itemIds.isEmpty() ? Map.of()
+                : orderItemMapper.selectBatchIds(itemIds).stream()
+                        .collect(Collectors.toMap(OrderItem::getId, Function.identity()));
     }
 
     private LambdaQueryWrapper<AfterSale> filter(String status, String keyword) {

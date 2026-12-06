@@ -54,9 +54,13 @@ public final class ExcelExporter {
 
     /** 值支持 String / Number / BigDecimal（金额，两位小数）/ LocalDateTime / null */
     public ExcelExporter row(Object... values) {
+        // 列数与表头不一致基本是改列时漏改了一边，早失败好过导出一张错位的表
+        if (values.length != columnCount) {
+            throw new IllegalArgumentException("导出列数与表头不一致：" + values.length + " != " + columnCount);
+        }
         Row row = sheet.createRow(rowIndex++);
         for (int i = 0; i < columnCount; i++) {
-            Object value = i < values.length ? values[i] : null;
+            Object value = values[i];
             Cell cell = row.createCell(i);
             if (value instanceof BigDecimal amount) {
                 cell.setCellValue(amount.doubleValue());

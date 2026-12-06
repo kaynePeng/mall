@@ -89,7 +89,12 @@ function back() {
 .navbar__right {
   position: absolute;
   right: 24rpx;
-  /* 微信小程序右上角胶囊占位 */
+}
+
+/* #ifdef MP-WEIXIN */
+/* 微信小程序右上角胶囊占位 */
+.navbar__right {
   padding-right: 96px;
 }
+/* #endif */
 </style>

@@ -383,7 +383,7 @@ function buySeckill(item: SeckillItem) {
 }
 
 .hero__cart {
-  font-size: 32rpx;
+  font-size: 38rpx;
 }
 
 .channels {

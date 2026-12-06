@@ -120,7 +120,14 @@ function goCheckout() {
   <view class="page">
     <NavBar title="购物车" :show-back="false">
       <template #right>
-        <text class="edit" @tap="editing = !editing">{{ editing ? '完成' : '管理' }}</text>
+        <view
+          v-if="cart.items.length"
+          class="edit"
+          :class="{ 'edit--active': editing }"
+          @tap="editing = !editing"
+        >
+          {{ editing ? '完成' : '管理' }}
+        </view>
       </template>
     </NavBar>
 
@@ -185,9 +192,26 @@ function goCheckout() {
 
 <style scoped lang="scss">
 .edit {
-  font-size: 24rpx;
-  color: $text-secondary;
+  height: 56rpx;
   padding: 0 24rpx;
+  display: flex;
+  align-items: center;
+  font-size: 24rpx;
+  line-height: 1;
+  color: $brand-color-deep;
+  background: $brand-color-weak;
+  border: 1rpx solid $brand-color-border;
+  border-radius: $radius-pill;
+
+  &:active {
+    opacity: 0.7;
+  }
+
+  &--active {
+    background: $brand-color-deep;
+    border-color: $brand-color-deep;
+    color: $text-inverse;
+  }
 }
 
 .summary {

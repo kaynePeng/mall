@@ -41,6 +41,10 @@ import java.util.stream.Collectors;
 @RequiredArgsConstructor
 public class AdminOrderServiceImpl implements AdminOrderService {
 
+    private static final String[] ORDER_EXPORT_HEADERS = {"订单号", "下单时间", "状态", "收货人", "收货电话", "收货地址",
+            "商品摘要", "商品总额(元)", "优惠(元)", "运费(元)", "实付(元)", "已退款(元)",
+            "物流公司", "物流单号", "发货时间", "支付时间"};
+
 
     private final OrderMapper orderMapper;
     private final OrderItemMapper orderItemMapper;
@@ -71,20 +75,30 @@ public class AdminOrderServiceImpl implements AdminOrderService {
                         .in(OrderItem::getOrderId, orders.stream().map(Order::getId).toList()))
                 .stream().collect(Collectors.groupingBy(OrderItem::getOrderId));
 
-        ExcelExporter excel = new ExcelExporter("订单", "订单号", "下单时间", "状态", "收货人", "收货电话", "收货地址",
-                "商品摘要", "商品总额(元)", "优惠(元)", "运费(元)", "实付(元)", "已退款(元)",
-                "物流公司", "物流单号", "发货时间", "支付时间");
-        for (Order order : orders) {
-            String summary = itemMap.getOrDefault(order.getId(), List.of()).stream()
-                    .map(item -> item.getGoodsName() + "×" + item.getQuantity())
-                    .collect(Collectors.joining("；"));
-            excel.row(order.getOrderNo(), order.getCreateTime(), statusText(order.getStatus()),
-                    order.getReceiverName(), order.getReceiverPhone(), order.getReceiverAddress(),
-                    summary, yuan(order.getTotalAmount()), yuan(order.getDiscountAmount()),
-                    yuan(order.getFreightAmount()), yuan(order.getPayAmount()), yuan(order.getRefundedAmount()),
-                    order.getCompany(), order.getTrackingNo(), order.getShipTime(), order.getPayTime());
-        }
-        return excel.bytes();
+        return ExcelExporter.export("订单", ORDER_EXPORT_HEADERS, orders, order -> new Object[]{
+                order.getOrderNo(),
+                order.getCreateTime(),
+                statusText(order.getStatus()),
+                order.getReceiverName(),
+                order.getReceiverPhone(),
+                order.getReceiverAddress(),
+                goodsSummary(itemMap.getOrDefault(order.getId(), List.of())),
+                yuan(order.getTotalAmount()),
+                yuan(order.getDiscountAmount()),
+                yuan(order.getFreightAmount()),
+                yuan(order.getPayAmount()),
+                yuan(order.getRefundedAmount()),
+                order.getCompany(),
+                order.getTrackingNo(),
+                order.getShipTime(),
+                order.getPayTime()
+        });
+    }
+
+    private static String goodsSummary(List<OrderItem> items) {
+        return items.stream()
+                .map(item -> item.getGoodsName() + "×" + item.getQuantity())
+                .collect(Collectors.joining("；"));
     }
 
     private LambdaQueryWrapper<Order> filter(String status, String keyword, LocalDate startDate, LocalDate endDate) {

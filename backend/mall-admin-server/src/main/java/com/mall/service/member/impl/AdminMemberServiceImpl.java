@@ -25,6 +25,7 @@ import java.util.stream.Collectors;
 public class AdminMemberServiceImpl implements AdminMemberService {
 
     private static final String[] LEVEL_NAMES = {"普通会员", "银卡会员", "金卡会员", "钻石会员"};
+    private static final String[] EXPORT_HEADERS = {"用户ID", "昵称", "手机号", "状态", "会员等级", "成长值", "注册时间"};
 
     private final UserMapper userMapper;
     private final MemberAccountMapper memberAccountMapper;
@@ -43,15 +44,12 @@ public class AdminMemberServiceImpl implements AdminMemberService {
         List<User> users = userMapper.selectPage(new Page<>(1, ExcelExporter.MAX_ROWS), filter(keyword, status))
                 .getRecords();
         Map<Long, MemberAccount> accounts = accounts(users.stream().map(User::getId).toList());
-        ExcelExporter excel = new ExcelExporter("会员", "用户ID", "昵称", "手机号", "状态", "会员等级",
-                "成长值", "注册时间");
-        for (User user : users) {
+        return ExcelExporter.export("会员", EXPORT_HEADERS, users, user -> {
             AdminMemberVO vo = toVO(user, accounts.get(user.getId()));
-            excel.row(vo.getId(), vo.getNickname(), vo.getPhone(),
+            return new Object[]{vo.getId(), vo.getNickname(), vo.getPhone(),
                     Integer.valueOf(1).equals(vo.getStatus()) ? "正常" : "停用",
-                    vo.getLevelName(), vo.getGrowthValue(), vo.getCreatedAt());
-        }
-        return excel.bytes();
+                    vo.getLevelName(), vo.getGrowthValue(), vo.getCreatedAt()};
+        });
     }
 
     private LambdaQueryWrapper<User> filter(String keyword, Integer status) {

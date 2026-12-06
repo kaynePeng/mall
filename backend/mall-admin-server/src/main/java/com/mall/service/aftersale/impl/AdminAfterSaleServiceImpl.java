@@ -74,13 +74,9 @@ public class AdminAfterSaleServiceImpl implements AdminAfterSaleService {
         Map<Long, Order> orders = loadOrders(records);
         Map<Long, OrderItem> items = loadItems(records);
 
-        ExcelExporter excel = new ExcelExporter("售后", EXPORT_HEADERS);
-        for (AfterSale afterSale : records) {
-            excel.row(exportRow(afterSale,
-                    orders.get(afterSale.getOrderId()),
-                    afterSale.getOrderItemId() == null ? null : items.get(afterSale.getOrderItemId())));
-        }
-        return excel.bytes();
+        return ExcelExporter.export("售后", EXPORT_HEADERS, records, afterSale -> exportRow(afterSale,
+                orders.get(afterSale.getOrderId()),
+                afterSale.getOrderItemId() == null ? null : items.get(afterSale.getOrderItemId())));
     }
 
     /** 顺序必须与 EXPORT_HEADERS 一致；订单或订单行缺失时该列留空，不抛异常 */

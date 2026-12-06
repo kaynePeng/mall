@@ -19,10 +19,13 @@ import java.io.UncheckedIOException;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
+import java.util.List;
+import java.util.function.Function;
 
 /**
- * 极简 .xlsx 写入器：一行表头 + 数据行，金额走数字格式、时间走字符串，够后台列表导出用。
- * shortcut: 一次性在内存里生成，行数受调用方 MAX_EXPORT 约束；需要几十万行时改 SXSSF 流式写。
+ * 通用 .xlsx 导出工具：调用方只给「表头 + 数据」，不用碰 POI。
+ * 数据行由调用方的 mapper 逐行转成同长度的 Object[]，值支持 String / Number / BigDecimal（两位小数）/ LocalDateTime。
+ * shortcut: 一次性在内存里生成，行数由调用方限制（见 MAX_ROWS）；要几十万行时改成 SXSSF 流式写。
  */
 public final class ExcelExporter {
 
@@ -31,63 +34,71 @@ public final class ExcelExporter {
 
     private static final DateTimeFormatter TIME_FORMAT = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
 
-    private final Workbook workbook = new XSSFWorkbook();
-    private final Sheet sheet;
-    private final CellStyle headStyle;
-    private final CellStyle moneyStyle;
-    private final int columnCount;
-    private int rowIndex;
-
-    public ExcelExporter(String sheetName, String... headers) {
-        this.sheet = workbook.createSheet(sheetName);
-        this.columnCount = headers.length;
-        this.headStyle = headerStyle(workbook);
-        this.moneyStyle = moneyStyle(workbook);
-        Row row = sheet.createRow(rowIndex++);
-        for (int i = 0; i < headers.length; i++) {
-            Cell cell = row.createCell(i);
-            cell.setCellValue(headers[i]);
-            cell.setCellStyle(headStyle);
-        }
-        sheet.createFreezePane(0, 1);
+    private ExcelExporter() {
     }
 
-    /** 值支持 String / Number / BigDecimal（金额，两位小数）/ LocalDateTime / null */
-    public ExcelExporter row(Object... values) {
-        // 列数与表头不一致基本是改列时漏改了一边，早失败好过导出一张错位的表
-        if (values.length != columnCount) {
-            throw new IllegalArgumentException("导出列数与表头不一致：" + values.length + " != " + columnCount);
-        }
-        Row row = sheet.createRow(rowIndex++);
-        for (int i = 0; i < columnCount; i++) {
-            Object value = values[i];
-            Cell cell = row.createCell(i);
-            if (value instanceof BigDecimal amount) {
-                cell.setCellValue(amount.doubleValue());
-                cell.setCellStyle(moneyStyle);
-            } else if (value instanceof Number number) {
-                cell.setCellValue(number.doubleValue());
-            } else if (value instanceof LocalDateTime time) {
-                cell.setCellValue(time.format(TIME_FORMAT));
-            } else {
-                cell.setCellValue(value == null ? "" : String.valueOf(value));
+    /**
+     * @param sheetName 工作表名，也是默认文件名的前缀来源之一
+     * @param headers   表头，同时决定列数
+     * @param rows      查询出来的数据
+     * @param mapper    每行转成与 headers 等长的 Object[]
+     */
+    public static <T> byte[] export(String sheetName, String[] headers, List<T> rows, Function<T, Object[]> mapper) {
+        try (Workbook workbook = new XSSFWorkbook()) {
+            Sheet sheet = workbook.createSheet(sheetName);
+            CellStyle headStyle = headerStyle(workbook);
+            CellStyle moneyStyle = moneyStyle(workbook);
+
+            Row head = sheet.createRow(0);
+            for (int i = 0; i < headers.length; i++) {
+                Cell cell = head.createCell(i);
+                cell.setCellValue(headers[i]);
+                cell.setCellStyle(headStyle);
             }
-        }
-        return this;
-    }
+            sheet.createFreezePane(0, 1);
 
-    public byte[] bytes() {
-        for (int i = 0; i < columnCount; i++) {
-            sheet.autoSizeColumn(i);
-            // 中文 autoSize 偏窄，留点余量并封顶，避免地址列拉成几千像素
-            sheet.setColumnWidth(i, Math.min(sheet.getColumnWidth(i) + 512, 60 * 256));
-        }
-        try (ByteArrayOutputStream out = new ByteArrayOutputStream()) {
-            workbook.write(out);
-            workbook.close();
-            return out.toByteArray();
+            int rowIndex = 1;
+            for (T item : rows) {
+                Object[] values = mapper.apply(item);
+                // 列数不一致基本是改列时漏改一边，早失败好过导出一张错位的表
+                if (values.length != headers.length) {
+                    throw new IllegalArgumentException(
+                            "导出列数与表头不一致：" + values.length + " != " + headers.length);
+                }
+                writeRow(sheet.createRow(rowIndex++), values, moneyStyle);
+            }
+
+            for (int i = 0; i < headers.length; i++) {
+                // 中文 autoSize 偏窄，留点余量并封顶，避免地址列拉成几千像素
+                sheet.autoSizeColumn(i);
+                sheet.setColumnWidth(i, Math.min(sheet.getColumnWidth(i) + 512, 60 * 256));
+            }
+            return toBytes(workbook);
         } catch (IOException e) {
             throw new UncheckedIOException(e);
+        }
+    }
+
+    private static void writeRow(Row row, Object[] values, CellStyle moneyStyle) {
+        for (int i = 0; i < values.length; i++) {
+            Cell cell = row.createCell(i);
+            switch (values[i]) {
+                case BigDecimal amount -> {
+                    cell.setCellValue(amount.doubleValue());
+                    cell.setCellStyle(moneyStyle);
+                }
+                case Number number -> cell.setCellValue(number.doubleValue());
+                case LocalDateTime time -> cell.setCellValue(time.format(TIME_FORMAT));
+                case null -> cell.setCellValue("");
+                default -> cell.setCellValue(String.valueOf(values[i]));
+            }
+        }
+    }
+
+    private static byte[] toBytes(Workbook workbook) throws IOException {
+        try (ByteArrayOutputStream out = new ByteArrayOutputStream()) {
+            workbook.write(out);
+            return out.toByteArray();
         }
     }
 

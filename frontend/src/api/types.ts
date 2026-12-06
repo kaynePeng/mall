@@ -132,6 +132,10 @@ export interface Order {
   refundedAmount?: number
   createdAt: string
   payTime?: string
+  /** 支付方式编码：mp-weixin 小程序 / h5 H5，仅已支付时有值 */
+  payChannel?: string
+  /** 支付方式文案，如「微信支付（小程序）」 */
+  payChannelText?: string
   address?: Address
   remark?: string
   company?: string

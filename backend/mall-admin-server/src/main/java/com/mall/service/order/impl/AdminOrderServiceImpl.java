@@ -8,6 +8,7 @@ import com.mall.common.ErrorCode;
 import com.mall.common.PageResult;
 import com.mall.common.enums.CouponStatus;
 import com.mall.common.enums.OrderStatus;
+import com.mall.common.enums.PayChannel;
 import com.mall.dto.order.AdminOrderItemVO;
 import com.mall.dto.order.AdminOrderRemarkReq;
 import com.mall.dto.order.AdminOrderVO;
@@ -237,6 +238,10 @@ public class AdminOrderServiceImpl implements AdminOrderService {
         vo.setShipRemark(order.getShipRemark());
         vo.setCreateTime(order.getCreateTime());
         vo.setPayTime(order.getPayTime());
+        // 只有真的付了才显示支付方式，未支付订单不展示
+        if (order.getPayTime() != null) {
+            vo.setPayChannelText(PayChannel.descOf(order.getPayChannel()));
+        }
         vo.setCloseTime(order.getCloseTime());
         vo.setItems(items);
         return vo;

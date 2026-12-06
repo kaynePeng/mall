@@ -50,6 +50,8 @@ interface OrderRow {
   shipRemark?: string
   createTime: string
   payTime?: string
+  /** 支付方式文案，已支付才有 */
+  payChannelText?: string
   closeTime?: string
   items: OrderItem[]
   refundedAmount?: number
@@ -335,6 +337,7 @@ onMounted(load)
             </el-descriptions-item>
             <el-descriptions-item label="下单时间">{{ currentOrder.createTime }}</el-descriptions-item>
             <el-descriptions-item label="支付时间">{{ currentOrder.payTime || '-' }}</el-descriptions-item>
+            <el-descriptions-item label="支付方式">{{ currentOrder.payChannelText || '-' }}</el-descriptions-item>
             <el-descriptions-item label="支付交易号" :span="2">{{ currentOrder.transactionId || '-' }}</el-descriptions-item>
             <el-descriptions-item v-if="currentOrder.company" label="物流" :span="2">
               {{ currentOrder.company }}　{{ currentOrder.trackingNo }}　{{ currentOrder.shipTime }}

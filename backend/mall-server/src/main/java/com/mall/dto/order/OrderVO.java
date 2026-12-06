@@ -50,6 +50,12 @@ public class OrderVO {
     @Schema(description = "支付时间")
     private LocalDateTime payTime;
 
+    @Schema(description = "支付方式编码：mp-weixin 小程序 / h5 H5，仅已支付时有值")
+    private String payChannel;
+
+    @Schema(description = "支付方式文案，如「微信支付（小程序）」；未支付为空")
+    private String payChannelText;
+
     @Schema(description = "收货地址快照")
     private AddressVO address;
 

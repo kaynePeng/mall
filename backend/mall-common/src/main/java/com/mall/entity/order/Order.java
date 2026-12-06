@@ -57,6 +57,8 @@ public class Order {
     private String shipRemark;
     @Schema(description = "微信支付交易号")
     private String transactionId;
+    @Schema(description = "支付方式：mp-weixin 微信小程序支付 / h5 微信H5支付，未预支付时为空")
+    private String payChannel;
     @TableField(fill = FieldFill.INSERT)
     @Schema(description = "创建时间")
     private LocalDateTime createTime;

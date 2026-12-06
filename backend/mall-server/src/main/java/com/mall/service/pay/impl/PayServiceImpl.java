@@ -2,9 +2,11 @@ package com.mall.service.pay.impl;
 
 import lombok.RequiredArgsConstructor;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.core.conditions.update.UpdateWrapper;
 import com.mall.common.BusinessException;
 import com.mall.common.ErrorCode;
 import com.mall.common.enums.OrderStatus;
+import com.mall.common.enums.PayChannel;
 import com.mall.dto.order.PayReq;
 import com.mall.dto.order.PayVO;
 import com.mall.entity.order.Order;
@@ -49,17 +51,24 @@ public class PayServiceImpl implements PayService {
         }
 
         String description = "商城订单 " + order.getOrderNo();
-        if ("mp-weixin".equals(req.getChannel())) {
+        PayChannel channel = PayChannel.ofCode(req.getChannel());
+        if (channel == null) {
+            throw new BusinessException(ErrorCode.BAD_REQUEST, "不支持的支付渠道：" + req.getChannel());
+        }
+        // 支付方式先落库：回调只带单号，拿不到用户当时选的通道
+        orderMapper.update(null, new UpdateWrapper<Order>()
+                .eq("id", order.getId())
+                .eq("status", OrderStatus.UNPAID.getCode())
+                .set("pay_channel", channel.getCode()));
+
+        if (channel == PayChannel.WECHAT_MP) {
             User user = userMapper.selectById(userId);
             if (user == null || user.getOpenidMp() == null) {
                 throw new BusinessException(ErrorCode.USER_INVALID_CODE, "缺少小程序 openid，请重新登录");
             }
             return wxPayClient.jsapi(order.getOrderNo(), description, order.getPayAmount(), user.getOpenidMp(), clientIp);
         }
-        if ("h5".equals(req.getChannel())) {
-            return wxPayClient.h5(order.getOrderNo(), description, order.getPayAmount(), clientIp);
-        }
-        throw new BusinessException(ErrorCode.BAD_REQUEST, "不支持的支付渠道：" + req.getChannel());
+        return wxPayClient.h5(order.getOrderNo(), description, order.getPayAmount(), clientIp);
     }
 
     /**

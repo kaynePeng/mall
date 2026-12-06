@@ -7,6 +7,7 @@ import com.mall.common.BusinessException;
 import com.mall.common.ErrorCode;
 import com.mall.common.enums.CouponStatus;
 import com.mall.common.enums.OrderStatus;
+import com.mall.common.enums.PayChannel;
 import com.mall.common.PageResult;
 import com.mall.dto.user.AddressVO;
 import com.mall.dto.order.FreightRuleVO;
@@ -445,6 +446,11 @@ public class OrderServiceImpl implements OrderService {
         vo.setPayAmount(order.getPayAmount());
         vo.setCreatedAt(order.getCreateTime());
         vo.setPayTime(order.getPayTime());
+        // 预支付就写了 channel，但只有真的付了才展示，未支付订单不该显示支付方式
+        if (order.getPayTime() != null) {
+            vo.setPayChannel(order.getPayChannel());
+            vo.setPayChannelText(PayChannel.descOf(order.getPayChannel()));
+        }
         vo.setRemark(order.getRemark());
         vo.setCompany(order.getCompany());
         vo.setTrackingNo(order.getTrackingNo());

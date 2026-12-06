@@ -232,6 +232,7 @@ CREATE TABLE IF NOT EXISTS orders (
     ship_time       DATETIME     DEFAULT NULL COMMENT '发货时间',
     ship_remark     VARCHAR(255) DEFAULT NULL COMMENT '发货备注',
     transaction_id  VARCHAR(64)  DEFAULT NULL COMMENT '微信支付交易号',
+    pay_channel     VARCHAR(16)  DEFAULT NULL COMMENT '支付方式：mp-weixin 微信小程序支付 h5 微信H5支付，未预支付时为空',
     create_time     DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
     update_time     DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
     pay_time        DATETIME     DEFAULT NULL COMMENT '支付时间',
@@ -253,6 +254,15 @@ SET @orders_completed_at_ddl = IF(
     'SELECT 1');
 PREPARE orders_completed_at_stmt FROM @orders_completed_at_ddl;
 EXECUTE orders_completed_at_stmt;
+
+-- 老库补列：支付方式（预支付时落库，展示只认已支付的订单）
+SET @orders_pay_channel_ddl = IF(
+    (SELECT COUNT(*) FROM information_schema.COLUMNS
+     WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'orders' AND COLUMN_NAME = 'pay_channel') = 0,
+    'ALTER TABLE orders ADD COLUMN pay_channel VARCHAR(16) DEFAULT NULL COMMENT ''支付方式：mp-weixin 微信小程序支付 h5 微信H5支付，未预支付时为空'' AFTER transaction_id',
+    'SELECT 1');
+PREPARE orders_pay_channel_stmt FROM @orders_pay_channel_ddl;
+EXECUTE orders_pay_channel_stmt;
 DEALLOCATE PREPARE orders_completed_at_stmt;
 
 -- 老库补列：订单运费（满额免邮后的实收运费）

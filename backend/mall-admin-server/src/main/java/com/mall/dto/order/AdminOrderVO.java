@@ -73,6 +73,9 @@ public class AdminOrderVO {
     @Schema(description = "支付时间")
     private LocalDateTime payTime;
 
+    @Schema(description = "支付方式文案，如「微信支付（小程序）」；未支付为空")
+    private String payChannelText;
+
     @Schema(description = "关闭时间")
     private LocalDateTime closeTime;
 

@@ -27,6 +27,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -192,13 +193,20 @@ public class AdminAfterSaleServiceImpl implements AdminAfterSaleService {
         }
         afterSaleMapper.updateById(afterSale);
 
-        // 库存与销量都走单条 UPDATE 自增自减：先查出实体再加再写回，两个人同时确认收货会互相覆盖
-        for (OrderItem item : refundItems(afterSale)) {
+        // 先按 id 合并数量再各发一条 UPDATE：逐行发会变成 2N 条 SQL，整单退货行数一多就是几十次往返
+        List<OrderItem> items = refundItems(afterSale);
+        Map<Long, Integer> skuQty = new LinkedHashMap<>();
+        Map<Long, Integer> goodsQty = new LinkedHashMap<>();
+        for (OrderItem item : items) {
             if (item.getSkuId() != null) {
-                goodsSkuMapper.restoreStock(item.getSkuId(), item.getQuantity());
+                skuQty.merge(item.getSkuId(), item.getQuantity(), Integer::sum);
             }
-            goodsMapper.adjustSales(item.getGoodsId(), -item.getQuantity());
+            goodsQty.merge(item.getGoodsId(), -item.getQuantity(), Integer::sum);
         }
+        if (!skuQty.isEmpty()) {
+            goodsSkuMapper.restoreStockBatch(skuQty);
+        }
+        goodsMapper.adjustSalesBatch(goodsQty);
     }
 
     /** 换货发出：原商品已收到（库存已回补），按同规格补发，再扣一次库存并记物流 */
@@ -208,13 +216,17 @@ public class AdminAfterSaleServiceImpl implements AdminAfterSaleService {
         if (!"exchange".equals(afterSale.getType())) {
             throw new BusinessException(ErrorCode.AFTER_SALE_STATUS_ILLEGAL, "仅换货单可以发货换货");
         }
-        for (OrderItem item : refundItems(afterSale)) {
+        // 扣库存必须逐个判：返回 0 才知道是哪件不够、报给运营；销量只是累计，合并成一条
+        List<OrderItem> items = refundItems(afterSale);
+        Map<Long, Integer> goodsQty = new LinkedHashMap<>();
+        for (OrderItem item : items) {
             if (item.getSkuId() != null
                     && goodsSkuMapper.deductStock(item.getSkuId(), item.getQuantity()) == 0) {
                 throw new BusinessException(ErrorCode.GOODS_STOCK_NOT_ENOUGH, item.getGoodsName() + " 库存不足，无法换货");
             }
-            goodsMapper.adjustSales(item.getGoodsId(), item.getQuantity());
+            goodsQty.merge(item.getGoodsId(), item.getQuantity(), Integer::sum);
         }
+        goodsMapper.adjustSalesBatch(goodsQty);
         afterSale.setStatus(AfterSaleStatus.EXCHANGED.getCode());
         afterSale.setExchangeCompany(company);
         afterSale.setExchangeTrackingNo(trackingNo);

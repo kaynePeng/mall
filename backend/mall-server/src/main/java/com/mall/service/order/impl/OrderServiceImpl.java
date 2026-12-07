@@ -53,7 +53,9 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
 import java.util.concurrent.ThreadLocalRandom;
@@ -394,9 +396,11 @@ public class OrderServiceImpl implements OrderService {
         int earnedPoints = memberLevelService.pointsForPayment(order.getUserId(), baseGrowth);
         pointsService.earn(order.getUserId(), earnedPoints, orderId, "支付成功赠送积分");
         memberLevelService.addGrowth(order.getUserId(), baseGrowth);
+        Map<Long, Integer> goodsQty = new LinkedHashMap<>();
         for (OrderItem item : listItems(orderId)) {
-            goodsMapper.adjustSales(item.getGoodsId(), item.getQuantity());
+            goodsQty.merge(item.getGoodsId(), item.getQuantity(), Integer::sum);
         }
+        goodsMapper.adjustSalesBatch(goodsQty);
     }
 
     /** 未支付超时关闭，定时任务调用 */

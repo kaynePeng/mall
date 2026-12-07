@@ -23,6 +23,7 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.util.List;
+import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -173,26 +174,47 @@ class AdminAfterSaleServiceImplTest {
     }
 
     @Test
-    void receiveRestoresStockAndSalesByAtomicUpdate() {
+    void receiveRestoresStockAndSalesInOneUpdateEach() {
         AfterSale approved = afterSale("return_refund", AfterSaleStatus.APPROVED.getCode());
-        approved.setOrderItemId(500L);
+        approved.setOrderItemId(null);
+        approved.setOrderId(70L);
         when(afterSaleMapper.selectById(60L)).thenReturn(approved);
 
-        OrderItem item = new OrderItem();
-        item.setId(500L);
-        item.setGoodsId(4L);
-        item.setSkuId(9L);
-        item.setQuantity(2);
-        when(orderItemMapper.selectById(500L)).thenReturn(item);
+        // 整单三行，含同一 SKU 出现两次：合并后应只发一条归还、一条销量
+        when(orderItemMapper.selectList(any())).thenReturn(List.of(
+                item(500L, 4L, 9L, 2),
+                item(501L, 4L, 9L, 1),
+                item(502L, 5L, 10L, 1)));
 
         service.receive(60L, "收到退货");
 
         assertThat(approved.getStatus()).isEqualTo(AfterSaleStatus.RETURNED.getCode());
-        // 库存与销量都交给单条 UPDATE 自增自减，不能再出现「读出来改完写回」这条路
-        verify(goodsSkuMapper).restoreStock(9L, 2);
-        verify(goodsMapper).adjustSales(4L, -2);
+        verify(goodsSkuMapper).restoreStockBatch(Map.of(9L, 3, 10L, 1));
+        verify(goodsMapper).adjustSalesBatch(Map.of(4L, -3, 5L, -1));
         verify(goodsSkuMapper, never()).updateById(any(GoodsSku.class));
         verify(goodsMapper, never()).updateById(any(Goods.class));
+    }
+
+    @Test
+    void receiveSkipsStockWhenLineHasNoSku() {
+        AfterSale approved = afterSale("return_refund", AfterSaleStatus.APPROVED.getCode());
+        approved.setOrderItemId(500L);
+        when(afterSaleMapper.selectById(60L)).thenReturn(approved);
+        when(orderItemMapper.selectById(500L)).thenReturn(item(500L, 4L, null, 1));
+
+        service.receive(60L, null);
+
+        verify(goodsSkuMapper, never()).restoreStockBatch(any());
+        verify(goodsMapper).adjustSalesBatch(Map.of(4L, -1));
+    }
+
+    private static OrderItem item(Long id, Long goodsId, Long skuId, int quantity) {
+        OrderItem item = new OrderItem();
+        item.setId(id);
+        item.setGoodsId(goodsId);
+        item.setSkuId(skuId);
+        item.setQuantity(quantity);
+        return item;
     }
 
     @Test
@@ -246,7 +268,7 @@ class AdminAfterSaleServiceImplTest {
         assertThat(returned.getStatus()).isEqualTo(AfterSaleStatus.EXCHANGED.getCode());
         assertThat(returned.getExchangeTrackingNo()).isEqualTo("SF123456");
         assertThat(returned.getExchangeShipTime()).isNotNull();
-        verify(goodsMapper).adjustSales(4L, 2);
+        verify(goodsMapper).adjustSalesBatch(Map.of(4L, 2));
     }
 
     @Test

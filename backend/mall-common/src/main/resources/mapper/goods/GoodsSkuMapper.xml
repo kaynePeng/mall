@@ -16,4 +16,15 @@
         SET stock = stock + #{qty}, update_time = NOW()
         WHERE id = #{id} AND deleted = 0
     </update>
+
+    <!-- 退货收货批量归还：每个 SKU 加自己的数量，一条 UPDATE 顶掉循环里的 N 条 -->
+    <update id="restoreStockBatch">
+        UPDATE goods_skus
+        SET stock = stock + CASE id
+            <foreach collection="qtyById" index="skuId" item="qty">WHEN #{skuId} THEN #{qty}</foreach>
+            END,
+            update_time = NOW()
+        WHERE id IN (<foreach collection="qtyById" index="skuId" separator=",">#{skuId}</foreach>)
+          AND deleted = 0
+    </update>
 </mapper>

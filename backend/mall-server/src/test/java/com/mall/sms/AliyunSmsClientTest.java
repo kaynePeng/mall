@@ -46,6 +46,7 @@ class AliyunSmsClientTest {
         server.stop(0);
     }
 
+    /** 按阿里云规范拼签名请求并能发送成功 */
     @Test
     void buildsSignedRequestAndSucceeds() {
         AliyunSmsClient client = client();
@@ -61,6 +62,7 @@ class AliyunSmsClientTest {
                 .contains("TemplateParam=%7B%22code%22%3A%22654321%22%7D");
     }
 
+    /** 把服务商的错误码翻成人能看懂的话 */
     @Test
     void translatesProviderErrorToReadableMessage() {
         responseBody = "{\"Code\":\"isv.BUSINESS_LIMIT_CONTROL\",\"Message\":\"触发分钟级流控\"}";

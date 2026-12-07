@@ -44,6 +44,7 @@ class MemberPricingServiceImplTest {
         return plan;
     }
 
+    /** 等级折扣与等级免邮同时生效 */
     @Test
     void levelDiscountAndFreeShippingApplied() {
         when(memberLevelService.current(4L)).thenReturn(level(98, 1));
@@ -55,6 +56,7 @@ class MemberPricingServiceImplTest {
         assertThat(quote.freeShipping()).isTrue();
     }
 
+    /** 秒杀不叠加折扣，但付费卡免邮仍然生效 */
     @Test
     void seckillSkipsDiscountButCardStillGrantsFreeShipping() {
         when(memberSubscriptionService.activePlan(4L)).thenReturn(card(1));
@@ -67,6 +69,7 @@ class MemberPricingServiceImplTest {
         verify(memberLevelService, never()).current(anyLong());
     }
 
+    /** 付费会员卡只免邮、不打折 */
     @Test
     void paidCardGrantsFreeShippingWithoutDiscount() {
         when(memberLevelService.current(4L)).thenReturn(level(100, 0));
@@ -78,6 +81,7 @@ class MemberPricingServiceImplTest {
         assertThat(quote.freeShipping()).isTrue();
     }
 
+    /** 无等级无卡按原价结算且收运费 */
     @Test
     void noLevelAndNoCardIsFullPriceWithFreight() {
         when(memberLevelService.current(4L)).thenReturn(null);
@@ -89,6 +93,7 @@ class MemberPricingServiceImplTest {
         assertThat(quote.freeShipping()).isFalse();
     }
 
+    /** 折扣率越界时按 99 折兜底 */
     @Test
     void outOfRangeDiscountRateIsClamped() {
         // 后台改库把折扣写成 0 或负数时按 1% 计价兜底（不会算成负数），超过 100 视为原价

@@ -42,6 +42,7 @@ class SmsCodeStoreTest {
         store = new SmsCodeStore(redis);
     }
 
+    /** 发送频率限制走 Redis 窗口，并按天累计计数 */
     @Test
     void rateLimitUsesRedisWindowAndDailyCounter() {
         when(redis.opsForValue()).thenReturn(valueOps);
@@ -54,6 +55,7 @@ class SmsCodeStoreTest {
         verify(redis).expire(startsWith("mall:sms:daily:" + PHONE + ":"), eq(Duration.ofDays(1)));
     }
 
+    /** 窗口期内重复发送被拒绝 */
     @Test
     void resendInsideWindowIsRejected() {
         when(redis.opsForValue()).thenReturn(valueOps);
@@ -64,6 +66,7 @@ class SmsCodeStoreTest {
                 .hasMessageContaining("频繁");
     }
 
+    /** Redis 不可用时限流退回内存，仍能拦住重复发送 */
     @Test
     void redisDownFallsBackToMemoryRateLimit() {
         when(redis.opsForValue()).thenReturn(valueOps);
@@ -77,6 +80,7 @@ class SmsCodeStoreTest {
                 .hasMessageContaining("频繁");
     }
 
+    /** 验证码写入 Redis，且只能取一次 */
     @Test
     void codeIsWrittenToRedisAndTakenOnce() {
         when(redis.opsForValue()).thenReturn(valueOps);
@@ -88,6 +92,7 @@ class SmsCodeStoreTest {
         assertThat(store.take(PHONE)).isEqualTo("123456");
     }
 
+    /** Redis 不可用时验证码存内存，校验照样能过 */
     @Test
     void codeSurvivesInMemoryWhenRedisIsDown() {
         when(redis.opsForValue()).thenReturn(valueOps);

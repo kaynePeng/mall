@@ -12,6 +12,7 @@ import static org.assertj.core.api.Assertions.assertThat;
  */
 class SubscribePropertiesTest {
 
+    /** 模板 id 为空视为不可用，不发送 */
     @Test
     void blankTemplateIdIsNotUsable() {
         SubscribeProperties props = new SubscribeProperties();
@@ -24,6 +25,7 @@ class SubscribePropertiesTest {
         assertThat(props.templateIds()).containsExactly("tmpl-shipped");
     }
 
+    /** 开关与凭证缺一项就不允许调微信接口 */
     @Test
     void accessRequiresEnabledAndCredentials() {
         SubscribeProperties props = new SubscribeProperties();

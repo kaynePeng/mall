@@ -50,6 +50,7 @@ class CouponCenterServiceImplTest {
         return template;
     }
 
+    /** 领券先锁模板行再查限领，防止并发超发 */
     @Test
     void claimLocksTemplateRowBeforeCheckingLimits() {
         when(templateMapper.selectForUpdate(90001L)).thenReturn(template(1, 0));
@@ -61,6 +62,7 @@ class CouponCenterServiceImplTest {
         verify(couponMapper).insert(any(UserCoupon.class));
     }
 
+    /** 达到每人限领数量时拒绝 */
     @Test
     void claimRejectsWhenPerUserLimitReached() {
         when(templateMapper.selectForUpdate(90001L)).thenReturn(template(1, 0));
@@ -73,6 +75,7 @@ class CouponCenterServiceImplTest {
         verify(couponMapper, never()).insert(any(UserCoupon.class));
     }
 
+    /** 券的发放总量领完时拒绝 */
     @Test
     void claimRejectsWhenQuotaExhausted() {
         when(templateMapper.selectForUpdate(90001L)).thenReturn(template(3, 10));

@@ -51,6 +51,7 @@ class TencentSmsClientTest {
         server.stop(0);
     }
 
+    /** 按腾讯云 TC3 规范签名并发送成功 */
     @Test
     void buildsTc3SignedRequestAndSucceeds() throws Exception {
         TencentSmsClient client = client();
@@ -74,6 +75,7 @@ class TencentSmsClientTest {
         assertThat(body.get("TemplateId")).isEqualTo("1234567");
     }
 
+    /** 发送状态码翻成可读错误 */
     @Test
     void translatesSendStatusToReadableMessage() {
         responseBody = "{\"Response\":{\"SendStatusSet\":[{\"Code\":\"LimitExceeded.PhoneNumberDailyLimit\","
@@ -87,6 +89,7 @@ class TencentSmsClientTest {
                 .isEqualTo(ErrorCode.SMS_SEND_FAILED.getCode());
     }
 
+    /** ResponseError 里的鉴权错误翻成可读提示 */
     @Test
     void translatesAuthErrorFromResponseError() {
         responseBody = "{\"Response\":{\"Error\":{\"Code\":\"AuthFailure.SecretIdNotFound\","

@@ -28,6 +28,7 @@ class AuditFlusherDrainTest {
 
     private static final int COUNT = 50;
 
+    /** 应用停机时先把队列里没落库的审计日志写完 */
     @Test
     void shutdownDrainsQueuedAudits() throws Exception {
         String marker = "DRAIN-" + System.nanoTime();

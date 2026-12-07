@@ -50,6 +50,7 @@ class PayServiceImplTest {
         service = new PayServiceImpl(orderMapper, userMapper, orderService, wxPayClient, subscribeMessageService, refundSettlementService, memberCardOrderService);
     }
 
+    /** 支付渠道先落库再发起预付，避免回调时找不到渠道 */
     @Test
     void prepayPersistsChannelBeforeCreatingPayment() {
         when(orderMapper.selectById(1L)).thenReturn(unpaid());
@@ -65,6 +66,7 @@ class PayServiceImplTest {
         verify(wxPayClient).jsapi(anyString(), anyString(), anyInt(), anyString(), anyString());
     }
 
+    /** 未知支付渠道直接拒绝，不动订单 */
     @Test
     void unknownChannelIsRejectedWithoutTouchingOrder() {
         when(orderMapper.selectById(1L)).thenReturn(unpaid());

@@ -128,6 +128,7 @@ class DemoSalesSeedTest {
     /** 本地记剩余库存，避免挑到库存不够的规格让下单直接失败 */
     private Map<Long, Integer> stockLeft = new HashMap<>();
 
+    /** 走真实下单、支付、发货、售后流程造演示数据，并校验金额、库存、销量都对得上（DEMO_SEED 开关控制） */
     @Test
     void seedDemoOrdersThroughBusinessFlow() {
         cleanPreviousBatch();

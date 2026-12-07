@@ -56,6 +56,7 @@ class RefundSettlementServiceImplTest {
                 memberLevelService, subscribeMessageService);
     }
 
+    /** 可退金额不超过订单剩余可退 */
     @Test
     void refundableAmountCapsAtRemaining() {
         Order order = new Order();
@@ -70,6 +71,7 @@ class RefundSettlementServiceImplTest {
         assertThat(service.refundableAmount(afterSale, order)).isZero();
     }
 
+    /** 部分退款只累加已退金额，订单不关 */
     @Test
     void completeAccumulatesOrderRefundAndKeepsOrderOpen() {
         AfterSale afterSale = new AfterSale();
@@ -104,6 +106,7 @@ class RefundSettlementServiceImplTest {
         verify(subscribeMessageService).orderRefunded(afterSale, order);
     }
 
+    /** 整单退完放回优惠券并关单 */
     @Test
     void fullRefundReleasesCouponByOrder() {
         AfterSale afterSale = new AfterSale();
@@ -131,6 +134,7 @@ class RefundSettlementServiceImplTest {
         assertThat(order.getStatus()).isEqualTo(OrderStatus.CLOSED.getCode());
     }
 
+    /** 部分退款不动优惠券 */
     @Test
     void partialRefundKeepsCoupon() {
         AfterSale afterSale = new AfterSale();
@@ -157,6 +161,7 @@ class RefundSettlementServiceImplTest {
         verify(userCouponMapper, never()).releaseByOrderId(any());
     }
 
+    /** 按行退款对订单与订单行各发一条累加 UPDATE，不走整行写回 */
     @Test
     void lineRefundAddsToItemAndOrderByAtomicUpdate() {
         AfterSale afterSale = new AfterSale();
@@ -198,6 +203,7 @@ class RefundSettlementServiceImplTest {
         return copy;
     }
 
+    /** 已退款的售后单再结算直接返回，保证幂等 */
     @Test
     void completeIsIdempotentForRefundedOrder() {
         AfterSale afterSale = new AfterSale();

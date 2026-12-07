@@ -27,6 +27,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 class AuditFlusherTxTest {
 
     /** 兜底路径：请求线程里直接写一条，也必须是独立事务 */
+    /** 业务事务回滚时审计日志仍要留下（走独立事务） */
     @Test
     void writeOneSurvivesBusinessRollback() throws Exception {
         String marker = "TX-ONE-" + System.nanoTime();
@@ -56,6 +57,7 @@ class AuditFlusherTxTest {
     }
 
     /** 主路径：入队后由消费线程在独立事务里批量落库，同样不受业务回滚影响 */
+    /** 排队刷盘的审计同样不受业务回滚影响 */
     @Test
     void queuedFlushSurvivesBusinessRollback() throws Exception {
         String marker = "TX-QUEUE-" + System.nanoTime();
@@ -81,6 +83,7 @@ class AuditFlusherTxTest {
     }
 
     /** 停机后 offer 必然被拒，接口线程要能自己把这条写进去 */
+    /** 停机后队列拒收，但这一条仍要落库 */
     @Test
     void offerRejectedAfterStopStillPersists() throws Exception {
         String marker = "TX-STOP-" + System.nanoTime();

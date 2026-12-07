@@ -33,6 +33,7 @@ class MemberLevelServiceImplTest {
     @InjectMocks
     private MemberLevelServiceImpl service;
 
+    /** 没有会员账户的用户按普通会员对待 */
     @Test
     void noAccountIsOrdinaryLevel() {
         when(accountMapper.selectOne(any())).thenReturn(null);
@@ -45,6 +46,7 @@ class MemberLevelServiceImplTest {
         assertThat(vo.getGrowthProgress()).isZero();
     }
 
+    /** 银卡积分按 1.2 倍发放 */
     @Test
     void silverLevelEarnsOnePointTwoTimes() {
         MemberAccount account = new MemberAccount();
@@ -56,6 +58,7 @@ class MemberLevelServiceImplTest {
         assertThat(service.pointsForPayment(4L, 100)).isEqualTo(120);
     }
 
+    /** 成长值够就升级，进度封顶在下一级门槛 */
     @Test
     void growthUpgradesLevelAndCapsProgress() {
         MemberAccount after = new MemberAccount();
@@ -71,6 +74,7 @@ class MemberLevelServiceImplTest {
         assertThat(vo.getGrowthProgress()).isEqualTo(6);
     }
 
+    /** 最高等级没有下一级，进度显示满格 */
     @Test
     void diamondLevelHasNoNextLevel() {
         MemberAccount account = new MemberAccount();
@@ -87,6 +91,7 @@ class MemberLevelServiceImplTest {
         assertThat(vo.getPointsRate()).isEqualTo(2.0);
     }
 
+    /** 退款扣成长值时等级不当场下调，等每月结算 */
     @Test
     void revokeGrowthKeepsLevelUntilSettlement() {
         MemberAccount account = new MemberAccount();
@@ -101,6 +106,7 @@ class MemberLevelServiceImplTest {
         verify(accountMapper, never()).updateLevel(anyLong(), anyInt());
     }
 
+    /** 每月结算只修等级与成长值不匹配的账户 */
     @Test
     void settleLevelsOnlyFixesMismatchedAccounts() {
         MemberAccount demoted = new MemberAccount();
@@ -118,12 +124,14 @@ class MemberLevelServiceImplTest {
         verify(accountMapper, never()).updateLevel(5L, 3);
     }
 
+    /** 支付 1 元记 1 点成长值 */
     @Test
     void growthForPaymentIsOnePerYuan() {
         assertThat(service.growthForPayment(9600)).isEqualTo(96);
         assertThat(service.growthForPayment(50)).isZero();
     }
 
+    /** 等级门槛与权益由数据库配置驱动，不写死在代码里 */
     @Test
     void rulesFromDatabaseDriveThresholdsAndBenefits() {
         MemberAccount account = new MemberAccount();

@@ -37,6 +37,7 @@ class MemberSubscriptionServiceImplTest {
         service = new MemberSubscriptionServiceImpl(subscriptionMapper, planMapper, userMapper);
     }
 
+    /** 续费从当前到期日往后延，不重新起算 */
     @Test
     void renewalExtendsFromCurrentExpiry() {
         MemberSubscription existing = new MemberSubscription();
@@ -60,6 +61,7 @@ class MemberSubscriptionServiceImplTest {
         assertThat(saved.getStatus()).isEqualTo("active");
     }
 
+    /** 已过期的卡从当天重新起算 */
     @Test
     void expiredCardRestartsFromNow() {
         MemberSubscription expired = new MemberSubscription();

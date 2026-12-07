@@ -75,6 +75,7 @@ class AdminOrderServiceImplTest {
         return req;
     }
 
+    /** 只有已付款的订单能发货，其它状态直接拒绝 */
     @Test
     void shipOnlyWorksOnPaidOrder() {
         when(orderMapper.selectById(40L)).thenReturn(order(40L, OrderStatus.UNPAID.getCode(), 10000));
@@ -87,6 +88,7 @@ class AdminOrderServiceImplTest {
         verifyNoInteractions(subscribeMessageService);
     }
 
+    /** 发货把物流公司与单号去空格后落库，并推送订阅消息 */
     @Test
     void shipNotifiesWithTrimmedTrackingInfo() {
         when(orderMapper.selectById(40L)).thenReturn(order(40L, OrderStatus.PAID.getCode(), 10000));
@@ -102,6 +104,7 @@ class AdminOrderServiceImplTest {
         assertThat(notified.getTrackingNo()).isEqualTo("SF123456");
     }
 
+    /** 订单不存在时发货报 ORDER_NOT_FOUND */
     @Test
     void shipRefusesMissingOrder() {
         when(orderMapper.selectById(40L)).thenReturn(null);
@@ -113,6 +116,7 @@ class AdminOrderServiceImplTest {
         verifyNoInteractions(subscribeMessageService);
     }
 
+    /** 已付款订单不能后台关单，必须走退款 */
     @Test
     void closeRefusesPaidOrder() {
         when(orderMapper.selectById(40L)).thenReturn(order(40L, OrderStatus.PAID.getCode(), 10000));
@@ -123,6 +127,7 @@ class AdminOrderServiceImplTest {
         verify(orderMapper, never()).update(any(), any());
     }
 
+    /** 关单回补库存、放回优惠券、退回抵扣的积分 */
     @Test
     void closeRestoresStockCouponAndPoints() {
         when(orderMapper.selectById(40L)).thenReturn(order(40L, OrderStatus.UNPAID.getCode(), 10000));
@@ -146,6 +151,7 @@ class AdminOrderServiceImplTest {
         verify(pointsService).refund(4L, 500, 40L, "后台关单退回积分");
     }
 
+    /** 并发下状态已被改，条件更新没命中就直接报错，不再回补 */
     @Test
     void closeRefusesWhenStatusChangedConcurrently() {
         when(orderMapper.selectById(40L)).thenReturn(order(40L, OrderStatus.UNPAID.getCode(), 10000));
@@ -158,6 +164,7 @@ class AdminOrderServiceImplTest {
         verify(pointsService, never()).refund(anyLong(), anyInt(), anyLong(), anyString());
     }
 
+    /** 秒杀单关单时同步回补活动库存 */
     @Test
     void closeRestoresSeckillStock() {
         when(orderMapper.selectById(40L)).thenReturn(order(40L, OrderStatus.UNPAID.getCode(), 2000));

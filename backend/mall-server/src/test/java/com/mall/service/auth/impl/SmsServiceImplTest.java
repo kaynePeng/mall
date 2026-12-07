@@ -37,6 +37,7 @@ class SmsServiceImplTest {
     @Mock
     private TencentSmsClient tencentSmsClient;
 
+    /** 没配通道也没开固定码时发送直接失败，不假装成功 */
     @Test
     void withoutChannelAndFixedCodeSendFails() {
         SmsServiceImpl service = service(props(false, ""));
@@ -49,6 +50,7 @@ class SmsServiceImplTest {
         verify(codeStore, never()).checkRateLimit(anyString());
     }
 
+    /** 通道开着但凭证缺失仍然报错 */
     @Test
     void enabledButMissingCredentialsStillFails() {
         SmsProperties props = props(true, "");
@@ -63,6 +65,7 @@ class SmsServiceImplTest {
         verify(aliyunSmsClient, never()).sendCode(anyString(), anyString());
     }
 
+    /** 开发固定码能通过校验并写进存储 */
     @Test
     void devFixedCodeIsAcceptedAndStored() {
         SmsServiceImpl service = service(props(false, "123456"));
@@ -78,6 +81,7 @@ class SmsServiceImplTest {
         service.verify(PHONE, "123456");
     }
 
+    /** 真实通道发送成功，且验证码不会出现在日志或响应里 */
     @Test
     void realChannelSendsAndDoesNotLeakCode() {
         SmsServiceImpl service = service(aliyunProps());
@@ -90,6 +94,7 @@ class SmsServiceImplTest {
         verify(codeStore).put(eq(PHONE), anyString());
     }
 
+    /** 通道发送失败要释放配额且不保存验证码 */
     @Test
     void providerFailureReleasesQuotaAndDoesNotStoreCode() {
         SmsServiceImpl service = service(aliyunProps());
@@ -104,6 +109,7 @@ class SmsServiceImplTest {
         verify(codeStore, never()).put(anyString(), anyString());
     }
 
+    /** 选腾讯通道时只调腾讯，不碰阿里 */
     @Test
     void tencentProviderSendsThroughTencentOnly() {
         SmsProperties props = tencentProps();
@@ -116,6 +122,7 @@ class SmsServiceImplTest {
         verify(aliyunSmsClient, never()).sendCode(anyString(), anyString());
     }
 
+    /** 腾讯通道缺自己的凭证时报错 */
     @Test
     void tencentProviderWithoutItsOwnCredentialsFails() {
         // 阿里云配了也没用，provider 选了腾讯就只认腾讯这组
@@ -130,6 +137,7 @@ class SmsServiceImplTest {
         verify(tencentSmsClient, never()).sendCode(anyString(), anyString());
     }
 
+    /** 格式不对的验证码直接拒绝 */
     @Test
     void wrongFormatCodeIsRejected() {
         SmsServiceImpl service = service(props(false, "123456"));

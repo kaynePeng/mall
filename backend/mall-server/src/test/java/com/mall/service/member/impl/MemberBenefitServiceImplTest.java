@@ -47,6 +47,7 @@ class MemberBenefitServiceImplTest {
                 couponMapper, userMapper);
     }
 
+    /** 按套餐配置发月度券，张数、面额、门槛都对 */
     @Test
     void issuesConfiguredNumberOfMonthlyCoupons() {
         when(couponMapper.insert(any(UserCoupon.class))).thenAnswer(invocation -> {
@@ -68,6 +69,7 @@ class MemberBenefitServiceImplTest {
         assertThat(logCaptor.getValue().getCouponId()).isEqualTo(900L);
     }
 
+    /** 当月已领过就不再发 */
     @Test
     void skipsWhenMonthAlreadyClaimed() {
         when(benefitLogMapper.insert(any(MemberBenefitLog.class)))
@@ -78,6 +80,7 @@ class MemberBenefitServiceImplTest {
         verify(couponMapper, never()).insert(any(UserCoupon.class));
     }
 
+    /** 套餐没配券权益就不发 */
     @Test
     void skipsWhenPlanHasNoCouponBenefit() {
         service.issueMonthlyCoupon(4L, plan(0, 0));

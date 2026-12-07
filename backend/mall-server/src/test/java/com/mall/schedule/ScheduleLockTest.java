@@ -35,6 +35,7 @@ class ScheduleLockTest {
         lock = new ScheduleLock(redis);
     }
 
+    /** 抢到锁的任务执行完自动释放锁 */
     @Test
     void runsTaskAndReleasesLockWhenAcquired() {
         when(redis.opsForValue()).thenReturn(valueOps);
@@ -47,6 +48,7 @@ class ScheduleLockTest {
         verify(redis).execute(any(), any(), any());
     }
 
+    /** 别的实例持锁时本实例跳过，定时任务不会重复跑 */
     @Test
     void skipsTaskWhenAnotherInstanceHoldsLock() {
         when(redis.opsForValue()).thenReturn(valueOps);
@@ -59,6 +61,7 @@ class ScheduleLockTest {
         verify(redis, never()).execute(any(), any(), any());
     }
 
+    /** Redis 挂掉退化为单机模式，任务仍然要执行 */
     @Test
     void fallsBackToSingleInstanceWhenRedisIsDown() {
         when(redis.opsForValue()).thenReturn(valueOps);

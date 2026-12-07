@@ -97,6 +97,7 @@ class OrderServiceImplTest {
                 .thenReturn(new MemberPricingService.Quote(0, false));
     }
 
+    /** 积分抵扣受配置的订单金额百分比上限约束 */
     @Test
     void pointsDiscountIsCappedAtConfiguredPercent() {
         Address address = new Address();
@@ -149,6 +150,7 @@ class OrderServiceImplTest {
         verify(pointsService).deduct(eq(4L), eq(100), any(), any());
     }
 
+    /** 实付按行占比分摊，尾差给最后一行，合计分毫不差 */
     @Test
     void payAmountIsSpreadAcrossItemsWithRemainderOnLastLine() {
         Address address = new Address();
@@ -211,6 +213,7 @@ class OrderServiceImplTest {
         assertThat(saved.get(0).getRefundedAmount()).isZero();
     }
 
+    /** 会员折扣与免邮要落到订单金额上 */
     @Test
     void memberDiscountAndFreeShippingApplyToOrder() {
         Address address = new Address();
@@ -261,6 +264,7 @@ class OrderServiceImplTest {
         assertThat(saved.getPayAmount()).isEqualTo(9800);
     }
 
+    /** 预览金额与正式下单一致，且预览不落单、不扣积分库存 */
     @Test
     void previewReturnsSameAmountsAsCreateWithoutPersisting() {
         Goods goods = new Goods();
@@ -300,6 +304,7 @@ class OrderServiceImplTest {
         verifyNoInteractions(cartMapper);
     }
 
+    /** 付费会员卡只免邮不打折 */
     @Test
     void paidMemberCardGrantsFreeShippingWithoutDiscount() {
         Address address = new Address();
@@ -348,6 +353,7 @@ class OrderServiceImplTest {
         assertThat(saved.getPayAmount()).isEqualTo(5000);
     }
 
+    /** 券在下单途中被别的订单核销，整笔下单失败回滚 */
     @Test
     void createFailsWhenCouponWasTakenByConcurrentOrder() {
         Address address = new Address();
@@ -397,6 +403,7 @@ class OrderServiceImplTest {
                 .hasMessageContaining("优惠券已被使用");
     }
 
+    /** 重复支付回调不重复发积分与成长值 */
     @Test
     void duplicatePayCallbackDoesNotGrantPointsTwice() {
         Order order = new Order();
@@ -414,6 +421,7 @@ class OrderServiceImplTest {
         verify(memberLevelService, never()).addGrowth(anyLong(), anyInt());
     }
 
+    /** 首次支付回调发一次积分与成长值 */
     @Test
     void firstPayCallbackGrantsPointsOnce() {
         Order order = new Order();
@@ -433,6 +441,7 @@ class OrderServiceImplTest {
         verify(memberLevelService).addGrowth(4L, 100);
     }
 
+    /** 条件更新没命中说明已被别人关单，不再回补库存 */
     @Test
     void cancelDoesNotRestoreStockWhenStatusAlreadyChanged() {
         Order order = new Order();
@@ -449,6 +458,7 @@ class OrderServiceImplTest {
         verifyNoInteractions(pointsService);
     }
 
+    /** 取消成功后回补库存 */
     @Test
     void cancelRestoresStockAfterSuccessfulClose() {
         Order order = new Order();
@@ -465,6 +475,7 @@ class OrderServiceImplTest {
         verify(orderMapper).update(any(), any());
     }
 
+    /** 确认收货写完成时间，供售后时效判定 */
     @Test
     void confirmReceiptWritesCompletedAtForShippedOrder() {
         Order order = new Order();
@@ -480,6 +491,7 @@ class OrderServiceImplTest {
         verify(orderMapper).update(isNull(), any());
     }
 
+    /** 并发下状态已变则确认收货失败 */
     @Test
     void confirmReceiptRejectsWhenStatusAlreadyChanged() {
         Order order = new Order();
@@ -494,6 +506,7 @@ class OrderServiceImplTest {
                 .isInstanceOf(BusinessException.class);
     }
 
+    /** 已关闭的订单再取消直接拒绝，不会二次回补 */
     @Test
     void closingAlreadyClosedOrderDoesNotRestoreAgain() {
         Order closed = new Order();

@@ -46,6 +46,7 @@ class MemberCardOrderServiceImplTest {
                 benefitService, userMapper, wxPayClient);
     }
 
+    /** 支付回调激活会员卡，并发一次月度券 */
     @Test
     void paidCallbackActivatesCardAndIssuesCouponsOnce() {
         when(memberOrderMapper.selectOne(any())).thenReturn(unpaid());
@@ -59,6 +60,7 @@ class MemberCardOrderServiceImplTest {
         verify(benefitService).issueMonthlyCoupon(eq(4L), any(MemberPlan.class));
     }
 
+    /** 重复回调不会把有效期加两次 */
     @Test
     void duplicateCallbackDoesNotExtendTwice() {
         MemberOrder paid = unpaid();
@@ -71,6 +73,7 @@ class MemberCardOrderServiceImplTest {
         verify(benefitService, never()).issueMonthlyCoupon(any(), any());
     }
 
+    /** 并发下条件更新没命中就跳过激活，避免重复开通 */
     @Test
     void concurrentCallbackWithNoRowUpdatedSkipsActivation() {
         when(memberOrderMapper.selectOne(any())).thenReturn(unpaid());
@@ -82,6 +85,7 @@ class MemberCardOrderServiceImplTest {
         verify(subscriptionService, never()).activate(any(), any());
     }
 
+    /** 回调金额与订单应付不一致时拒绝 */
     @Test
     void amountMismatchIsRejected() {
         when(memberOrderMapper.selectOne(any())).thenReturn(unpaid());
@@ -91,6 +95,7 @@ class MemberCardOrderServiceImplTest {
         verify(memberOrderMapper, never()).update(any(), any());
     }
 
+    /** 购买返回前端调起支付所需的参数 */
     @Test
     void purchaseReturnsPayParamsFromGateway() {
         MemberPlan plan = plan();

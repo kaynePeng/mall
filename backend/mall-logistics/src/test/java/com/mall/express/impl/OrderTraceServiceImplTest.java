@@ -58,6 +58,7 @@ class OrderTraceServiceImplTest {
         service = new OrderTraceServiceImpl(orderTraceMapper, expressProvider, expressQuota, properties);
     }
 
+    /** 订单已签收就不再调快递接口，直接返回终态 */
     @Test
     void signedOrderNeverCallsProvider() {
         when(orderTraceMapper.selectList(any())).thenReturn(List.of(traceAt("signed", LocalDateTime.now().minusDays(2))));
@@ -70,6 +71,7 @@ class OrderTraceServiceImplTest {
         verify(expressQuota, never()).tryAcquire();
     }
 
+    /** 缓存未过期时不查快递，省配额 */
     @Test
     void freshCacheSkipsProvider() {
         OrderTrace cached = traceAt("transit", LocalDateTime.now().minusHours(1));
@@ -81,6 +83,7 @@ class OrderTraceServiceImplTest {
         verify(expressProvider, never()).query(any(), any());
     }
 
+    /** 没配快递凭证时降级给提示，不发请求也不报错 */
     @Test
     void unconfiguredProviderDegradesWithoutQuery() {
         when(orderTraceMapper.selectList(any())).thenReturn(List.of());
@@ -93,6 +96,7 @@ class OrderTraceServiceImplTest {
         verify(expressProvider, never()).query(any(), any());
     }
 
+    /** 查到的轨迹落库并原样返回 */
     @Test
     void queryResultIsPersistedAndReturned() {
         when(orderTraceMapper.selectList(any()))
@@ -117,6 +121,7 @@ class OrderTraceServiceImplTest {
         assertThat(vo.getList().get(0).getStateText()).isEqualTo("派送中");
     }
 
+    /** 快递方返回失败时把它的原始提示透给用户 */
     @Test
     void providerRejectionSurfacesItsOwnMessage() {
         when(orderTraceMapper.selectList(any())).thenReturn(List.of());
@@ -133,6 +138,7 @@ class OrderTraceServiceImplTest {
         verify(orderTraceMapper, never()).insert(any(OrderTrace.class));
     }
 
+    /** 空结果也进缓存，避免反复空查打爆接口 */
     @Test
     void emptyResultStillCachedInProcess() {
         when(orderTraceMapper.selectList(any())).thenReturn(List.of());
@@ -149,6 +155,7 @@ class OrderTraceServiceImplTest {
         assertThat(second.getMessage()).contains("更新中");
     }
 
+    /** 未发货订单只给提示，不去查快递 */
     @Test
     void notShippedReturnsHintWithoutQuery() {
         OrderShipment pending = new OrderShipment(1L, "M202612060000001", null, null);
@@ -160,6 +167,7 @@ class OrderTraceServiceImplTest {
         verify(orderTraceMapper, never()).insert(any(OrderTrace.class));
     }
 
+    /** 后台手动刷新在未配置时明确报错，不能静默成功 */
     @Test
     void adminRefreshFailsLoudlyWhenUnconfigured() {
         when(expressProvider.configured()).thenReturn(false);

@@ -78,6 +78,7 @@ class AdminAfterSaleServiceImplTest {
         return order;
     }
 
+    /** 待审核的单审核通过：置为已审核，落备注与审核时间 */
     @Test
     void approveOnlyWorksOnPending() {
         AfterSale pending = afterSale("refund_only", AfterSaleStatus.PENDING.getCode());
@@ -91,6 +92,7 @@ class AdminAfterSaleServiceImplTest {
         verify(afterSaleMapper).updateById(pending);
     }
 
+    /** 已审核过的单再点通过要报状态非法，避免重复审核 */
     @Test
     void approveRejectsAlreadyApproved() {
         when(afterSaleMapper.selectById(60L)).thenReturn(afterSale("refund_only", AfterSaleStatus.APPROVED.getCode()));
@@ -102,6 +104,7 @@ class AdminAfterSaleServiceImplTest {
         verify(afterSaleMapper, never()).updateById(any(AfterSale.class));
     }
 
+    /** 线下退款只登记结果，完全不碰微信退款接口 */
     @Test
     void offlineRefundCompletesWithoutCallingWechat() {
         when(afterSaleMapper.selectById(60L)).thenReturn(afterSale("refund_only", AfterSaleStatus.APPROVED.getCode()));
@@ -114,6 +117,7 @@ class AdminAfterSaleServiceImplTest {
         verifyNoInteractions(wxPayClient);
     }
 
+    /** 可退金额算出来是 0 时拒绝，防止同一笔钱退两次 */
     @Test
     void refundRefusesWhenNothingLeftToRefund() {
         when(afterSaleMapper.selectById(60L)).thenReturn(afterSale("refund_only", AfterSaleStatus.APPROVED.getCode()));
@@ -127,6 +131,7 @@ class AdminAfterSaleServiceImplTest {
         verify(refundSettlementService, never()).complete(anyLong(), anyString());
     }
 
+    /** 已退款（refunded）的售后单再点退款要被挡住 */
     @Test
     void refundAfterSettledIsRejected() {
         // 已退款（refunded）不在可退款状态集合里，重复点退款必须被挡住
@@ -138,6 +143,7 @@ class AdminAfterSaleServiceImplTest {
         verifyNoInteractions(wxPayClient, refundSettlementService);
     }
 
+    /** 微信受理成功即结算；退款单号由售后单号推导，重试时保持稳定 */
     @Test
     void wechatRefundSuccessSettlesImmediately() {
         AfterSale approved = afterSale("return_refund", AfterSaleStatus.RETURNED.getCode());
@@ -157,6 +163,7 @@ class AdminAfterSaleServiceImplTest {
         verify(refundSettlementService).complete(60L, "原路退回");
     }
 
+    /** 微信返回处理中就挂到 refunding，等回调再结算 */
     @Test
     void wechatRefundProcessingKeepsRefundingStatus() {
         AfterSale returned = afterSale("return_refund", AfterSaleStatus.RETURNED.getCode());
@@ -173,6 +180,7 @@ class AdminAfterSaleServiceImplTest {
         verify(refundSettlementService, never()).complete(anyLong(), anyString());
     }
 
+    /** 确认收货按 id 合并数量：库存与销量各只发一条 UPDATE，且不走整行写回 */
     @Test
     void receiveRestoresStockAndSalesInOneUpdateEach() {
         AfterSale approved = afterSale("return_refund", AfterSaleStatus.APPROVED.getCode());
@@ -195,6 +203,7 @@ class AdminAfterSaleServiceImplTest {
         verify(goodsMapper, never()).updateById(any(Goods.class));
     }
 
+    /** 订单行没有 SKU 时不回补库存，销量仍然要扣 */
     @Test
     void receiveSkipsStockWhenLineHasNoSku() {
         AfterSale approved = afterSale("return_refund", AfterSaleStatus.APPROVED.getCode());
@@ -217,6 +226,7 @@ class AdminAfterSaleServiceImplTest {
         return item;
     }
 
+    /** 仅退款单不用确认收货，直接拒绝 */
     @Test
     void receiveRefusesRefundOnly() {
         when(afterSaleMapper.selectById(60L)).thenReturn(afterSale("refund_only", AfterSaleStatus.APPROVED.getCode()));
@@ -227,6 +237,7 @@ class AdminAfterSaleServiceImplTest {
         verifyNoInteractions(goodsSkuMapper, goodsMapper);
     }
 
+    /** 换货补发时库存不足抛错，售后单状态保持不变 */
     @Test
     void exchangeShipDeductsStockAgainAndFailsWhenShort() {
         AfterSale returned = afterSale("exchange", AfterSaleStatus.RETURNED.getCode());
@@ -249,6 +260,7 @@ class AdminAfterSaleServiceImplTest {
         verify(afterSaleMapper, never()).updateById(any(AfterSale.class));
     }
 
+    /** 换货发出：记物流单号、置为已换货，销量按补发数量加回 */
     @Test
     void exchangeShipMarksExchangedAndRecordsTracking() {
         AfterSale returned = afterSale("exchange", AfterSaleStatus.RETURNED.getCode());
@@ -271,6 +283,7 @@ class AdminAfterSaleServiceImplTest {
         verify(goodsMapper).adjustSalesBatch(Map.of(4L, 2));
     }
 
+    /** 非换货单不能走发货换货 */
     @Test
     void exchangeShipRefusesRefundOnly() {
         when(afterSaleMapper.selectById(60L)).thenReturn(afterSale("refund_only", AfterSaleStatus.RETURNED.getCode()));
@@ -281,6 +294,7 @@ class AdminAfterSaleServiceImplTest {
         verifyNoInteractions(goodsSkuMapper);
     }
 
+    /** 售后单不存在时详情接口报 AFTER_SALE_NOT_FOUND */
     @Test
     void listRefusesMissingAfterSale() {
         when(afterSaleMapper.selectById(60L)).thenReturn(null);

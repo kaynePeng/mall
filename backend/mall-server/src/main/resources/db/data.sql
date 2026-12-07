@@ -254,13 +254,21 @@ INSERT IGNORE INTO sys_menus (id, parent_id, title, path, component, icon, perm,
 -- 经营看板 / 会员 / 优惠券 / 评价
 INSERT IGNORE INTO sys_menus (id, parent_id, title, path, component, icon, perm, visible, sort, status) VALUES
 (14, 0, '经营看板', '/dashboard', 'dashboard/Dashboard', 'DataLine', 'mall:dashboard', 1, 5, 1),
-(11, 0, '会员管理', '/member', 'member/Member', 'UserFilled', 'mall:member', 1, 12, 1),
-(18, 0, '等级规则', '/member-level', 'member/MemberLevel', 'Medal', 'mall:member', 1, 13, 1),
-(19, 0, '付费会员', '/member-plan', 'member/MemberPlan', 'CreditCard', 'mall:member', 1, 14, 1),
-(20, 0, '会员订阅', '/member-subscription', 'member/MemberSubscription', 'List', 'mall:member', 1, 15, 1),
-(15, 0, '优惠券', '/coupon', 'marketing/Coupon', 'Discount', 'mall:coupon', 1, 25, 1),
+(21, 0, '会员运营', '/member-center', NULL, 'UserFilled', NULL, 1, 12, 1),
+(11, 21, '会员管理', '/member', 'member/Member', 'Postcard', 'mall:member', 1, 1, 1),
+(18, 21, '等级规则', '/member-level', 'member/MemberLevel', 'Medal', 'mall:member', 1, 2, 1),
+(19, 21, '付费会员', '/member-plan', 'member/MemberPlan', 'CreditCard', 'mall:member', 1, 3, 1),
+(20, 21, '会员订阅', '/member-subscription', 'member/MemberSubscription', 'List', 'mall:member', 1, 4, 1),
+(15, 21, '优惠券', '/coupon', 'marketing/Coupon', 'Discount', 'mall:coupon', 1, 5, 1),
 (17, 0, '秒杀管理', '/seckill', 'marketing/Seckill', 'AlarmClock', 'mall:seckill', 1, 26, 1),
 (16, 0, '评价管理', '/review', 'review/Review', 'ChatDotRound', 'mall:review', 1, 18, 1);
+
+-- 会员运营归组：老库这些菜单还挂在根上，靠 UPDATE 收进分组（INSERT IGNORE 不更新已存在行）
+UPDATE sys_menus SET parent_id = 21, sort = 1, icon = 'Postcard' WHERE id = 11 AND parent_id <> 21;
+UPDATE sys_menus SET parent_id = 21, sort = 2 WHERE id = 18 AND parent_id <> 21;
+UPDATE sys_menus SET parent_id = 21, sort = 3 WHERE id = 19 AND parent_id <> 21;
+UPDATE sys_menus SET parent_id = 21, sort = 4 WHERE id = 20 AND parent_id <> 21;
+UPDATE sys_menus SET parent_id = 21, sort = 5 WHERE id = 15 AND parent_id <> 21;
 
 INSERT IGNORE INTO sys_menus (id, parent_id, title, path, component, icon, sort, status, perm) VALUES
 (9, 4, '角色权限', '/system/role', 'system/role/index', 'Lock', 43, 1, 'system:role');

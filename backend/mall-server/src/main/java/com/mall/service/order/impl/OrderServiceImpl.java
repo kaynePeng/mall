@@ -10,7 +10,6 @@ import com.mall.common.enums.OrderStatus;
 import com.mall.common.enums.PayChannel;
 import com.mall.common.PageResult;
 import com.mall.dto.user.AddressVO;
-import com.mall.dto.user.MemberLevelVO;
 import com.mall.dto.order.FreightRuleVO;
 import com.mall.dto.order.OrderCreateReq;
 import com.mall.dto.order.OrderItemReq;
@@ -43,7 +42,7 @@ import com.mall.mapper.user.UserCouponMapper;
 import com.mall.service.order.OrderService;
 import com.mall.service.points.PointsService;
 import com.mall.service.member.MemberLevelService;
-import com.mall.service.member.MemberSubscriptionService;
+import com.mall.service.member.MemberPricingService;
 import lombok.RequiredArgsConstructor;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -81,7 +80,7 @@ public class OrderServiceImpl implements OrderService {
     private final OrderPromotionMapper promotionMapper;
     private final PointsService pointsService;
     private final MemberLevelService memberLevelService;
-    private final MemberSubscriptionService memberSubscriptionService;
+    private final MemberPricingService memberPricingService;
 
     @Value("${app.order.unpaid-timeout-minutes:30}")
     private long unpaidTimeoutMinutes;
@@ -254,16 +253,9 @@ public class OrderServiceImpl implements OrderService {
             items.add(item);
         }
 
-        // 会员权益：按当前等级折扣、免邮；秒杀价不再叠加会员折扣，避免活动价被二次打折
-        int memberDiscount = 0;
-        int memberFreeShipping = 0;
-        if (seckill == null) {
-            MemberLevelVO level = memberLevelService.current(userId);
-            int rate = level == null || level.getDiscountRate() == null ? 100
-                    : Math.max(1, Math.min(100, level.getDiscountRate()));
-            memberDiscount = totalAmount - totalAmount * rate / 100;
-            memberFreeShipping = level != null && Integer.valueOf(1).equals(level.getFreeShipping()) ? 1 : 0;
-        }
+        // 会员优惠（等级折扣 + 等级/付费卡免邮）统一走会员域，订单域只取结果
+        MemberPricingService.Quote member = memberPricingService.quote(userId, totalAmount, seckill != null);
+        int memberDiscount = member.discount();
 
         int couponDiscount = 0;
         UserCoupon coupon = null;
@@ -293,11 +285,8 @@ public class OrderServiceImpl implements OrderService {
             pointsUsed = Math.min(pointsService.balance(userId), maxDiscount / rate);
             pointsDiscount = Math.min(maxDiscount, pointsUsed * rate);
         }
-        // 运费按商品金额（未扣优惠）判断是否包邮，会员等级免邮优先；券门槛也用商品金额，运费不参与抵扣
-        // 付费会员卡与等级是双轨：免邮取或，折扣仍只认等级，秒杀价也不再叠加
-        MemberPlan card = memberSubscriptionService.activePlan(userId);
-        int cardFreeShipping = card != null && Integer.valueOf(1).equals(card.getFreeShipping()) ? 1 : 0;
-        int freight = memberFreeShipping == 1 || cardFreeShipping == 1 || totalAmount >= freeFreightThreshold
+        // 运费按商品金额（未扣优惠）判断是否包邮；免邮条件由会员域给出（等级或付费卡）
+        int freight = member.freeShipping() || totalAmount >= freeFreightThreshold
                 ? 0 : Math.max(0, freightFee);
         int goodsPay = Math.max(0, afterCoupon - pointsDiscount);
         int payAmount = goodsPay + freight;

@@ -7,11 +7,9 @@ import com.mall.dto.order.OrderItemReq;
 import com.mall.dto.order.OrderPreviewReq;
 import com.mall.dto.order.OrderPreviewVO;
 import com.mall.dto.order.OrderVO;
-import com.mall.dto.user.MemberLevelVO;
 import com.mall.entity.user.Address;
 import com.mall.entity.goods.Goods;
 import com.mall.entity.order.Order;
-import com.mall.entity.member.MemberPlan;
 import com.mall.entity.order.OrderItem;
 import com.mall.entity.order.OrderPromotion;
 import com.mall.entity.goods.Review;
@@ -28,7 +26,7 @@ import com.mall.mapper.goods.ReviewMapper;
 import com.mall.mapper.marketing.SeckillActivityMapper;
 import com.mall.mapper.user.UserCouponMapper;
 import com.mall.service.member.MemberLevelService;
-import com.mall.service.member.MemberSubscriptionService;
+import com.mall.service.member.MemberPricingService;
 import com.mall.service.points.PointsService;
 import com.baomidou.mybatisplus.core.MybatisConfiguration;
 import com.baomidou.mybatisplus.core.metadata.TableInfoHelper;
@@ -46,10 +44,12 @@ import java.util.List;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isNull;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
@@ -74,7 +74,7 @@ class OrderServiceImplTest {
     @Mock private OrderPromotionMapper promotionMapper;
     @Mock private PointsService pointsService;
     @Mock private MemberLevelService memberLevelService;
-    @Mock private MemberSubscriptionService memberSubscriptionService;
+    @Mock private MemberPricingService memberPricingService;
 
     private OrderServiceImpl service;
 
@@ -88,10 +88,13 @@ class OrderServiceImplTest {
         }
         service = new OrderServiceImpl(orderMapper, orderItemMapper, goodsMapper, goodsSkuMapper,
                 addressMapper, couponMapper, cartMapper, reviewMapper, seckillMapper, promotionMapper,
-                pointsService, memberLevelService, memberSubscriptionService);
+                pointsService, memberLevelService, memberPricingService);
         ReflectionTestUtils.setField(service, "unpaidTimeoutMinutes", 30L);
         ReflectionTestUtils.setField(service, "pointsPerFen", 1);
         ReflectionTestUtils.setField(service, "maxPointsDiscountPercent", 50);
+        // 不关心会员权益的用例默认无折扣、不免邮；关心折扣的用例各自覆盖
+        lenient().when(memberPricingService.quote(anyLong(), anyInt(), anyBoolean()))
+                .thenReturn(new MemberPricingService.Quote(0, false));
     }
 
     @Test
@@ -228,11 +231,9 @@ class OrderServiceImplTest {
         goods.setStatus(1);
         when(goodsMapper.selectById(4L)).thenReturn(goods);
 
-        MemberLevelVO level = new MemberLevelVO();
-        level.setLevel(3);
-        level.setDiscountRate(98);
-        level.setFreeShipping(1);
-        when(memberLevelService.current(4L)).thenReturn(level);
+        // 100 元 98 折 + 等级免邮：折扣与免邮由会员域给出
+        when(memberPricingService.quote(4L, 10000, false))
+                .thenReturn(new MemberPricingService.Quote(200, true));
         when(reviewMapper.selectList(any())).thenReturn(List.of());
         when(orderItemMapper.insert(any(OrderItem.class))).thenAnswer(invocation -> {
             ((OrderItem) invocation.getArgument(0)).setId(502L);
@@ -269,11 +270,8 @@ class OrderServiceImplTest {
         goods.setStatus(1);
         when(goodsMapper.selectById(4L)).thenReturn(goods);
 
-        MemberLevelVO level = new MemberLevelVO();
-        level.setLevel(3);
-        level.setDiscountRate(98);
-        level.setFreeShipping(0);
-        when(memberLevelService.current(4L)).thenReturn(level);
+        when(memberPricingService.quote(4L, 5000, false))
+                .thenReturn(new MemberPricingService.Quote(100, false));
         when(pointsService.balance(4L)).thenReturn(1000);
         ReflectionTestUtils.setField(service, "freightFee", 800);
         ReflectionTestUtils.setField(service, "freeFreightThreshold", 9900);
@@ -322,17 +320,9 @@ class OrderServiceImplTest {
         goods.setStatus(1);
         when(goodsMapper.selectById(4L)).thenReturn(goods);
 
-        // 银卡不打折也不免邮，但付费会员卡免邮：双轨取或，折扣仍只认等级
-        MemberLevelVO level = new MemberLevelVO();
-        level.setLevel(2);
-        level.setDiscountRate(100);
-        level.setFreeShipping(0);
-        when(memberLevelService.current(4L)).thenReturn(level);
-        MemberPlan card = new MemberPlan();
-        card.setId(1L);
-        card.setName("月卡");
-        card.setFreeShipping(1);
-        when(memberSubscriptionService.activePlan(4L)).thenReturn(card);
+        // 银卡不打折也不免邮，但付费会员卡免邮：双轨取或由会员域算出，订单域只取结果
+        when(memberPricingService.quote(4L, 5000, false))
+                .thenReturn(new MemberPricingService.Quote(0, true));
         when(reviewMapper.selectList(any())).thenReturn(List.of());
         when(orderItemMapper.insert(any(OrderItem.class))).thenAnswer(invocation -> {
             ((OrderItem) invocation.getArgument(0)).setId(503L);

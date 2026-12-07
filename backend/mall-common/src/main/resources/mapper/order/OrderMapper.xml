@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<!-- 订单退款台账：退多少由库里的当前值算，不靠调用方先查再写，同一单两笔售后并发结算也不会少算 -->
+<mapper namespace="com.mall.mapper.order.OrderMapper">
+
+    <!-- 商品实付退完就跳到整单应付（运费一起退），否则继续累加；金额不整行覆盖，不影响状态字段 -->
+    <update id="addRefundedAmount">
+        UPDATE orders
+        SET refunded_amount = CASE
+                WHEN refunded_amount + #{amount} &gt;= pay_amount - freight_amount THEN pay_amount
+                ELSE refunded_amount + #{amount}
+            END,
+            update_time = NOW()
+        WHERE id = #{id} AND deleted = 0
+    </update>
+
+    <!-- 只有累计退到应付才关单；已经关过的不再改，订单状态只能是这一条语句的副作用。
+         关闭时间由 Java 传入：库的 NOW() 是服务器时区（本机容器是 UTC），会少 8 小时 -->
+    <update id="closeWhenFullyRefunded">
+        UPDATE orders
+        SET status = 'closed', close_time = #{closeTime}, update_time = NOW()
+        WHERE id = #{id} AND deleted = 0
+          AND status &lt;&gt; 'closed'
+          AND refunded_amount &gt;= pay_amount
+    </update>
+</mapper>

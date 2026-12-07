@@ -4,7 +4,6 @@ import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.mall.common.BusinessException;
 import com.mall.common.ErrorCode;
 import com.mall.common.enums.AfterSaleStatus;
-import com.mall.common.enums.OrderStatus;
 import com.mall.entity.goods.Goods;
 import com.mall.entity.goods.GoodsSku;
 import com.mall.entity.order.AfterSale;
@@ -136,28 +135,24 @@ public class RefundSettlementServiceImpl implements RefundSettlementService {
 
     /** 累计订单与订单行退款；整单退完关单。返回是否已整单退完 */
     private boolean settleOrder(Order order, AfterSale afterSale, int amount) {
-        int payAmount = order.getPayAmount() == null ? 0 : order.getPayAmount();
-        // 行退款只覆盖商品实付，运费不在行里；商品全部退完时运费一并退回，累计退到应付即整单退完
-        int freight = order.getFreightAmount() == null ? 0 : order.getFreightAmount();
-        int goodsPay = Math.max(0, payAmount - freight);
-        int refunded = order.getRefundedAmount() == null ? 0 : order.getRefundedAmount();
-        int goodsRefunded = Math.min(goodsPay, refunded + amount);
-        boolean fullRefund = goodsRefunded >= goodsPay;
-        order.setRefundedAmount(fullRefund ? payAmount : Math.min(payAmount, refunded + amount));
-        if (fullRefund && !OrderStatus.CLOSED.getCode().equals(order.getStatus())) {
-            order.setStatus(OrderStatus.CLOSED.getCode());
-            order.setCloseTime(LocalDateTime.now());
-        }
-        orderMapper.updateById(order);
-
+        // 只累加退款金额这一列：整行 updateById 会把并发期间的发货、支付时间一起写回旧值
+        orderMapper.addRefundedAmount(order.getId(), amount);
         if (afterSale.getOrderItemId() != null) {
-            OrderItem item = orderItemMapper.selectById(afterSale.getOrderItemId());
-            if (item != null) {
-                item.setRefundedAmount((item.getRefundedAmount() == null ? 0 : item.getRefundedAmount()) + amount);
-                orderItemMapper.updateById(item);
-            }
+            orderItemMapper.addRefundedAmount(afterSale.getOrderItemId(), amount);
         }
-        return fullRefund;
+        // 关单条件在 SQL 里判断（累计退到应付），重复调用无副作用
+        orderMapper.closeWhenFullyRefunded(order.getId(), LocalDateTime.now());
+
+        // 回读一次拿库里的累计值：券、积分、成长值都要按"是否真的退完"处理，不能用本次进来时读到的那份
+        Order latest = orderMapper.selectById(order.getId());
+        if (latest != null) {
+            order.setRefundedAmount(latest.getRefundedAmount());
+            order.setStatus(latest.getStatus());
+            order.setCloseTime(latest.getCloseTime());
+        }
+        int payAmount = order.getPayAmount() == null ? 0 : order.getPayAmount();
+        int refunded = order.getRefundedAmount() == null ? 0 : order.getRefundedAmount();
+        return payAmount > 0 && refunded >= payAmount;
     }
 
     /**

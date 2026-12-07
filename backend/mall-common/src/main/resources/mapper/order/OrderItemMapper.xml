@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.mall.mapper.order.OrderItemMapper">
+
+    <!-- 行退款累计：只加这一列，不整行写回 -->
+    <update id="addRefundedAmount">
+        UPDATE order_items
+        SET refunded_amount = refunded_amount + #{amount}, update_time = NOW()
+        WHERE id = #{id} AND deleted = 0
+    </update>
+</mapper>

@@ -23,6 +23,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -85,7 +86,8 @@ class RefundSettlementServiceImplTest {
         order.setFreightAmount(0);
         order.setRefundedAmount(0);
         when(afterSaleMapper.selectById(3L)).thenReturn(afterSale);
-        when(orderMapper.selectById(11L)).thenReturn(order);
+        // 第一次进方法读订单，第二次是累加后回读最新累计值
+        when(orderMapper.selectById(11L)).thenReturn(order, orderWith(order, 1000, OrderStatus.COMPLETED.getCode()));
         when(pointsService.earned(4L, 11L)).thenReturn(30);
         when(memberLevelService.growthForPayment(3000)).thenReturn(300);
 
@@ -95,7 +97,10 @@ class RefundSettlementServiceImplTest {
         assertThat(order.getRefundedAmount()).isEqualTo(1000);
         // 商品实付还没退完，订单不能被关掉
         assertThat(order.getStatus()).isEqualTo(OrderStatus.COMPLETED.getCode());
-        verify(orderMapper).updateById(order);
+        verify(orderMapper).addRefundedAmount(11L, 1000);
+        verify(orderMapper).closeWhenFullyRefunded(eq(11L), any());
+        // 整行写回会把并发期间的其它字段覆盖掉，这里必须没有
+        verify(orderMapper, never()).updateById(any(Order.class));
         verify(subscribeMessageService).orderRefunded(afterSale, order);
     }
 
@@ -115,7 +120,7 @@ class RefundSettlementServiceImplTest {
         order.setFreightAmount(0);
         order.setRefundedAmount(0);
         when(afterSaleMapper.selectById(4L)).thenReturn(afterSale);
-        when(orderMapper.selectById(11L)).thenReturn(order);
+        when(orderMapper.selectById(11L)).thenReturn(order, orderWith(order, 3000, OrderStatus.CLOSED.getCode()));
         when(pointsService.earned(4L, 11L)).thenReturn(30);
         when(memberLevelService.growthForPayment(3000)).thenReturn(300);
 
@@ -143,13 +148,54 @@ class RefundSettlementServiceImplTest {
         order.setFreightAmount(0);
         order.setRefundedAmount(0);
         when(afterSaleMapper.selectById(5L)).thenReturn(afterSale);
-        when(orderMapper.selectById(12L)).thenReturn(order);
+        when(orderMapper.selectById(12L)).thenReturn(order, orderWith(order, 1000, OrderStatus.COMPLETED.getCode()));
         when(pointsService.earned(4L, 12L)).thenReturn(30);
         when(memberLevelService.growthForPayment(3000)).thenReturn(300);
 
         service.complete(5L, "只退一行");
 
         verify(userCouponMapper, never()).releaseByOrderId(any());
+    }
+
+    @Test
+    void lineRefundAddsToItemAndOrderByAtomicUpdate() {
+        AfterSale afterSale = new AfterSale();
+        afterSale.setId(6L);
+        afterSale.setOrderId(13L);
+        afterSale.setOrderItemId(60L);
+        afterSale.setType("refund_only");
+        afterSale.setStatus(AfterSaleStatus.APPROVED.getCode());
+        afterSale.setAmount(800);
+        Order order = new Order();
+        order.setId(13L);
+        order.setUserId(4L);
+        order.setStatus(OrderStatus.COMPLETED.getCode());
+        order.setPayAmount(3000);
+        order.setFreightAmount(800);
+        order.setRefundedAmount(0);
+        when(afterSaleMapper.selectById(6L)).thenReturn(afterSale);
+        when(orderMapper.selectById(13L)).thenReturn(order, orderWith(order, 800, OrderStatus.COMPLETED.getCode()));
+        when(pointsService.earned(4L, 13L)).thenReturn(30);
+        when(memberLevelService.growthForPayment(3000)).thenReturn(300);
+
+        service.complete(6L, "退一行");
+
+        // 订单与订单行的已退金额各一条 UPDATE，且都不走整行写回
+        verify(orderMapper).addRefundedAmount(13L, 800);
+        verify(orderItemMapper).addRefundedAmount(60L, 800);
+        verify(orderItemMapper, never()).updateById(any(com.mall.entity.order.OrderItem.class));
+    }
+
+    /** 库里的最新一行：累加后的已退金额与新状态 */
+    private static Order orderWith(Order source, int refunded, String status) {
+        Order copy = new Order();
+        copy.setId(source.getId());
+        copy.setUserId(source.getUserId());
+        copy.setPayAmount(source.getPayAmount());
+        copy.setFreightAmount(source.getFreightAmount());
+        copy.setRefundedAmount(refunded);
+        copy.setStatus(status);
+        return copy;
     }
 
     @Test

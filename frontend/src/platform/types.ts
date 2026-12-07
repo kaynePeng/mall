@@ -35,5 +35,10 @@ export interface PlatformAdapter {
   share(options: ShareOptions): Promise<void>
   /** 用单号去第三方页面查物流；端上没有可用入口时降级为复制单号 */
   openExpress(company: string, trackingNo: string): Promise<void>
+  /**
+   * 请求微信订阅消息授权。必须由用户点击触发（小程序限制），
+   * 返回用户实际接受的模板 ID；模板列表为空或非小程序端时直接返回空数组。
+   */
+  requestSubscribe(templateIds: string[]): Promise<string[]>
   getEnv(): Record<string, unknown>
 }

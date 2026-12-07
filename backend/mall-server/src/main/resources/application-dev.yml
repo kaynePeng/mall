@@ -45,6 +45,26 @@ app:
     h5-return-url: ${WX_PAY_H5_RETURN_URL:}
     enabled: ${WX_ENABLED:false}
 
+  subscribe:
+    # 订阅消息：enabled=false 或模板 ID 为空时整条链路跳过，不影响支付回调/发货/退款
+    enabled: ${SUBSCRIBE_ENABLED:false}
+    mp-app-id: ${WX_MP_APP_ID:}
+    mp-app-secret: ${WX_MP_APP_SECRET:}
+    # 点击消息跳转的订单详情页，后端自动拼 ?id=订单id
+    page: ${SUBSCRIBE_PAGE:pagesOrder/detail/index}
+    # formal 正式版 / trial 体验版 / developer 开发版
+    state: ${SUBSCRIBE_STATE:formal}
+    templates:
+      paid:
+        id: ${SUBSCRIBE_TMPL_PAID:}
+        keys: {orderNo: character_string1, amount: amount2, goods: thing3, time: time4}
+      shipped:
+        id: ${SUBSCRIBE_TMPL_SHIPPED:}
+        keys: {orderNo: character_string1, company: thing2, trackingNo: character_string3, time: time4}
+      refund:
+        id: ${SUBSCRIBE_TMPL_REFUND:}
+        keys: {orderNo: character_string1, amount: amount2, reason: thing3, time: time4}
+
   order:
     # 未支付订单自动关闭时长（分钟）
     unpaid-timeout-minutes: ${ORDER_UNPAID_TIMEOUT_MINUTES:30}

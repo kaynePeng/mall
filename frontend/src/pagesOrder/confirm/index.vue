@@ -8,6 +8,8 @@ import { createOrder, getFreightRule } from '@/api/order'
 import { payOrder, queryPayResult } from '@/api/pay'
 import { getAddressList, getCouponList, getUserAssets } from '@/api/user'
 import { getGoodsDetail } from '@/api/goods'
+import { getSubscribeTemplates } from '@/api/subscribe'
+import { platform } from '@/platform'
 import { TEXT_PRIMARY } from '@/constants/theme'
 import { fenToYuan } from '@/utils/format'
 import type { Address, CartItem, Coupon, Order, UserAssets } from '@/api/types'
@@ -30,6 +32,8 @@ const usePoints = ref(false)
 const seckillId = ref('')
 /** 运费规则来自后端配置，这里的运费只用于展示，实收由下单接口重算 */
 const freightRule = ref({ fee: 0, freeThreshold: 0 })
+/** 订阅消息模板 ID，提前取好，才能在点击「提交订单」时同步发起授权 */
+const subscribeTmplIds = ref<string[]>([])
 
 const totalAmount = computed(() =>
   items.value.reduce((sum, item) => sum + item.price * item.quantity, 0)
@@ -90,6 +94,10 @@ function onPointsToggle(event: Event) {
 onLoad(async (options) => {
   seckillId.value = String(options?.seckillId ?? '')
   freightRule.value = await getFreightRule().catch(() => ({ fee: 0, freeThreshold: 0 }))
+  // 模板 ID 提前拉，授权弹窗必须由点击直接触发，不能等网络
+  if (user.isLogin) {
+    subscribeTmplIds.value = await getSubscribeTemplates().catch(() => [])
+  }
   if (user.isLogin) {
     await cart.load().catch(() => void 0)
   }
@@ -162,6 +170,8 @@ async function submit() {
   }
 
   submitting.value = true
+  // 订阅授权必须在点击事件内同步发起，先弹授权再下单；用户拒绝也不影响下单
+  platform.requestSubscribe(subscribeTmplIds.value).catch(() => void 0)
   let order: Order
   try {
     order = await createOrder({

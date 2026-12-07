@@ -46,3 +46,20 @@ app:
     app-key: ${EXPRESS_APP_KEY:}
     daily-quota: ${EXPRESS_DAILY_QUOTA:250}
     cache-minutes: ${EXPRESS_CACHE_MINUTES:30}
+  # 订阅消息：发货、退款通知由管理端触发，凭证与模板与 mall-server 保持一致
+  subscribe:
+    enabled: ${SUBSCRIBE_ENABLED:false}
+    mp-app-id: ${WX_MP_APP_ID:}
+    mp-app-secret: ${WX_MP_APP_SECRET:}
+    page: ${SUBSCRIBE_PAGE:pagesOrder/detail/index}
+    state: ${SUBSCRIBE_STATE:formal}
+    templates:
+      paid:
+        id: ${SUBSCRIBE_TMPL_PAID:}
+        keys: {orderNo: character_string1, amount: amount2, goods: thing3, time: time4}
+      shipped:
+        id: ${SUBSCRIBE_TMPL_SHIPPED:}
+        keys: {orderNo: character_string1, company: thing2, trackingNo: character_string3, time: time4}
+      refund:
+        id: ${SUBSCRIBE_TMPL_REFUND:}
+        keys: {orderNo: character_string1, amount: amount2, reason: thing3, time: time4}

@@ -13,6 +13,7 @@ import com.mall.entity.order.Order;
 import com.mall.entity.user.User;
 import com.mall.mapper.order.OrderMapper;
 import com.mall.mapper.user.UserMapper;
+import com.mall.notify.SubscribeMessageService;
 import com.mall.wechat.WxPayClient;
 import com.mall.service.order.OrderService;
 import com.mall.service.pay.PayService;
@@ -36,6 +37,7 @@ public class PayServiceImpl implements PayService {
     private final UserMapper userMapper;
     private final OrderService orderService;
     private final WxPayClient wxPayClient;
+    private final SubscribeMessageService subscribeMessageService;
 
 
     public PayVO prepay(Long userId, PayReq req, String clientIp) {
@@ -102,5 +104,7 @@ public class PayServiceImpl implements PayService {
         }
         orderService.markPaid(order.getId(), payload.get("transaction_id") == null
                 ? null : String.valueOf(payload.get("transaction_id")));
+        // 订阅消息异步发，失败不影响回调返回
+        subscribeMessageService.orderPaid(order);
     }
 }

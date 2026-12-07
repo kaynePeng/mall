@@ -25,6 +25,7 @@ import com.mall.mapper.order.OrderItemMapper;
 import com.mall.mapper.order.OrderMapper;
 import com.mall.mapper.order.OrderPromotionMapper;
 import com.mall.mapper.user.UserCouponMapper;
+import com.mall.notify.SubscribeMessageService;
 import com.mall.service.aftersale.AdminAfterSaleService;
 import com.mall.service.member.MemberLevelService;
 import com.mall.service.points.PointsService;
@@ -56,6 +57,7 @@ public class AdminAfterSaleServiceImpl implements AdminAfterSaleService {
     private final SeckillActivityMapper seckillActivityMapper;
     private final PointsService pointsService;
     private final MemberLevelService memberLevelService;
+    private final SubscribeMessageService subscribeMessageService;
 
 
     public PageResult<AdminAfterSaleVO> page(int page, int size, String status, String keyword) {
@@ -293,6 +295,8 @@ public class AdminAfterSaleServiceImpl implements AdminAfterSaleService {
             }
         }
         restoreBenefits(order, afterSale, amount, fullRefund);
+        // 通知用退款前的订单号与本次退款金额，发送失败不影响退款登记结果
+        subscribeMessageService.orderRefunded(afterSale, order);
     }
 
     /**

@@ -24,6 +24,7 @@ import com.mall.mapper.order.OrderMapper;
 import com.mall.mapper.order.OrderPromotionMapper;
 import com.mall.mapper.marketing.SeckillActivityMapper;
 import com.mall.mapper.user.UserCouponMapper;
+import com.mall.notify.SubscribeMessageService;
 import com.mall.service.order.AdminOrderService;
 import com.mall.service.points.PointsService;
 import com.mall.support.ExcelColumn;
@@ -52,6 +53,7 @@ public class AdminOrderServiceImpl implements AdminOrderService {
     private final SeckillActivityMapper seckillMapper;
     private final OrderPromotionMapper promotionMapper;
     private final PointsService pointsService;
+    private final SubscribeMessageService subscribeMessageService;
 
     public PageResult<AdminOrderVO> page(int page, int size, String status, String keyword,
                                          LocalDate startDate, LocalDate endDate) {
@@ -143,7 +145,7 @@ public class AdminOrderServiceImpl implements AdminOrderService {
 
     @Transactional
     public void ship(Long id, AdminShipReq req) {
-        requireOrder(id);
+        Order order = requireOrder(id);
         int updated = orderMapper.update(null, new UpdateWrapper<Order>()
                 .eq("id", id)
                 .eq("status", OrderStatus.PAID.getCode())
@@ -155,6 +157,12 @@ public class AdminOrderServiceImpl implements AdminOrderService {
         if (updated == 0) {
             throw new BusinessException(ErrorCode.ORDER_STATUS_ILLEGAL, "仅待发货订单可发货");
         }
+        // 通知用刚写入的值，避免再查一次库
+        order.setStatus(OrderStatus.SHIPPED.getCode());
+        order.setCompany(req.getCompany().trim());
+        order.setTrackingNo(req.getTrackingNo().trim());
+        order.setShipTime(LocalDateTime.now());
+        subscribeMessageService.orderShipped(order);
     }
 
     @Transactional

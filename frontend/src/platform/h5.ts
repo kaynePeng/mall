@@ -75,6 +75,11 @@ export const h5Adapter: PlatformAdapter = {
     window.open(`https://m.kuaidi100.com/result.jsp?nu=${encodeURIComponent(trackingNo)}`, '_blank')
   },
 
+  async requestSubscribe(_templateIds: string[]): Promise<string[]> {
+    // H5 无订阅消息能力，支付通知靠公众号模板消息或不推送
+    return []
+  },
+
   getEnv() {
     return { ua: navigator.userAgent, origin: window.location.origin }
   }

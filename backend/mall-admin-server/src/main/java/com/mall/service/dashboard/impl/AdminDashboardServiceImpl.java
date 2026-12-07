@@ -39,14 +39,11 @@ public class AdminDashboardServiceImpl implements AdminDashboardService {
     private final GoodsMapper goodsMapper;
 
 
-    /**
-     * 十几次独立查询拼成一张看板：今日成交、待发货、待售后、退款、趋势、最近订单。
-     * 不开事务时每条语句各自一个快照，会出现「今日 12 单、待发货 8 单、最近订单里却是第 9 单」这种自相矛盾；
-     * 开一个只读事务，全部落在同一 RR 快照里，顺带把 10 次连接借还压成 1 次。
-     */
+    /** 十几条查询必须同快照，否则今日单量会与待发货、最近订单互相对不上 */
     @Transactional(readOnly = true)
     public AdminDashboardVO overview() {
         LocalDateTime todayStart = LocalDate.now().atStartOfDay();
+        // 取整行而非 selectCount：单量与金额要一起算，一次查询两用
         List<Order> todayPaid = orderMapper.selectList(new LambdaQueryWrapper<Order>()
                 .in(Order::getStatus, PAID_STATUSES)
                 .ge(Order::getPayTime, todayStart));
@@ -62,6 +59,7 @@ public class AdminDashboardServiceImpl implements AdminDashboardService {
                 .ge(AfterSale::getRefundTime, todayStart));
         vo.setTodayRefundAmount(todayRefunded.stream().mapToLong(a -> a.getAmount() == null ? 0 : a.getAmount()).sum());
         vo.setTodayRefundCount((long) todayRefunded.size());
+        // shortcut: 累计退款把全部已退款售后单拉进内存求和，量到十万级要改成 SQL SUM
         vo.setTotalRefundAmount(afterSaleMapper.selectList(new LambdaQueryWrapper<AfterSale>()
                         .eq(AfterSale::getStatus, AfterSaleStatus.REFUNDED.getCode()))
                 .stream().mapToLong(a -> a.getAmount() == null ? 0 : a.getAmount()).sum());
@@ -77,6 +75,7 @@ public class AdminDashboardServiceImpl implements AdminDashboardService {
                 .filter(o -> o.getPayTime() != null)
                 .collect(Collectors.groupingBy(o -> o.getPayTime().toLocalDate()));
         List<AdminSalesDayVO> trend = new ArrayList<>();
+        // 按天补齐 7 格：没有成交的日子也要占位，前端折线才不会断
         for (int i = 0; i < 7; i++) {
             LocalDate day = trendStart.plusDays(i);
             List<Order> rows = byDay.getOrDefault(day, List.of());

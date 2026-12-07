@@ -173,7 +173,7 @@ class AdminAfterSaleServiceImplTest {
     }
 
     @Test
-    void receivePutsStockAndSalesBackOnce() {
+    void receiveRestoresStockAndSalesByAtomicUpdate() {
         AfterSale approved = afterSale("return_refund", AfterSaleStatus.APPROVED.getCode());
         approved.setOrderItemId(500L);
         when(afterSaleMapper.selectById(60L)).thenReturn(approved);
@@ -185,23 +185,14 @@ class AdminAfterSaleServiceImplTest {
         item.setQuantity(2);
         when(orderItemMapper.selectById(500L)).thenReturn(item);
 
-        GoodsSku sku = new GoodsSku();
-        sku.setId(9L);
-        sku.setStock(3);
-        when(goodsSkuMapper.selectById(9L)).thenReturn(sku);
-
-        Goods goods = new Goods();
-        goods.setId(4L);
-        goods.setSales(10);
-        when(goodsMapper.selectById(4L)).thenReturn(goods);
-
         service.receive(60L, "收到退货");
 
         assertThat(approved.getStatus()).isEqualTo(AfterSaleStatus.RETURNED.getCode());
-        assertThat(sku.getStock()).isEqualTo(5);
-        assertThat(goods.getSales()).isEqualTo(8);
-        verify(goodsSkuMapper).updateById(sku);
-        verify(goodsMapper).updateById(goods);
+        // 库存与销量都交给单条 UPDATE 自增自减，不能再出现「读出来改完写回」这条路
+        verify(goodsSkuMapper).restoreStock(9L, 2);
+        verify(goodsMapper).adjustSales(4L, -2);
+        verify(goodsSkuMapper, never()).updateById(any(GoodsSku.class));
+        verify(goodsMapper, never()).updateById(any(Goods.class));
     }
 
     @Test
@@ -250,17 +241,12 @@ class AdminAfterSaleServiceImplTest {
         when(orderItemMapper.selectById(500L)).thenReturn(item);
         when(goodsSkuMapper.deductStock(9L, 2)).thenReturn(1);
 
-        Goods goods = new Goods();
-        goods.setId(4L);
-        goods.setSales(10);
-        when(goodsMapper.selectById(4L)).thenReturn(goods);
-
         service.exchangeShip(60L, "顺丰", "SF123456", "补发");
 
         assertThat(returned.getStatus()).isEqualTo(AfterSaleStatus.EXCHANGED.getCode());
         assertThat(returned.getExchangeTrackingNo()).isEqualTo("SF123456");
         assertThat(returned.getExchangeShipTime()).isNotNull();
-        assertThat(goods.getSales()).isEqualTo(12);
+        verify(goodsMapper).adjustSales(4L, 2);
     }
 
     @Test

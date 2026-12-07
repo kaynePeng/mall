@@ -395,11 +395,7 @@ public class OrderServiceImpl implements OrderService {
         pointsService.earn(order.getUserId(), earnedPoints, orderId, "支付成功赠送积分");
         memberLevelService.addGrowth(order.getUserId(), baseGrowth);
         for (OrderItem item : listItems(orderId)) {
-            Goods goods = goodsMapper.selectById(item.getGoodsId());
-            if (goods != null) {
-                goods.setSales((goods.getSales() == null ? 0 : goods.getSales()) + item.getQuantity());
-                goodsMapper.updateById(goods);
-            }
+            goodsMapper.adjustSales(item.getGoodsId(), item.getQuantity());
         }
     }
 

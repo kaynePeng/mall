@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<!-- 商品销量：支付成功加、退货收回收，一律单条 UPDATE 自增自减，避免先查后改在并发下丢更新 -->
+<mapper namespace="com.mall.mapper.goods.GoodsMapper">
+    <!-- delta 为负即扣减，结果夹在 0 以上，下限由 SQL 保证而不是调用方再查一次 -->
+    <update id="adjustSales">
+        UPDATE goods
+        SET sales = GREATEST(sales + #{delta}, 0), update_time = NOW()
+        WHERE id = #{id} AND deleted = 0
+    </update>
+</mapper>

@@ -10,8 +10,6 @@ import com.mall.common.enums.OrderStatus;
 import com.mall.common.PageResult;
 import com.mall.dto.order.AdminAfterSaleVO;
 import com.mall.entity.order.AfterSale;
-import com.mall.entity.goods.Goods;
-import com.mall.entity.goods.GoodsSku;
 import com.mall.entity.order.Order;
 import com.mall.entity.order.OrderItem;
 import com.mall.mapper.order.AfterSaleMapper;
@@ -194,17 +192,12 @@ public class AdminAfterSaleServiceImpl implements AdminAfterSaleService {
         }
         afterSaleMapper.updateById(afterSale);
 
+        // 库存与销量都走单条 UPDATE 自增自减：先查出实体再加再写回，两个人同时确认收货会互相覆盖
         for (OrderItem item : refundItems(afterSale)) {
-            GoodsSku sku = item.getSkuId() == null ? null : goodsSkuMapper.selectById(item.getSkuId());
-            if (sku != null) {
-                sku.setStock((sku.getStock() == null ? 0 : sku.getStock()) + item.getQuantity());
-                goodsSkuMapper.updateById(sku);
+            if (item.getSkuId() != null) {
+                goodsSkuMapper.restoreStock(item.getSkuId(), item.getQuantity());
             }
-            Goods goods = goodsMapper.selectById(item.getGoodsId());
-            if (goods != null) {
-                goods.setSales(Math.max(0, (goods.getSales() == null ? 0 : goods.getSales()) - item.getQuantity()));
-                goodsMapper.updateById(goods);
-            }
+            goodsMapper.adjustSales(item.getGoodsId(), -item.getQuantity());
         }
     }
 
@@ -220,11 +213,7 @@ public class AdminAfterSaleServiceImpl implements AdminAfterSaleService {
                     && goodsSkuMapper.deductStock(item.getSkuId(), item.getQuantity()) == 0) {
                 throw new BusinessException(ErrorCode.GOODS_STOCK_NOT_ENOUGH, item.getGoodsName() + " 库存不足，无法换货");
             }
-            Goods goods = goodsMapper.selectById(item.getGoodsId());
-            if (goods != null) {
-                goods.setSales((goods.getSales() == null ? 0 : goods.getSales()) + item.getQuantity());
-                goodsMapper.updateById(goods);
-            }
+            goodsMapper.adjustSales(item.getGoodsId(), item.getQuantity());
         }
         afterSale.setStatus(AfterSaleStatus.EXCHANGED.getCode());
         afterSale.setExchangeCompany(company);

@@ -5,6 +5,7 @@ import com.mall.common.enums.OrderStatus;
 import com.mall.dto.order.OrderCreateReq;
 import com.mall.dto.order.OrderItemReq;
 import com.mall.dto.order.OrderVO;
+import com.mall.dto.user.MemberLevelVO;
 import com.mall.entity.user.Address;
 import com.mall.entity.goods.Goods;
 import com.mall.entity.order.Order;
@@ -200,6 +201,58 @@ class OrderServiceImplTest {
         assertThat(saved.get(1).getPayAmount()).isEqualTo(3284);
         assertThat(saved.get(0).getPayAmount() + saved.get(1).getPayAmount()).isEqualTo(vo.getPayAmount());
         assertThat(saved.get(0).getRefundedAmount()).isZero();
+    }
+
+    @Test
+    void memberDiscountAndFreeShippingApplyToOrder() {
+        Address address = new Address();
+        address.setId(3L);
+        address.setUserId(4L);
+        address.setName("测试");
+        address.setPhone("13800000000");
+        address.setProvince("湖南省");
+        address.setCity("永州市");
+        address.setDistrict("冷水滩区");
+        address.setDetail("某街道 1 号");
+        when(addressMapper.selectById(3L)).thenReturn(address);
+
+        Goods goods = new Goods();
+        goods.setId(4L);
+        goods.setName("冷萃咖啡液");
+        goods.setPrice(10000);
+        goods.setStatus(1);
+        when(goodsMapper.selectById(4L)).thenReturn(goods);
+
+        MemberLevelVO level = new MemberLevelVO();
+        level.setLevel(3);
+        level.setDiscountRate(98);
+        level.setFreeShipping(1);
+        when(memberLevelService.current(4L)).thenReturn(level);
+        when(reviewMapper.selectList(any())).thenReturn(List.of());
+        when(orderItemMapper.insert(any(OrderItem.class))).thenAnswer(invocation -> {
+            ((OrderItem) invocation.getArgument(0)).setId(502L);
+            return 1;
+        });
+        ReflectionTestUtils.setField(service, "freightFee", 800);
+        ReflectionTestUtils.setField(service, "freeFreightThreshold", 9900);
+
+        OrderItemReq line = new OrderItemReq();
+        line.setGoodsId(4L);
+        line.setQuantity(1);
+        OrderCreateReq req = new OrderCreateReq();
+        req.setAddressId(3L);
+        req.setItems(List.of(line));
+
+        ArgumentCaptor<Order> captor = ArgumentCaptor.forClass(Order.class);
+        service.create(4L, req);
+
+        verify(orderMapper).insert(captor.capture());
+        Order saved = captor.getValue();
+        // 100 元 98 折：商品 9800，免邮（门槛 99 元本来不够），优惠额 200
+        assertThat(saved.getTotalAmount()).isEqualTo(10000);
+        assertThat(saved.getDiscountAmount()).isEqualTo(200);
+        assertThat(saved.getFreightAmount()).isZero();
+        assertThat(saved.getPayAmount()).isEqualTo(9800);
     }
 
     @Test

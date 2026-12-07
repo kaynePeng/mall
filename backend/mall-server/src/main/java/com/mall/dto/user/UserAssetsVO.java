@@ -33,4 +33,13 @@ public class UserAssetsVO {
 
     @Schema(description = "当前等级积分赠送倍率")
     private Double pointsRate;
+
+    @Schema(description = "会员折扣×100，100 为原价")
+    private Integer discountRate;
+
+    @Schema(description = "是否免运费：0 否 1 是")
+    private Integer freeShipping;
+
+    @Schema(description = "当前等级权益文案")
+    private String benefitDesc;
 }

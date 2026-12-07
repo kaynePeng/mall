@@ -1,5 +1,5 @@
 import { http } from '@/utils/request'
-import type { Address, Coupon, CouponCenterItem, Goods, PageResult, PointsLog, UserAssets, UserProfile } from './types'
+import type { Address, Coupon, CouponCenterItem, Goods, MemberLevelRule, PageResult, PointsLog, UserAssets, UserProfile } from './types'
 
 export function getProfile() {
   return http.get<UserProfile>('/user/profile')
@@ -7,6 +7,11 @@ export function getProfile() {
 
 export function getUserAssets() {
   return http.get<UserAssets>('/user/assets')
+}
+
+/** 会员等级规则（门槛、积分倍率、折扣、免邮） */
+export function getMemberLevels() {
+  return http.get<MemberLevelRule[]>('/user/member/levels')
 }
 
 export function getPointsLogs() {

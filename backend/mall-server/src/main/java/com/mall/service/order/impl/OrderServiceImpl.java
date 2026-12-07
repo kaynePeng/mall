@@ -10,6 +10,7 @@ import com.mall.common.enums.OrderStatus;
 import com.mall.common.enums.PayChannel;
 import com.mall.common.PageResult;
 import com.mall.dto.user.AddressVO;
+import com.mall.dto.user.MemberLevelVO;
 import com.mall.dto.order.FreightRuleVO;
 import com.mall.dto.order.OrderCreateReq;
 import com.mall.dto.order.OrderItemReq;
@@ -162,6 +163,17 @@ public class OrderServiceImpl implements OrderService {
             items.add(item);
         }
 
+        // 会员权益：按当前等级折扣、免邮；秒杀价不再叠加会员折扣，避免活动价被二次打折
+        int memberDiscount = 0;
+        int memberFreeShipping = 0;
+        if (seckill == null) {
+            MemberLevelVO level = memberLevelService.current(userId);
+            int rate = level == null || level.getDiscountRate() == null ? 100
+                    : Math.max(1, Math.min(100, level.getDiscountRate()));
+            memberDiscount = totalAmount - totalAmount * rate / 100;
+            memberFreeShipping = level != null && Integer.valueOf(1).equals(level.getFreeShipping()) ? 1 : 0;
+        }
+
         int discount = 0;
         UserCoupon coupon = null;
         if (req.getCouponId() != null) {
@@ -179,7 +191,7 @@ public class OrderServiceImpl implements OrderService {
             }
             discount = coupon.getDiscount();
         }
-        int afterCoupon = Math.max(0, totalAmount - discount);
+        int afterCoupon = Math.max(0, totalAmount - memberDiscount - discount);
         int pointsUsed = 0;
         int pointsDiscount = 0;
         if (Boolean.TRUE.equals(req.getUsePoints())) {
@@ -190,8 +202,8 @@ public class OrderServiceImpl implements OrderService {
             pointsUsed = Math.min(pointsService.balance(userId), maxDiscount / rate);
             pointsDiscount = Math.min(maxDiscount, pointsUsed * rate);
         }
-        // 运费按商品金额（未扣优惠）判断是否包邮，券门槛也用商品金额，运费不参与抵扣
-        int freight = totalAmount >= freeFreightThreshold ? 0 : Math.max(0, freightFee);
+        // 运费按商品金额（未扣优惠）判断是否包邮，会员等级免邮优先；券门槛也用商品金额，运费不参与抵扣
+        int freight = memberFreeShipping == 1 || totalAmount >= freeFreightThreshold ? 0 : Math.max(0, freightFee);
         int goodsPay = Math.max(0, afterCoupon - pointsDiscount);
         int payAmount = goodsPay + freight;
 
@@ -212,7 +224,7 @@ public class OrderServiceImpl implements OrderService {
         order.setUserId(userId);
         order.setStatus(OrderStatus.UNPAID.getCode());
         order.setTotalAmount(totalAmount);
-        order.setDiscountAmount(discount + pointsDiscount);
+        order.setDiscountAmount(memberDiscount + discount + pointsDiscount);
         order.setFreightAmount(freight);
         order.setPayAmount(payAmount);
         order.setReceiverName(address.getName());

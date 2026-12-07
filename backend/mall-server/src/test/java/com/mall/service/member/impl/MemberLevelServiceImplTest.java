@@ -1,7 +1,9 @@
 package com.mall.service.member.impl;
 
 import com.mall.dto.user.MemberLevelVO;
+import com.mall.entity.member.MemberLevelRule;
 import com.mall.entity.user.MemberAccount;
+import com.mall.mapper.member.MemberLevelRuleMapper;
 import com.mall.mapper.user.MemberAccountMapper;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -25,6 +27,8 @@ class MemberLevelServiceImplTest {
 
     @Mock
     private MemberAccountMapper accountMapper;
+    @Mock
+    private MemberLevelRuleMapper ruleMapper;
 
     @InjectMocks
     private MemberLevelServiceImpl service;
@@ -118,5 +122,42 @@ class MemberLevelServiceImplTest {
     void growthForPaymentIsOnePerYuan() {
         assertThat(service.growthForPayment(9600)).isEqualTo(96);
         assertThat(service.growthForPayment(50)).isZero();
+    }
+
+    @Test
+    void rulesFromDatabaseDriveThresholdsAndBenefits() {
+        MemberAccount account = new MemberAccount();
+        account.setUserId(4L);
+        account.setLevel(2);
+        account.setGrowthValue(700);
+        when(accountMapper.selectOne(any())).thenReturn(account);
+        when(ruleMapper.selectList(any())).thenReturn(List.of(
+                rule(1, "普通会员", 0, 100, 100, 0),
+                rule(2, "银卡会员", 600, 130, 96, 1),
+                rule(3, "金卡会员", 2000, 160, 92, 1),
+                rule(4, "钻石会员", 4000, 220, 88, 1)));
+
+        MemberLevelVO vo = service.current(4L);
+
+        // 门槛改成 600/2000/4000 后，下一级是 2000，进度按新区间算
+        assertThat(vo.getLevelName()).isEqualTo("银卡会员");
+        assertThat(vo.getNextLevelGrowth()).isEqualTo(2000);
+        assertThat(vo.getGrowthProgress()).isEqualTo(7);
+        assertThat(vo.getPointsRate()).isEqualTo(1.3);
+        assertThat(vo.getDiscountRate()).isEqualTo(96);
+        assertThat(vo.getFreeShipping()).isEqualTo(1);
+        assertThat(service.pointsForPayment(4L, 100)).isEqualTo(130);
+    }
+
+    private static MemberLevelRule rule(int level, String name, int threshold,
+                                        int pointsRate, int discountRate, int freeShipping) {
+        MemberLevelRule rule = new MemberLevelRule();
+        rule.setLevel(level);
+        rule.setName(name);
+        rule.setGrowthThreshold(threshold);
+        rule.setPointsRate(pointsRate);
+        rule.setDiscountRate(discountRate);
+        rule.setFreeShipping(freeShipping);
+        return rule;
     }
 }

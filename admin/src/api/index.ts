@@ -95,6 +95,10 @@ export const adminMemberList = (params) => http.get('/admin/members', { params }
 export const adminMemberExport = (params) => http.get<Blob>('/admin/members/export', { params, responseType: 'blob' })
 export const adminMemberStatus = (id, status) => http.put(`/admin/members/${id}/status`, null, { params: { status } })
 
+/* 会员等级规则 */
+export const adminMemberLevelList = () => http.get('/admin/member-levels')
+export const adminMemberLevelSave = (id, data) => http.put(`/admin/member-levels/${id}`, data)
+
 export const adminCouponList = () => http.get('/admin/coupons')
 export const adminCouponSave = (data) => http.post('/admin/coupons', data)
 export const adminCouponStatus = (id, status) => http.put(`/admin/coupons/${id}/status`, null, { params: { status } })

@@ -21,6 +21,8 @@ public enum ErrorCode {
     SMS_CODE_INVALID(1005, "验证码错误或已过期"),
     SMS_TOO_FREQUENT(1006, "验证码发送过于频繁，请稍后再试"),
     SMS_SEND_FAILED(1007, "短信发送失败，请稍后重试"),
+    MEMBER_LEVEL_NOT_FOUND(1008, "会员等级不存在"),
+    MEMBER_LEVEL_ILLEGAL(1009, "等级门槛必须逐级递增"),
 
     GOODS_NOT_FOUND(2001, "商品不存在或已下架"),
     GOODS_OFF_SHELF(2002, "商品已下架"),

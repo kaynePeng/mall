@@ -86,6 +86,9 @@ public class UserServiceImpl implements UserService {
         vo.setNextLevelGrowth(level.getNextLevelGrowth());
         vo.setGrowthProgress(level.getGrowthProgress());
         vo.setPointsRate(level.getPointsRate());
+        vo.setDiscountRate(level.getDiscountRate());
+        vo.setFreeShipping(level.getFreeShipping());
+        vo.setBenefitDesc(level.getBenefitDesc());
         return vo;
     }
 

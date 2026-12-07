@@ -491,6 +491,25 @@ CREATE TABLE IF NOT EXISTS member_accounts (
     KEY idx_level (level)
 ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COMMENT = '会员成长账户';
 
+-- 会员等级规则：等级固定 1~4，门槛/积分倍率/折扣/免邮由后台维护，下单与会员页都读这张表
+CREATE TABLE IF NOT EXISTS member_level_rules (
+    id               BIGINT   NOT NULL AUTO_INCREMENT COMMENT '主键',
+    level            TINYINT  NOT NULL COMMENT '等级：1 普通 2 银卡 3 金卡 4 钻石',
+    name             VARCHAR(32) NOT NULL COMMENT '等级名称',
+    growth_threshold INT      NOT NULL COMMENT '累计成长值门槛，达到即升级',
+    points_rate      INT      NOT NULL DEFAULT 100 COMMENT '积分赠送倍率×100：120 即 1.2 倍',
+    discount_rate    INT      NOT NULL DEFAULT 100 COMMENT '会员折扣×100：95 即 95 折，100 为原价',
+    free_shipping    TINYINT  NOT NULL DEFAULT 0 COMMENT '是否免运费：0 否 1 是',
+    benefit_desc     VARCHAR(200) DEFAULT NULL COMMENT '权益文案，仅用于展示',
+    create_time      DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+    update_time      DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
+    created_by       VARCHAR(32) DEFAULT NULL COMMENT '创建人',
+    updated_by       VARCHAR(32) DEFAULT NULL COMMENT '修改人',
+    deleted          TINYINT  NOT NULL DEFAULT 0 COMMENT '逻辑删除：0 未删除 1 已删除',
+    PRIMARY KEY (id),
+    UNIQUE KEY uk_level (level)
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COMMENT = '会员等级规则';
+
 -- 秒杀活动：一条活动绑定一个商品/规格，库存独立于 goods_skus，避免和普通库存互相吃
 CREATE TABLE IF NOT EXISTS seckill_activities (
     id             BIGINT      NOT NULL AUTO_INCREMENT COMMENT '主键',

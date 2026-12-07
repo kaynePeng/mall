@@ -13,6 +13,12 @@ public class MemberLevelVO {
     private String levelName;
     @Schema(description = "积分赠送倍率")
     private Double pointsRate;
+    @Schema(description = "会员折扣×100，100 为原价")
+    private Integer discountRate;
+    @Schema(description = "是否免运费：0 否 1 是")
+    private Integer freeShipping;
+    @Schema(description = "权益文案")
+    private String benefitDesc;
     @Schema(description = "累计成长值")
     private Integer growthValue;
     @Schema(description = "下一等级名称，已是最高等级为空")

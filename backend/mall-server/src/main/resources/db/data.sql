@@ -215,6 +215,14 @@ INSERT IGNORE INTO points_accounts (id, user_id, points) VALUES (1, 4, 500);
 -- dev 用户预置银卡成长值，便于会员等级展示
 INSERT IGNORE INTO member_accounts (id, user_id, level, growth_value) VALUES (1, 4, 2, 800);
 
+-- 会员等级规则：后台可改，id 固定 1~4 与 level 对齐
+INSERT IGNORE INTO member_level_rules
+(id, level, name, growth_threshold, points_rate, discount_rate, free_shipping, benefit_desc) VALUES
+(1, 1, '普通会员', 0, 100, 100, 0, '1 倍积分'),
+(2, 2, '银卡会员', 500, 120, 100, 0, '1.2 倍积分'),
+(3, 3, '金卡会员', 1500, 150, 98, 1, '98 折 + 免运费 + 1.5 倍积分'),
+(4, 4, '钻石会员', 3000, 200, 95, 1, '95 折 + 免运费 + 2 倍积分');
+
 -- 领券中心演示券：id 用 9 字头避开后台自增建券，领取时间窗用相对时间避免过期
 INSERT IGNORE INTO coupon_templates
 (id, title, discount, threshold, total_qty, per_user_limit, start_time, end_time, status) VALUES
@@ -240,6 +248,7 @@ INSERT IGNORE INTO sys_menus (id, parent_id, title, path, component, icon, perm,
 INSERT IGNORE INTO sys_menus (id, parent_id, title, path, component, icon, perm, visible, sort, status) VALUES
 (14, 0, '经营看板', '/dashboard', 'dashboard/Dashboard', 'DataLine', 'mall:dashboard', 1, 5, 1),
 (11, 0, '会员管理', '/member', 'member/Member', 'UserFilled', 'mall:member', 1, 12, 1),
+(18, 0, '等级规则', '/member-level', 'member/MemberLevel', 'Medal', 'mall:member', 1, 13, 1),
 (15, 0, '优惠券', '/coupon', 'marketing/Coupon', 'Discount', 'mall:coupon', 1, 25, 1),
 (17, 0, '秒杀管理', '/seckill', 'marketing/Seckill', 'AlarmClock', 'mall:seckill', 1, 26, 1),
 (16, 0, '评价管理', '/review', 'review/Review', 'ChatDotRound', 'mall:review', 1, 18, 1);

@@ -10,7 +10,9 @@ import com.mall.dto.goods.GoodsVO;
 import com.mall.dto.user.UserVO;
 import com.mall.dto.user.UserAssetsVO;
 import com.mall.dto.user.PointsLogVO;
+import com.mall.dto.member.MemberLevelRuleVO;
 import com.mall.security.UserContext;
+import com.mall.service.member.MemberLevelRuleService;
 import com.mall.service.user.UserService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -35,6 +37,13 @@ import java.util.List;
 public class UserController {
 
     private final UserService userService;
+    private final MemberLevelRuleService memberLevelRuleService;
+
+    @Operation(summary = "会员等级规则（会员页展示门槛与权益）")
+    @GetMapping("/member/levels")
+    public Result<List<MemberLevelRuleVO>> memberLevels() {
+        return Result.ok(memberLevelRuleService.list());
+    }
 
 
     @Operation(summary = "用户资料")

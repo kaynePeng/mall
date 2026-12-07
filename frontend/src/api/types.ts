@@ -179,6 +179,27 @@ export interface UserAssets {
   /** 当前等级内的成长进度，0-100 */
   growthProgress: number
   pointsRate: number
+  /** 会员折扣×100，95 即 95 折，100 为原价 */
+  discountRate?: number
+  /** 是否免运费：0 否 1 是 */
+  freeShipping?: number
+  /** 当前等级权益文案 */
+  benefitDesc?: string
+}
+
+/** 会员等级规则，后台可配 */
+export interface MemberLevelRule {
+  id: string
+  level: number
+  name: string
+  growthThreshold: number
+  /** 积分倍率×100 */
+  pointsRate: number
+  /** 会员折扣×100，100 为原价 */
+  discountRate: number
+  /** 是否免运费：0 否 1 是 */
+  freeShipping: number
+  benefitDesc?: string
 }
 
 export interface SeckillItem {

@@ -1,15 +1,10 @@
 ﻿<script setup lang="ts">
 import { computed, ref } from 'vue'
 import { onShow } from '@dcloudio/uni-app'
-import { getUserAssets } from '@/api/user'
-import type { UserAssets } from '@/api/types'
+import { getMemberLevels, getUserAssets } from '@/api/user'
+import type { MemberLevelRule, UserAssets } from '@/api/types'
 
-const levels = [
-  { level: 1, name: '普通会员', growth: 0, rate: '1 倍', desc: '注册即享，购物得积分' },
-  { level: 2, name: '银卡会员', growth: 500, rate: '1.2 倍', desc: '累计实付满 500 元' },
-  { level: 3, name: '金卡会员', growth: 1500, rate: '1.5 倍', desc: '累计实付满 1500 元' },
-  { level: 4, name: '钻石会员', growth: 3000, rate: '2 倍', desc: '累计实付满 3000 元' }
-]
+const levels = ref<MemberLevelRule[]>([])
 
 const assets = ref<UserAssets>({
   points: 0, couponCount: 0, memberLevel: 1, memberLevelName: '普通会员', growthValue: 0,
@@ -21,8 +16,16 @@ const remain = computed(() => {
   return Math.max(0, assets.value.nextLevelGrowth - assets.value.growthValue)
 })
 
+/** 倍率按 ÷100 展示，1.2 倍不要写成 120 */
+const rateText = (rate: number) => `${Number((rate / 100).toFixed(1))} 倍`
+
 onShow(async () => {
-  assets.value = await getUserAssets().catch(() => assets.value)
+  const [assetsData, levelRules] = await Promise.all([
+    getUserAssets().catch(() => assets.value),
+    getMemberLevels().catch(() => [] as MemberLevelRule[])
+  ])
+  assets.value = assetsData
+  levels.value = levelRules
 })
 </script>
 
@@ -35,12 +38,16 @@ onShow(async () => {
       </view>
       <text class="hero__growth">成长值 {{ assets.growthValue }}</text>
       <text class="hero__hint">
-        {{ assets.nextLevelName ? `距${assets.nextLevelName}还差 ${remain} 成长值` : '已是最高等级，持续享 2 倍积分' }}
+        {{ assets.nextLevelName ? `距${assets.nextLevelName}还差 ${remain} 成长值` : '已是最高等级，权益全开' }}
       </text>
       <view class="hero__track">
         <view class="hero__bar" :style="{ width: `${assets.growthProgress}%` }" />
       </view>
-      <text class="hero__rate">当前购物积分赠送 {{ assets.pointsRate }} 倍</text>
+      <text class="hero__rate">
+        购物积分 {{ assets.pointsRate }} 倍{{ assets.freeShipping === 1 ? ' · 全场免运费' : '' }}{{
+          assets.discountRate && assets.discountRate < 100 ? ` · ${(assets.discountRate / 10).toFixed(1)} 折` : ''
+        }}
+      </text>
     </view>
 
     <view class="section">
@@ -51,10 +58,11 @@ onShow(async () => {
             <text class="level__name">{{ item.name }}</text>
             <text v-if="item.level === assets.memberLevel" class="level__tag">当前</text>
           </view>
-          <text class="level__desc">{{ item.desc }}</text>
+          <text class="level__desc">成长值满 {{ item.growthThreshold }} 可升级</text>
+          <text v-if="item.benefitDesc" class="level__benefit-desc">{{ item.benefitDesc }}</text>
         </view>
         <view class="level__benefit">
-          <text class="level__rate">{{ item.rate }}</text>
+          <text class="level__rate">{{ rateText(item.pointsRate) }}</text>
           <text class="level__rate-label">积分</text>
         </view>
       </view>
@@ -64,7 +72,7 @@ onShow(async () => {
       <text class="section__title">等级规则</text>
       <view class="rule"><text class="rule__index">1</text><text class="rule__text">支付成功后按实付金额累计成长值，1 元 = 1 成长值，退款/关单不扣减已获得的成长值。</text></view>
       <view class="rule"><text class="rule__index">2</text><text class="rule__text">成长值达到门槛自动升级，等级只升不降，无需保级。</text></view>
-      <view class="rule"><text class="rule__index">3</text><text class="rule__text">会员等级影响支付成功后的积分赠送倍率，下单时积分抵扣规则不变。</text></view>
+      <view class="rule"><text class="rule__index">3</text><text class="rule__text">等级权益含积分倍率、会员折扣与免运费：折扣只作用于商品金额，秒杀价不叠加，运费不参与折扣。</text></view>
     </view>
   </view>
 </template>
@@ -193,6 +201,11 @@ onShow(async () => {
 .level__desc {
   font-size: 22rpx;
   color: $text-placeholder;
+}
+
+.level__benefit-desc {
+  font-size: 22rpx;
+  color: $brand-color-deep;
 }
 
 .level__benefit {

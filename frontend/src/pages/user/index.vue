@@ -103,7 +103,6 @@ function goTool(url: string) {
           </view>
           <text class="hero__desc">{{ user.isLogin ? '欢迎回来，今天也要开心呀' : '登录后查看订单与优惠' }}</text>
         </view>
-        <text v-if="!user.isLogin" class="hero__login">登录 ›</text>
       </view>
     </view>
 
@@ -227,14 +226,6 @@ function goTool(url: string) {
 .hero__desc {
   font-size: 22rpx;
   color: rgba(255, 255, 255, 0.85);
-}
-
-.hero__login {
-  font-size: 24rpx;
-  color: $text-inverse;
-  padding: 8rpx 24rpx;
-  border: 1rpx solid rgba(255, 255, 255, 0.7);
-  border-radius: $radius-pill;
 }
 
 .assets {

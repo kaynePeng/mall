@@ -4,8 +4,6 @@ import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.mall.common.BusinessException;
 import com.mall.common.ErrorCode;
 import com.mall.common.enums.AfterSaleStatus;
-import com.mall.entity.goods.Goods;
-import com.mall.entity.goods.GoodsSku;
 import com.mall.entity.order.AfterSale;
 import com.mall.entity.order.Order;
 import com.mall.entity.order.OrderItem;
@@ -58,45 +56,28 @@ public class RefundSettlementServiceImpl implements RefundSettlementService {
     private final MemberLevelService memberLevelService;
     private final SubscribeMessageService subscribeMessageService;
 
+    /**
+     * 本次应退金额：不超过申请金额，也不超过订单剩余可退。
+     * 商品实付退完的那一笔把运费一起退（apply 是按行的商品金额，不含运费；整单售后本身就含运费，加了也封顶在剩余可退）。
+     */
     @Override
     public int refundableAmount(AfterSale afterSale, Order order) {
-        int payAmount = order.getPayAmount() == null ? 0 : order.getPayAmount();
-        int refunded = order.getRefundedAmount() == null ? 0 : order.getRefundedAmount();
-        int apply = afterSale.getAmount() == null ? 0 : afterSale.getAmount();
-        return Math.max(0, Math.min(apply, payAmount - refunded));
+        int payAmount = nz(order.getPayAmount());
+        int refunded = nz(order.getRefundedAmount());
+        int freight = nz(order.getFreightAmount());
+        int apply = nz(afterSale.getAmount());
+        int remaining = Math.max(0, payAmount - refunded);
+        int amount = Math.min(apply, remaining);
+        int goodsRemaining = Math.max(0, payAmount - freight - refunded);
+        if (amount > 0 && amount >= goodsRemaining) {
+            amount = Math.min(amount + freight, remaining);
+        }
+        return Math.max(0, amount);
     }
 
     @Transactional
     public void complete(Long afterSaleId, String remark) {
-        AfterSale afterSale = afterSaleMapper.selectById(afterSaleId);
-        if (afterSale == null) {
-            throw new BusinessException(ErrorCode.AFTER_SALE_NOT_FOUND);
-        }
-        // 微信重复回调、后台重复点击都落在这里，已退款直接返回
-        if (AfterSaleStatus.REFUNDED.getCode().equals(afterSale.getStatus())) {
-            return;
-        }
-        if (!SETTLEABLE.contains(afterSale.getStatus())) {
-            log.warn("售后单状态不允许退款结算 id={} status={}", afterSaleId, afterSale.getStatus());
-            return;
-        }
-        Order order = orderMapper.selectById(afterSale.getOrderId());
-        if (order == null) {
-            throw new BusinessException(ErrorCode.ORDER_NOT_FOUND);
-        }
-        int amount = refundableAmount(afterSale, order);
-
-        afterSale.setStatus(AfterSaleStatus.REFUNDED.getCode());
-        afterSale.setRefundTime(LocalDateTime.now());
-        if (remark != null && !remark.isBlank()) {
-            afterSale.setAuditRemark(remark.trim());
-        }
-        afterSaleMapper.updateById(afterSale);
-
-        boolean fullRefund = settleOrder(order, afterSale, amount);
-        restoreBenefits(order, afterSale, amount, fullRefund);
-        // 通知用退款后的订单与本次退款金额，发送失败不影响退款结果
-        subscribeMessageService.orderRefunded(afterSale, order);
+        settle(afterSaleId, remark, null);
     }
 
     @Override
@@ -108,11 +89,7 @@ public class RefundSettlementServiceImpl implements RefundSettlementService {
             log.warn("退款回调找不到售后单 refundNo={}", refundNo);
             return false;
         }
-        if (refundId != null && !refundId.isBlank()) {
-            afterSale.setRefundId(refundId);
-            afterSaleMapper.updateById(afterSale);
-        }
-        complete(afterSale.getId(), null);
+        settle(afterSale.getId(), null, refundId);
         return true;
     }
 
@@ -121,16 +98,59 @@ public class RefundSettlementServiceImpl implements RefundSettlementService {
     public void failByRefundNo(String refundNo, String reason) {
         AfterSale afterSale = afterSaleMapper.selectOne(new LambdaQueryWrapper<AfterSale>()
                 .eq(AfterSale::getRefundNo, refundNo).last("limit 1"));
-        if (afterSale == null || !AfterSaleStatus.REFUNDING.getCode().equals(afterSale.getStatus())) {
+        if (afterSale == null) {
             return;
         }
         // 原路退回失败：回到可再次操作的状态，由运营决定重试还是线下退
         String backTo = "refund_only".equals(afterSale.getType())
                 ? AfterSaleStatus.APPROVED.getCode() : AfterSaleStatus.RETURNED.getCode();
-        afterSale.setStatus(backTo);
-        afterSale.setAuditRemark(reason);
-        afterSaleMapper.updateById(afterSale);
+        if (afterSaleMapper.revertRefunding(afterSale.getId(), backTo, reason) == 0) {
+            log.info("退款失败回退跳过：售后单已不在退款中 refundNo={}", refundNo);
+            return;
+        }
         log.warn("微信退款失败，售后单回退 refundNo={} status={} reason={}", refundNo, backTo, reason);
+    }
+
+    /**
+     * 结算主体：先用带状态条件的 UPDATE 占住售后单，抢不到说明已被别的请求结算过，直接退出。
+     * 这一步是重复回调 / 并发点击的唯一闸门，不能换成"先查状态再整行写回"。
+     */
+    private void settle(Long afterSaleId, String remark, String refundId) {
+        AfterSale afterSale = afterSaleMapper.selectById(afterSaleId);
+        if (afterSale == null) {
+            throw new BusinessException(ErrorCode.AFTER_SALE_NOT_FOUND);
+        }
+        if (AfterSaleStatus.REFUNDED.getCode().equals(afterSale.getStatus())) {
+            return;
+        }
+        if (!SETTLEABLE.contains(afterSale.getStatus())) {
+            log.warn("售后单状态不允许退款结算 id={} status={}", afterSaleId, afterSale.getStatus());
+            return;
+        }
+        LocalDateTime now = LocalDateTime.now();
+        if (afterSaleMapper.settle(afterSaleId, refundId, remark, now) == 0) {
+            log.warn("售后单已被其它请求结算，本次跳过 id={}", afterSaleId);
+            return;
+        }
+        Order order = orderMapper.selectById(afterSale.getOrderId());
+        if (order == null) {
+            throw new BusinessException(ErrorCode.ORDER_NOT_FOUND);
+        }
+        int amount = refundableAmount(afterSale, order);
+
+        afterSale.setStatus(AfterSaleStatus.REFUNDED.getCode());
+        afterSale.setRefundTime(now);
+        if (remark != null && !remark.isBlank()) {
+            afterSale.setAuditRemark(remark.trim());
+        }
+        if (refundId != null && !refundId.isBlank()) {
+            afterSale.setRefundId(refundId);
+        }
+
+        boolean fullRefund = settleOrder(order, afterSale, amount);
+        restoreBenefits(order, afterSale, amount, fullRefund);
+        // 通知用退款后的订单与本次退款金额，发送失败不影响退款结果
+        subscribeMessageService.orderRefunded(afterSale, order);
     }
 
     /** 累计订单与订单行退款；整单退完关单。返回是否已整单退完 */
@@ -138,7 +158,8 @@ public class RefundSettlementServiceImpl implements RefundSettlementService {
         // 只累加退款金额这一列：整行 updateById 会把并发期间的发货、支付时间一起写回旧值
         orderMapper.addRefundedAmount(order.getId(), amount);
         if (afterSale.getOrderItemId() != null) {
-            orderItemMapper.addRefundedAmount(afterSale.getOrderItemId(), amount);
+            // 含运费的那一笔金额大于行实付，行上只记到行的剩余可退，别把运费算到商品行上
+            orderItemMapper.addRefundedAmount(afterSale.getOrderItemId(), lineRefundAmount(afterSale, amount));
         }
         // 关单条件在 SQL 里判断（累计退到应付），重复调用无副作用
         orderMapper.closeWhenFullyRefunded(order.getId(), LocalDateTime.now());
@@ -150,9 +171,20 @@ public class RefundSettlementServiceImpl implements RefundSettlementService {
             order.setStatus(latest.getStatus());
             order.setCloseTime(latest.getCloseTime());
         }
-        int payAmount = order.getPayAmount() == null ? 0 : order.getPayAmount();
-        int refunded = order.getRefundedAmount() == null ? 0 : order.getRefundedAmount();
+        int payAmount = nz(order.getPayAmount());
+        int refunded = nz(order.getRefundedAmount());
         return payAmount > 0 && refunded >= payAmount;
+    }
+
+    /** 行上累计的退款不超过该行剩余可退，运费只记在订单上 */
+    private int lineRefundAmount(AfterSale afterSale, int amount) {
+        OrderItem item = orderItemMapper.selectById(afterSale.getOrderItemId());
+        if (item == null) {
+            return amount;
+        }
+        int linePay = item.getPayAmount() == null ? 0 : item.getPayAmount();
+        int lineRefunded = item.getRefundedAmount() == null ? 0 : item.getRefundedAmount();
+        return Math.min(amount, Math.max(0, linePay - lineRefunded));
     }
 
     /**
@@ -160,7 +192,7 @@ public class RefundSettlementServiceImpl implements RefundSettlementService {
      * 支付时赠送的积分与成长值按退款占比扣回（等级不即时下调、由每月结算重算），秒杀库存按退货数量回补。
      */
     private void restoreBenefits(Order order, AfterSale afterSale, int amount, boolean fullRefund) {
-        int payAmount = order.getPayAmount() == null ? 0 : order.getPayAmount();
+        int payAmount = nz(order.getPayAmount());
         if (fullRefund) {
             userCouponMapper.releaseByOrderId(order.getId());
         }
@@ -211,5 +243,9 @@ public class RefundSettlementServiceImpl implements RefundSettlementService {
         }
         return orderItemMapper.selectList(new LambdaQueryWrapper<OrderItem>()
                 .eq(OrderItem::getOrderId, afterSale.getOrderId()));
+    }
+
+    private static int nz(Integer value) {
+        return value == null ? 0 : value;
     }
 }

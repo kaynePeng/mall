@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<!-- 售后状态流转：每条都带当前状态条件，并发下只有第一个请求拿得到 1 行，其余拿 0 行自行退出 -->
+<mapper namespace="com.mall.mapper.order.AfterSaleMapper">
+
+    <!-- 退款成功结算。refund_time 由 Java 传入：库的 NOW() 是服务器时区（本机容器是 UTC），会少 8 小时 -->
+    <update id="settle">
+        UPDATE after_sales
+        SET status = 'refunded',
+            refund_time = #{refundTime},
+            <if test="refundId != null and refundId != ''">refund_id = #{refundId},</if>
+            <if test="remark != null and remark != ''">audit_remark = #{remark},</if>
+            update_time = NOW()
+        WHERE id = #{id} AND deleted = 0
+          AND status IN ('approved', 'returned', 'refunding')
+    </update>
+
+    <!-- 发起微信退款前抢占：抢不到说明状态已被改，不能重复提交 -->
+    <update id="markRefunding">
+        UPDATE after_sales
+        SET status = 'refunding',
+            refund_no = #{refundNo},
+            <if test="remark != null and remark != ''">audit_remark = #{remark},</if>
+            update_time = NOW()
+        WHERE id = #{id} AND deleted = 0
+          AND status IN ('approved', 'returned')
+    </update>
+
+    <!-- 微信退款失败：退回可再次操作的状态，只有仍在退款中才回退 -->
+    <update id="revertRefunding">
+        UPDATE after_sales
+        SET status = #{status}, audit_remark = #{remark}, update_time = NOW()
+        WHERE id = #{id} AND deleted = 0 AND status = 'refunding'
+    </update>
+
+    <update id="saveRefundId">
+        UPDATE after_sales SET refund_id = #{refundId}, update_time = NOW()
+        WHERE id = #{id} AND deleted = 0
+    </update>
+</mapper>

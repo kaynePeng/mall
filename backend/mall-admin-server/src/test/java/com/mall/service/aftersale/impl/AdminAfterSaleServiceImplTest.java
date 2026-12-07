@@ -150,6 +150,7 @@ class AdminAfterSaleServiceImplTest {
         when(afterSaleMapper.selectById(60L)).thenReturn(approved);
         when(orderMapper.selectById(40L)).thenReturn(order());
         when(refundSettlementService.refundableAmount(any(), any())).thenReturn(3000);
+        when(afterSaleMapper.markRefunding(eq(60L), anyString(), anyString())).thenReturn(1);
         when(wxPayClient.refund(anyString(), anyString(), anyString(), anyInt(), anyInt()))
                 .thenReturn(new WxPayClient.RefundResult("rf-1", "SUCCESS"));
 
@@ -159,6 +160,9 @@ class AdminAfterSaleServiceImplTest {
         verify(wxPayClient).refund(eq("M20260101001"), refundNo.capture(), anyString(), eq(3000), eq(10000));
         // 退款单号以售后单号推导，重试时保持稳定，微信侧按它幂等
         assertThat(refundNo.getValue()).isEqualTo("RFAS20260101001");
+        // 调微信之前先抢占状态，抢到了才允许提交
+        verify(afterSaleMapper).markRefunding(60L, "RFAS20260101001", "原路退回");
+        verify(afterSaleMapper).saveRefundId(60L, "rf-1");
         assertThat(approved.getRefundId()).isEqualTo("rf-1");
         verify(refundSettlementService).complete(60L, "原路退回");
     }
@@ -170,14 +174,98 @@ class AdminAfterSaleServiceImplTest {
         when(afterSaleMapper.selectById(60L)).thenReturn(returned);
         when(orderMapper.selectById(40L)).thenReturn(order());
         when(refundSettlementService.refundableAmount(any(), any())).thenReturn(3000);
+        when(afterSaleMapper.markRefunding(eq(60L), anyString(), anyString())).thenReturn(1);
         when(wxPayClient.refund(anyString(), anyString(), anyString(), anyInt(), anyInt()))
                 .thenReturn(new WxPayClient.RefundResult(null, "PROCESSING"));
 
         service.refund(60L, null, false);
 
         assertThat(returned.getStatus()).isEqualTo(AfterSaleStatus.REFUNDING.getCode());
-        assertThat(returned.getAuditRemark()).isEqualTo("微信退款处理中");
+        assertThat(returned.getAuditRemark()).isEqualTo("微信原路退回");
         verify(refundSettlementService, never()).complete(anyLong(), anyString());
+    }
+
+    /** 并发双击：状态已被别人抢走时直接报错，绝不重复提交微信 */
+    @Test
+    void refundRefusesWhenStatusWasTakenByAnotherRequest() {
+        when(afterSaleMapper.selectById(60L)).thenReturn(afterSale("refund_only", AfterSaleStatus.APPROVED.getCode()));
+        when(orderMapper.selectById(40L)).thenReturn(order());
+        when(refundSettlementService.refundableAmount(any(), any())).thenReturn(3000);
+        when(afterSaleMapper.markRefunding(eq(60L), anyString(), anyString())).thenReturn(0);
+
+        assertThatThrownBy(() -> service.refund(60L, null, false))
+                .isInstanceOf(BusinessException.class)
+                .hasMessageContaining("售后单状态已变化");
+        verifyNoInteractions(wxPayClient);
+        verify(afterSaleMapper, never()).saveRefundId(anyLong(), anyString());
+    }
+
+    /** 支付超过一年微信不再受理，本地先拦住并提示走线下登记 */
+    @Test
+    void refundRefusesWhenOrderPaidTooLongAgo() {
+        Order old = order();
+        old.setPayTime(java.time.LocalDateTime.now().minusDays(400));
+        when(afterSaleMapper.selectById(60L)).thenReturn(afterSale("refund_only", AfterSaleStatus.APPROVED.getCode()));
+        when(orderMapper.selectById(40L)).thenReturn(old);
+        when(refundSettlementService.refundableAmount(any(), any())).thenReturn(3000);
+
+        assertThatThrownBy(() -> service.refund(60L, null, false))
+                .isInstanceOf(BusinessException.class)
+                .hasMessageContaining("超过一年");
+        verifyNoInteractions(wxPayClient);
+    }
+
+    /** 查询退款：微信说成功就当场结算，后台不用等回调 */
+    @Test
+    void refreshRefundSettlesWhenWechatSaysSuccess() {
+        AfterSale refunding = afterSale("return_refund", AfterSaleStatus.REFUNDING.getCode());
+        refunding.setRefundNo("RFAS20260101001");
+        when(afterSaleMapper.selectById(60L)).thenReturn(refunding);
+        when(wxPayClient.queryRefund("RFAS20260101001")).thenReturn(new WxPayClient.RefundResult("rf-9", "SUCCESS"));
+
+        service.refreshRefund(60L);
+
+        verify(refundSettlementService).completeByRefundNo("RFAS20260101001", "rf-9");
+        verify(refundSettlementService, never()).failByRefundNo(anyString(), anyString());
+    }
+
+    /** 查询退款：微信说失败就退回可重试状态，运营能重新发起 */
+    @Test
+    void refreshRefundRevertsWhenWechatSaysFailed() {
+        AfterSale refunding = afterSale("refund_only", AfterSaleStatus.REFUNDING.getCode());
+        refunding.setRefundNo("RFAS20260101001");
+        when(afterSaleMapper.selectById(60L)).thenReturn(refunding);
+        when(wxPayClient.queryRefund("RFAS20260101001")).thenReturn(new WxPayClient.RefundResult("rf-9", "ABNORMAL"));
+
+        service.refreshRefund(60L);
+
+        verify(refundSettlementService).failByRefundNo(eq("RFAS20260101001"), anyString());
+        verify(refundSettlementService, never()).completeByRefundNo(anyString(), anyString());
+    }
+
+    /** 还在处理中时不动账，继续等回调 */
+    @Test
+    void refreshRefundKeepsWaitingWhileProcessing() {
+        AfterSale refunding = afterSale("refund_only", AfterSaleStatus.REFUNDING.getCode());
+        refunding.setRefundNo("RFAS20260101001");
+        when(afterSaleMapper.selectById(60L)).thenReturn(refunding);
+        when(wxPayClient.queryRefund("RFAS20260101001")).thenReturn(new WxPayClient.RefundResult(null, "PROCESSING"));
+
+        service.refreshRefund(60L);
+
+        verify(refundSettlementService, never()).completeByRefundNo(anyString(), anyString());
+        verify(refundSettlementService, never()).failByRefundNo(anyString(), anyString());
+    }
+
+    /** 不在退款中的单没有可查的退款结果 */
+    @Test
+    void refreshRefundRefusesNonRefundingOrder() {
+        when(afterSaleMapper.selectById(60L)).thenReturn(afterSale("refund_only", AfterSaleStatus.APPROVED.getCode()));
+
+        assertThatThrownBy(() -> service.refreshRefund(60L))
+                .isInstanceOf(BusinessException.class)
+                .hasMessageContaining("只有退款中的售后单");
+        verifyNoInteractions(wxPayClient);
     }
 
     /** 确认收货按 id 合并数量：库存与销量各只发一条 UPDATE，且不走整行写回 */

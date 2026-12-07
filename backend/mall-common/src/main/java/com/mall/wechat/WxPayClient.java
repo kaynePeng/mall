@@ -29,14 +29,16 @@ import java.security.Signature;
 import java.security.cert.CertificateFactory;
 import java.security.cert.X509Certificate;
 import java.security.spec.PKCS8EncodedKeySpec;
+import java.security.spec.X509EncodedKeySpec;
 import java.time.Duration;
 import java.util.Base64;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
 /**
- * 微信支付 API v3 客户端：请求签名、JSAPI/H5 下单、回调验签与解密。
- * 私钥与平台证书都从配置路径读取；缺任何一项都不发请求，直接报 PAY_NOT_CONFIGURED。
+ * 微信支付 API v3 客户端：请求签名、JSAPI/H5 下单、退款、回调验签与解密。
+ * 私钥与验签材料都从配置路径读取；缺任何一项都不发请求，直接报 PAY_NOT_CONFIGURED。
+ * 验签支持两种模式：平台证书（老商户）与微信支付公钥（新商户），由配置决定用哪个。
  */
 @Component
 @RequiredArgsConstructor
@@ -51,7 +53,7 @@ public class WxPayClient {
             .connectTimeout(Duration.ofSeconds(10))
             .build();
     private PrivateKey privateKey;
-    private PublicKey platformPublicKey;
+    private PublicKey verifierKey;
 
 
     /** 小程序 JSAPI 下单，返回可直接给 uni.requestPayment 的参数 */
@@ -152,10 +154,14 @@ public class WxPayClient {
 
     /**
      * 回调报文验签 + 解密，返回 resource 解密后的明文 JSON。
-     * 验签用平台证书，缺证书视为不可信，直接拒绝（不能跳过验签就改订单状态）。
+     * 验签材料缺一不可，且不能跳过验签就改订单状态；公钥模式下还要对上报文头里的公钥 ID。
      */
     public Map<?, ?> parseNotify(String body, String signature, String timestamp, String nonce, String serial) {
         requireConfigured();
+        if (props.publicKeyConfigured() && !props.getPublicKeyId().equals(serial)) {
+            log.error("回调公钥 ID 不匹配 期望={} 实际={}", props.getPublicKeyId(), serial);
+            throw new BusinessException(ErrorCode.PAY_SIGN_ERROR, "回调公钥 ID 不匹配");
+        }
         String message = timestamp + "\n" + nonce + "\n" + body + "\n";
         if (!rsaVerify(message, signature)) {
             throw new BusinessException(ErrorCode.PAY_SIGN_ERROR);
@@ -269,7 +275,7 @@ public class WxPayClient {
     private boolean rsaVerify(String message, String signature) {
         try {
             Signature verifier = Signature.getInstance("SHA256withRSA");
-            verifier.initVerify(loadPlatformPublicKey());
+            verifier.initVerify(loadVerifierKey());
             verifier.update(message.getBytes(StandardCharsets.UTF_8));
             return verifier.verify(Base64.getDecoder().decode(signature));
         } catch (Exception e) {
@@ -305,15 +311,34 @@ public class WxPayClient {
         return privateKey;
     }
 
-    private PublicKey loadPlatformPublicKey() throws Exception {
-        if (platformPublicKey == null) {
-            try (var in = Files.newInputStream(Path.of(props.getPlatformCertPath())) ) {
-                X509Certificate cert = (X509Certificate) CertificateFactory.getInstance("X.509")
-                        .generateCertificate(in);
-                platformPublicKey = cert.getPublicKey();
+    /**
+     * 回调验签用的公钥：配了公钥文件就用公钥模式（文件可以是公钥 PEM，也可以是 X.509 证书），
+     * 否则读平台证书。读一次缓存住，换证书需要重启（证书轮换按运维手册执行）。
+     */
+    private PublicKey loadVerifierKey() throws Exception {
+        if (verifierKey == null) {
+            if (props.publicKeyConfigured()) {
+                String pem = Files.readString(Path.of(props.getPublicKeyPath()), StandardCharsets.UTF_8);
+                verifierKey = pem.contains("BEGIN CERTIFICATE")
+                        ? certPublicKey(pem)
+                        : KeyFactory.getInstance("RSA").generatePublic(new X509EncodedKeySpec(Base64.getDecoder().decode(
+                                pem.replace("-----BEGIN PUBLIC KEY-----", "")
+                                        .replace("-----END PUBLIC KEY-----", "")
+                                        .replaceAll("\\s", ""))));
+            } else {
+                try (var in = Files.newInputStream(Path.of(props.getPlatformCertPath()))) {
+                    verifierKey = ((X509Certificate) CertificateFactory.getInstance("X.509")
+                            .generateCertificate(in)).getPublicKey();
+                }
             }
         }
-        return platformPublicKey;
+        return verifierKey;
+    }
+
+    private static PublicKey certPublicKey(String pem) throws Exception {
+        try (var in = new java.io.ByteArrayInputStream(pem.getBytes(StandardCharsets.UTF_8))) {
+            return ((X509Certificate) CertificateFactory.getInstance("X.509").generateCertificate(in)).getPublicKey();
+        }
     }
 
     private String randomNonce() {

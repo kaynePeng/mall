@@ -20,6 +20,12 @@ public interface AdminAfterSaleService {
      */
     void refund(Long id, String remark, boolean offline);
 
+    /**
+     * 查询微信退款结果（回调没到时的兜底）：SUCCESS 当场结算，ABNORMAL / CLOSED 退回可重试状态。
+     * 返回刷新后的详情。
+     */
+    AdminAfterSaleVO refreshRefund(Long id);
+
     /** 换货发出：收到原商品后按同规格补发，扣同 SKU 库存并记新物流 */
     void exchangeShip(Long id, String company, String trackingNo, String remark);
 

@@ -9,12 +9,15 @@ import com.mall.entity.order.Order;
  */
 public interface RefundSettlementService {
 
-    /** 本次可退金额：不超过申请金额，也不超过订单剩余可退（分） */
+    /**
+     * 本次应退金额（分）：不超过申请金额，也不超过订单剩余可退；
+     * 商品实付退完的那一笔把运费一并退回，部分退款不退运费。
+     */
     int refundableAmount(AfterSale afterSale, Order order);
 
     /**
      * 退款成功落库：售后单置 refunded、累计订单与订单行退款、整单退完则关单，并回退券/积分/成长值。
-     * 已经是 refunded 时直接返回，保证微信重复回调幂等。
+     * 状态用条件 UPDATE 抢占，已经是 refunded 或已被别的请求结算过时直接返回，保证微信重复回调和并发点击幂等。
      */
     void complete(Long afterSaleId, String remark);
 

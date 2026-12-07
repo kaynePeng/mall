@@ -27,8 +27,12 @@ public class WxProperties {
     private String privateKeyPath;
     /** APIv3 密钥（32 位） */
     private String apiV3Key;
-    /** 微信支付平台证书文件路径（用于回调验签） */
+    /** 微信支付平台证书文件路径（用于回调验签）；与公钥模式二选一 */
     private String platformCertPath;
+    /** 微信支付公钥文件路径（公钥模式，新商户默认给公钥） */
+    private String publicKeyPath;
+    /** 微信支付公钥 ID（公钥模式必填，回调头 Wechatpay-Serial 带的就是它） */
+    private String publicKeyId;
     /** 支付回调地址 */
     private String notifyUrl;
     /** 退款结果回调地址；留空时按支付回调地址把 /notify 换成 /refund-notify */
@@ -46,9 +50,23 @@ public class WxProperties {
         return enabled && notBlank(h5AppId) && notBlank(h5AppSecret);
     }
 
+    /**
+     * 支付与退款链路是否可用。验签材料（平台证书或公钥）和回调地址都必须是齐的：
+     * 只配了私钥能发出退款，但回调验签必然失败，单子会永远停在退款中，不如这里直接拦住。
+     */
     public boolean payConfigured() {
         return enabled && notBlank(mchId) && notBlank(mchSerialNo) && notBlank(privateKeyPath)
-                && notBlank(apiV3Key);
+                && notBlank(apiV3Key) && notBlank(notifyUrl) && verifyKeyConfigured();
+    }
+
+    /** 回调验签材料是否齐一：平台证书，或「公钥 + 公钥 ID」 */
+    public boolean verifyKeyConfigured() {
+        return notBlank(platformCertPath) || publicKeyConfigured();
+    }
+
+    /** 是否使用微信支付公钥模式（新商户默认给公钥） */
+    public boolean publicKeyConfigured() {
+        return notBlank(publicKeyPath) && notBlank(publicKeyId);
     }
 
     /** 退款回调地址：显式配置优先，否则由支付回调地址推导；两者都没有就返回 null（不传 notify_url） */

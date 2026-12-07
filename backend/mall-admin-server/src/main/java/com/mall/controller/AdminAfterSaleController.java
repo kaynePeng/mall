@@ -93,4 +93,10 @@ public class AdminAfterSaleController {
                 req != null && Boolean.TRUE.equals(req.getOffline()));
         return Result.ok();
     }
+
+    @Operation(summary = "查询微信退款结果（退款中的单，回调没到时的兜底）")
+    @PostMapping("/{id}/refund-query")
+    public Result<AdminAfterSaleVO> refundQuery(@PathVariable Long id) {
+        return Result.ok(adminAfterSaleService.refreshRefund(id));
+    }
 }

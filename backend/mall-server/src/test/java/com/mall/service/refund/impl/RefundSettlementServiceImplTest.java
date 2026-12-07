@@ -4,6 +4,7 @@ import com.mall.common.enums.AfterSaleStatus;
 import com.mall.common.enums.OrderStatus;
 import com.mall.entity.order.AfterSale;
 import com.mall.entity.order.Order;
+import com.mall.entity.order.OrderItem;
 import com.mall.mapper.goods.GoodsMapper;
 import com.mall.mapper.goods.GoodsSkuMapper;
 import com.mall.mapper.marketing.SeckillActivityMapper;
@@ -56,7 +57,7 @@ class RefundSettlementServiceImplTest {
                 memberLevelService, subscribeMessageService);
     }
 
-    /** 可退金额不超过订单剩余可退 */
+    /** 可退金额不超过订单剩余可退；商品实付退完的那一笔把运费一起退 */
     @Test
     void refundableAmountCapsAtRemaining() {
         Order order = new Order();
@@ -69,6 +70,33 @@ class RefundSettlementServiceImplTest {
 
         order.setRefundedAmount(10000);
         assertThat(service.refundableAmount(afterSale, order)).isZero();
+    }
+
+    /** 最后一笔商品退款带上运费：账面记全额，钱也得全额到买家 */
+    @Test
+    void lastLineRefundCarriesFreight() {
+        Order order = new Order();
+        order.setPayAmount(9700);
+        order.setFreightAmount(800);
+        order.setRefundedAmount(8100);
+        AfterSale afterSale = new AfterSale();
+        afterSale.setAmount(800);
+
+        // 商品还剩 800，退完这一笔把 800 运费一起退，合计 1600
+        assertThat(service.refundableAmount(afterSale, order)).isEqualTo(1600);
+    }
+
+    /** 商品没退完时不退运费 */
+    @Test
+    void partialRefundDoesNotCarryFreight() {
+        Order order = new Order();
+        order.setPayAmount(9700);
+        order.setFreightAmount(800);
+        order.setRefundedAmount(0);
+        AfterSale afterSale = new AfterSale();
+        afterSale.setAmount(4000);
+
+        assertThat(service.refundableAmount(afterSale, order)).isEqualTo(4000);
     }
 
     /** 部分退款只累加已退金额，订单不关 */
@@ -88,6 +116,7 @@ class RefundSettlementServiceImplTest {
         order.setFreightAmount(0);
         order.setRefundedAmount(0);
         when(afterSaleMapper.selectById(3L)).thenReturn(afterSale);
+        when(afterSaleMapper.settle(any(), any(), any(), any())).thenReturn(1);
         // 第一次进方法读订单，第二次是累加后回读最新累计值
         when(orderMapper.selectById(11L)).thenReturn(order, orderWith(order, 1000, OrderStatus.COMPLETED.getCode()));
         when(pointsService.earned(4L, 11L)).thenReturn(30);
@@ -123,6 +152,7 @@ class RefundSettlementServiceImplTest {
         order.setFreightAmount(0);
         order.setRefundedAmount(0);
         when(afterSaleMapper.selectById(4L)).thenReturn(afterSale);
+        when(afterSaleMapper.settle(any(), any(), any(), any())).thenReturn(1);
         when(orderMapper.selectById(11L)).thenReturn(order, orderWith(order, 3000, OrderStatus.CLOSED.getCode()));
         when(pointsService.earned(4L, 11L)).thenReturn(30);
         when(memberLevelService.growthForPayment(3000)).thenReturn(300);
@@ -152,6 +182,7 @@ class RefundSettlementServiceImplTest {
         order.setFreightAmount(0);
         order.setRefundedAmount(0);
         when(afterSaleMapper.selectById(5L)).thenReturn(afterSale);
+        when(afterSaleMapper.settle(any(), any(), any(), any())).thenReturn(1);
         when(orderMapper.selectById(12L)).thenReturn(order, orderWith(order, 1000, OrderStatus.COMPLETED.getCode()));
         when(pointsService.earned(4L, 12L)).thenReturn(30);
         when(memberLevelService.growthForPayment(3000)).thenReturn(300);
@@ -179,6 +210,7 @@ class RefundSettlementServiceImplTest {
         order.setFreightAmount(800);
         order.setRefundedAmount(0);
         when(afterSaleMapper.selectById(6L)).thenReturn(afterSale);
+        when(afterSaleMapper.settle(any(), any(), any(), any())).thenReturn(1);
         when(orderMapper.selectById(13L)).thenReturn(order, orderWith(order, 800, OrderStatus.COMPLETED.getCode()));
         when(pointsService.earned(4L, 13L)).thenReturn(30);
         when(memberLevelService.growthForPayment(3000)).thenReturn(300);
@@ -213,7 +245,59 @@ class RefundSettlementServiceImplTest {
 
         service.complete(1L, null);
 
-        verify(afterSaleMapper, never()).updateById(any(AfterSale.class));
+        verify(afterSaleMapper, never()).settle(any(), any(), any(), any());
         verifyNoInteractions(orderMapper);
+    }
+
+    /** 并发下条件更新没抢到售后单，就不许再累加金额、关单和发通知 */
+    @Test
+    void completeStopsWhenAnotherRequestAlreadySettled() {
+        AfterSale afterSale = new AfterSale();
+        afterSale.setId(7L);
+        afterSale.setOrderId(14L);
+        afterSale.setType("refund_only");
+        afterSale.setStatus(AfterSaleStatus.APPROVED.getCode());
+        afterSale.setAmount(1000);
+        when(afterSaleMapper.selectById(7L)).thenReturn(afterSale);
+        when(afterSaleMapper.settle(any(), any(), any(), any())).thenReturn(0);
+
+        service.complete(7L, null);
+
+        verifyNoInteractions(orderMapper, userCouponMapper, pointsService, subscribeMessageService);
+    }
+
+    /** 含运费的那一笔：订单记全额，商品行只记到该行剩余可退 */
+    @Test
+    void lineRefundNeverExceedsLineRemaining() {
+        AfterSale afterSale = new AfterSale();
+        afterSale.setId(8L);
+        afterSale.setOrderId(15L);
+        afterSale.setOrderItemId(61L);
+        afterSale.setType("return_refund");
+        afterSale.setStatus(AfterSaleStatus.RETURNED.getCode());
+        afterSale.setAmount(800);
+        Order order = new Order();
+        order.setId(15L);
+        order.setUserId(4L);
+        order.setStatus(OrderStatus.COMPLETED.getCode());
+        order.setPayAmount(9700);
+        order.setFreightAmount(800);
+        order.setRefundedAmount(8100);
+        OrderItem item = new OrderItem();
+        item.setId(61L);
+        item.setPayAmount(8900);
+        item.setRefundedAmount(8100);
+        when(afterSaleMapper.selectById(8L)).thenReturn(afterSale);
+        when(afterSaleMapper.settle(any(), any(), any(), any())).thenReturn(1);
+        when(orderMapper.selectById(15L)).thenReturn(order, orderWith(order, 9700, OrderStatus.CLOSED.getCode()));
+        when(orderItemMapper.selectById(61L)).thenReturn(item);
+        when(pointsService.earned(4L, 15L)).thenReturn(30);
+        when(memberLevelService.growthForPayment(9700)).thenReturn(970);
+
+        service.complete(8L, "退完最后一行");
+
+        // 订单拿到 800 + 800 运费；商品行只剩 800，不能被运费撑爆
+        verify(orderMapper).addRefundedAmount(15L, 1600);
+        verify(orderItemMapper).addRefundedAmount(61L, 800);
     }
 }

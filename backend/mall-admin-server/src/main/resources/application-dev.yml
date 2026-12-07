@@ -35,6 +35,9 @@ app:
     private-key-path: ${WX_PAY_PRIVATE_KEY_PATH:}
     api-v3-key: ${WX_PAY_API_V3_KEY:}
     platform-cert-path: ${WX_PAY_PLATFORM_CERT_PATH:}
+    # 公钥模式（新商户默认）：公钥文件 + 公钥 ID，与平台证书二选一
+    public-key-path: ${WX_PAY_PUBLIC_KEY_PATH:}
+    public-key-id: ${WX_PAY_PUBLIC_KEY_ID:}
     notify-url: ${WX_PAY_NOTIFY_URL:}
     refund-notify-url: ${WX_PAY_REFUND_NOTIFY_URL:}
     h5-return-url: ${WX_PAY_H5_RETURN_URL:}

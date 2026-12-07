@@ -240,6 +240,7 @@ public class AdminAfterSaleServiceImpl implements AdminAfterSaleService {
     /**
      * 退款：默认走微信原路退回，微信受理成功即结算；受理中置 refunding 等回调。
      * offline=true 表示线下已把钱退给买家，只登记结果（未配置微信支付时运营仍能走这条路）。
+     * 调微信之前先用条件 UPDATE 把状态抢成 refunding：并发双击只有一个请求能到微信，另一个直接报错。
      */
     @Transactional
     public void refund(Long id, String remark, boolean offline) {
@@ -267,29 +268,60 @@ public class AdminAfterSaleServiceImpl implements AdminAfterSaleService {
         if (order.getTransactionId() == null && order.getPayChannel() == null) {
             throw new BusinessException(ErrorCode.REFUND_FAILED, "该订单没有微信支付流水，请走「线下登记」");
         }
+        // 微信退款有效期一年，超期的单在微信侧一定失败，本地先拦住给出可操作的提示
+        if (order.getPayTime() != null && order.getPayTime().isBefore(LocalDateTime.now().minusDays(360))) {
+            throw new BusinessException(ErrorCode.REFUND_FAILED, "该订单支付已超过一年，微信不再受理原路退回，请走「线下登记」");
+        }
 
         // 同一售后单只用一个退款单号，重试时微信按 out_refund_no 幂等
         String refundNo = afterSale.getRefundNo() != null && !afterSale.getRefundNo().isBlank()
                 ? afterSale.getRefundNo() : "RF" + afterSale.getAfterSaleNo();
-        WxPayClient.RefundResult result = wxPayClient.refund(order.getOrderNo(), refundNo,
-                "售后 " + afterSale.getAfterSaleNo(), amount, order.getPayAmount());
-
+        String note = remark == null || remark.isBlank() ? "微信原路退回" : remark.trim();
+        if (afterSaleMapper.markRefunding(id, refundNo, note) == 0) {
+            throw new BusinessException(ErrorCode.AFTER_SALE_STATUS_ILLEGAL, "售后单状态已变化，请刷新后重试");
+        }
         afterSale.setRefundNo(refundNo);
+        afterSale.setStatus(AfterSaleStatus.REFUNDING.getCode());
+        afterSale.setAuditRemark(note);
+
+        WxPayClient.RefundResult result = wxPayClient.refund(order.getOrderNo(), refundNo,
+                "售后 " + afterSale.getAfterSaleNo(), amount,
+                order.getPayAmount() == null ? 0 : order.getPayAmount());
         if (result.refundId() != null) {
+            afterSaleMapper.saveRefundId(id, result.refundId());
             afterSale.setRefundId(result.refundId());
         }
         if (result.success()) {
-            afterSaleMapper.updateById(afterSale);
-            refundSettlementService.complete(id, remark);
+            refundSettlementService.complete(id, note);
             return;
         }
         if (result.processing()) {
-            afterSale.setStatus(AfterSaleStatus.REFUNDING.getCode());
-            afterSale.setAuditRemark(remark == null ? "微信退款处理中" : remark.trim());
-            afterSaleMapper.updateById(afterSale);
             return;
         }
+        // 状态异常时抛错回滚：抢占的 refunding 一并撤销，运营可以直接重试
         throw new BusinessException(ErrorCode.REFUND_FAILED, "微信退款状态异常：" + result.status());
+    }
+
+    /**
+     * 查询微信退款结果，兜住"回调没到"的单：SUCCESS 当场结算，ABNORMAL / CLOSED 退回可重试状态，
+     * PROCESSING 保持退款中；返回刷新后的详情供后台直接回显。
+     */
+    public AdminAfterSaleVO refreshRefund(Long id) {
+        AfterSale afterSale = require(id);
+        if (!AfterSaleStatus.REFUNDING.getCode().equals(afterSale.getStatus())) {
+            throw new BusinessException(ErrorCode.AFTER_SALE_STATUS_ILLEGAL, "只有退款中的售后单可以查询退款结果");
+        }
+        String refundNo = afterSale.getRefundNo();
+        if (refundNo == null || refundNo.isBlank()) {
+            throw new BusinessException(ErrorCode.REFUND_FAILED, "售后单没有商户退款单号，只能人工核实");
+        }
+        WxPayClient.RefundResult result = wxPayClient.queryRefund(refundNo);
+        if (result.success()) {
+            refundSettlementService.completeByRefundNo(refundNo, result.refundId());
+        } else if (!result.processing()) {
+            refundSettlementService.failByRefundNo(refundNo, "微信退款未成功：" + result.status());
+        }
+        return detail(id);
     }
 
     /** 本次售后涉及的订单行：按行售后只取该行，整单售后取全部行 */

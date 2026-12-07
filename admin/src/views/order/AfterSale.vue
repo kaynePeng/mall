@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { Search, View, Check, Close, Box, Money, Van, Download } from '@element-plus/icons-vue'
+import { Search, View, Check, Close, Box, Money, Van, Download, Refresh } from '@element-plus/icons-vue'
 import PageWrap from '../../components/PageWrap.vue'
 import BaseDialog from '../../components/BaseDialog.vue'
 import DataTable from '../../components/DataTable.vue'
@@ -123,6 +123,29 @@ async function submitRefund() {
     ElMessage.error(err instanceof Error ? err.message : '退款失败')
   } finally {
     refunding.value = false
+  }
+}
+
+/** 退款回调没到时的兜底：主动查微信退款单，成功即结算，失败退回可重试 */
+const queryingId = ref('')
+
+async function queryRefund(row: AfterSaleRow) {
+  queryingId.value = row.id
+  try {
+    const data = await adminAfterSaleAction(row.id, 'refund-query', {})
+    const tips: Record<string, string> = {
+      refunded: '微信已退款，本地已结算',
+      approved: '微信退款失败，已退回可重新发起',
+      returned: '微信退款失败，已退回可重新发起',
+      refunding: '微信仍在处理中，稍后再查'
+    }
+    ElMessage.success(tips[data?.status] || '已刷新退款状态')
+    load()
+    if (detailVisible.value && current.value) current.value = await adminAfterSaleDetail(current.value.id)
+  } catch (err) {
+    ElMessage.error(err instanceof Error ? err.message : '查询失败')
+  } finally {
+    queryingId.value = ''
   }
 }
 
@@ -279,7 +302,9 @@ onMounted(load)
                      type="success" @click="openShip(row)" />
         <TableAction v-if="(row.status === 'approved' && row.type === 'refund_only') || (row.status === 'returned' && row.type === 'return_refund')"
                      name="退款" :icon="Money" type="success" @click="openRefund(row)" />
-        <TableAction v-if="row.status === 'refunding'" name="退款中" :icon="Money" type="warning" @click="openDetail(row)" />
+        <TableAction v-if="row.status === 'refunding'" name="查询退款" :icon="Refresh" type="warning"
+                     :loading="queryingId === row.id" @click="queryRefund(row)" />
+        <TableAction v-if="row.status === 'refunding'" name="详情" :icon="View" @click="openDetail(row)" />
       </template>
     </DataTable>
 

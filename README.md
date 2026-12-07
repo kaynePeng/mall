@@ -211,7 +211,7 @@ docker compose down -v               # 连同 MySQL / MinIO 数据一起删
 ```powershell
 # 后端
 cd backend
-mvn -q -DskipTests package        # 一次构建三个模块
+mvn -q -DskipTests package        # 一次构建全部模块（common / logistics / server / admin-server）
 
 # C 端
 cd frontend
@@ -227,6 +227,21 @@ npm run dev
 npm run type-check
 npm run build
 ```
+
+### 经营看板演示数据
+
+看板空着不好看时，用测试铺一批**走真实业务链路**的订单（下单、支付、关单、确认收货、售后都调 service，库存扣减与销量累加是真的发生）：
+
+```powershell
+cd backend
+$env:DEMO_SEED='true'    # 开关：不设这个变量，mvn test 不会写库
+mvn -pl mall-server -am test "-Dtest=DemoSalesSeedTest" "-Dsurefire.failIfNoSpecifiedTests=false"
+```
+
+- 覆盖最近 7 天、116 单、18 个演示会员；用户 `openid_mp` 以 `demo_openid_` 开头，订单 `created_by='demo-seed'`，和手工测试数据分得开。
+- 幂等：先按 `demo_openid_%` 清掉上一批并按明细回滚库存与销量，再重新铺，可反复跑；跑完会打印 7 天趋势。
+- 两处走不了业务代码（发货、售后审核退款都在 `mall-admin-server`，mall-server 测试够不到），直接落 `shipped` / `refunded` 状态；订单时间戳落库后统一回拨到历史上（只改时间，不改状态）。
+- `-pl` 必须带 `-am`：`--also-make`，把同工程的 `mall-common` / `mall-logistics` 一起构建，否则 mall-server 找不到这两个 jar（`Could not resolve dependencies ... (absent)`）。
 
 ## 配置要点
 

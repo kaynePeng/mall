@@ -17,8 +17,31 @@ export interface FreightRule {
   freeThreshold: number
 }
 
+/** 结算预览：与下单同一套服务端算法，金额单位分 */
+export interface OrderPreview {
+  totalAmount: number
+  memberDiscount: number
+  couponDiscount: number
+  pointsUsed: number
+  pointsDiscount: number
+  freight: number
+  discountAmount: number
+  payAmount: number
+}
+
+export interface PreviewOrderPayload {
+  items: Pick<CartItem, 'goodsId' | 'skuId' | 'quantity'>[]
+  couponId?: string
+  seckillId?: string
+  usePoints?: boolean
+}
+
 export function getFreightRule() {
   return http.get<FreightRule>('/order/freight-rule')
+}
+
+export function previewOrder(payload: PreviewOrderPayload) {
+  return http.post<OrderPreview>('/order/preview', payload as unknown as Record<string, unknown>)
 }
 
 export function createOrder(payload: CreateOrderPayload) {

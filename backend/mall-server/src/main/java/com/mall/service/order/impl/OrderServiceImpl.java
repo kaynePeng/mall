@@ -15,6 +15,8 @@ import com.mall.dto.order.FreightRuleVO;
 import com.mall.dto.order.OrderCreateReq;
 import com.mall.dto.order.OrderItemReq;
 import com.mall.dto.order.OrderItemVO;
+import com.mall.dto.order.OrderPreviewReq;
+import com.mall.dto.order.OrderPreviewVO;
 import com.mall.dto.order.OrderShipment;
 import com.mall.dto.order.OrderVO;
 import com.mall.entity.user.Address;
@@ -104,12 +106,98 @@ public class OrderServiceImpl implements OrderService {
             throw new BusinessException(ErrorCode.ORDER_ADDRESS_REQUIRED);
         }
 
+        Quote quote = quote(userId, req.getItems(), req.getCouponId(), req.getSeckillId(),
+                Boolean.TRUE.equals(req.getUsePoints()));
+        List<OrderItem> items = quote.items();
+        SeckillActivity seckill = quote.seckill();
+
+        Order order = new Order();
+        order.setOrderNo(generateOrderNo(userId));
+        order.setUserId(userId);
+        order.setStatus(OrderStatus.UNPAID.getCode());
+        order.setTotalAmount(quote.totalAmount());
+        order.setDiscountAmount(quote.discountAmount());
+        order.setFreightAmount(quote.freight());
+        order.setPayAmount(quote.payAmount());
+        order.setReceiverName(address.getName());
+        order.setReceiverPhone(address.getPhone());
+        order.setReceiverAddress(address.getProvince() + address.getCity() + address.getDistrict() + address.getDetail());
+        order.setRemark(req.getRemark());
+        orderMapper.insert(order);
+
+        if (quote.pointsUsed() > 0) {
+            pointsService.deduct(userId, quote.pointsUsed(), order.getId(), "下单积分抵扣");
+        }
+        if (seckill != null) {
+            if (seckillMapper.deductStock(seckill.getId(), req.getItems().get(0).getQuantity(), LocalDateTime.now()) == 0) {
+                throw new BusinessException(ErrorCode.GOODS_STOCK_NOT_ENOUGH, "秒杀库存不足");
+            }
+        }
+        if (seckill != null || quote.pointsUsed() > 0) {
+            OrderPromotion promotion = new OrderPromotion();
+            promotion.setOrderId(order.getId());
+            promotion.setSeckillId(seckill == null ? null : seckill.getId());
+            promotion.setPointsUsed(quote.pointsUsed());
+            promotion.setPointsDiscount(quote.pointsDiscount());
+            promotionMapper.insert(promotion);
+        }
+
+        for (OrderItem item : items) {
+            item.setOrderId(order.getId());
+            orderItemMapper.insert(item);
+            if (item.getSkuId() != null) {
+                // 并发下 stock 不足会返回 0，抛异常让事务整体回滚
+                if (goodsSkuMapper.deductStock(item.getSkuId(), item.getQuantity()) == 0) {
+                    throw new BusinessException(ErrorCode.GOODS_STOCK_NOT_ENOUGH, item.getGoodsName() + " 库存不足");
+                }
+            }
+        }
+
+        // 下单成功即把对应购物车行逻辑删除，否则用户下次进购物车还会看到已下单的商品
+        for (OrderItem item : items) {
+            cartMapper.delete(new LambdaQueryWrapper<Cart>()
+                    .eq(Cart::getUserId, userId)
+                    .eq(Cart::getGoodsId, item.getGoodsId())
+                    .eq(item.getSkuId() != null, Cart::getSkuId, item.getSkuId()));
+        }
+
+        UserCoupon coupon = quote.coupon();
+        if (coupon != null) {
+            coupon.setStatus(CouponStatus.USED.getCode());
+            coupon.setOrderId(order.getId());
+            couponMapper.updateById(coupon);
+        }
+        log.info("创建订单 orderNo={} userId={} freight={} payAmount={}", order.getOrderNo(), userId,
+                quote.freight(), quote.payAmount());
+        return toVO(order, items);
+    }
+
+    public OrderPreviewVO preview(Long userId, OrderPreviewReq req) {
+        Quote quote = quote(userId, req.getItems(), req.getCouponId(), req.getSeckillId(),
+                Boolean.TRUE.equals(req.getUsePoints()));
+        OrderPreviewVO vo = new OrderPreviewVO();
+        vo.setTotalAmount(quote.totalAmount());
+        vo.setMemberDiscount(quote.memberDiscount());
+        vo.setCouponDiscount(quote.couponDiscount());
+        vo.setPointsUsed(quote.pointsUsed());
+        vo.setPointsDiscount(quote.pointsDiscount());
+        vo.setFreight(quote.freight());
+        vo.setDiscountAmount(quote.discountAmount());
+        vo.setPayAmount(quote.payAmount());
+        return vo;
+    }
+
+    /**
+     * 结算金额的唯一算法：create 与 preview 共用，避免确认页显示价与实付价对不上。
+     * 只读，不落库、不扣库存、不扣积分。
+     */
+    private Quote quote(Long userId, List<OrderItemReq> lines, Long couponId, Long seckillId, boolean usePoints) {
         SeckillActivity seckill = null;
-        if (req.getSeckillId() != null) {
-            if (req.getItems().size() != 1) {
+        if (seckillId != null) {
+            if (lines.size() != 1) {
                 throw new BusinessException(ErrorCode.ORDER_SECKILL_UNAVAILABLE, "秒杀订单只能包含一个商品");
             }
-            seckill = seckillMapper.selectById(req.getSeckillId());
+            seckill = seckillMapper.selectById(seckillId);
             LocalDateTime now = LocalDateTime.now();
             if (seckill == null || seckill.getStatus() == null || seckill.getStatus() != 1
                     || now.isBefore(seckill.getStartTime()) || now.isAfter(seckill.getEndTime())) {
@@ -119,7 +207,7 @@ public class OrderServiceImpl implements OrderService {
 
         List<OrderItem> items = new ArrayList<>();
         int totalAmount = 0;
-        for (OrderItemReq line : req.getItems()) {
+        for (OrderItemReq line : lines) {
             Goods goods = goodsMapper.selectById(line.getGoodsId());
             if (goods == null || goods.getStatus() == null || goods.getStatus() != 1) {
                 throw new BusinessException(ErrorCode.GOODS_NOT_FOUND);
@@ -174,10 +262,10 @@ public class OrderServiceImpl implements OrderService {
             memberFreeShipping = level != null && Integer.valueOf(1).equals(level.getFreeShipping()) ? 1 : 0;
         }
 
-        int discount = 0;
+        int couponDiscount = 0;
         UserCoupon coupon = null;
-        if (req.getCouponId() != null) {
-            coupon = couponMapper.selectById(req.getCouponId());
+        if (couponId != null) {
+            coupon = couponMapper.selectById(couponId);
             LocalDateTime now = LocalDateTime.now();
             if (coupon == null || !coupon.getUserId().equals(userId)) {
                 throw new BusinessException(ErrorCode.ORDER_AMOUNT_ILLEGAL, "优惠券不可用");
@@ -189,12 +277,12 @@ public class OrderServiceImpl implements OrderService {
             if (totalAmount < coupon.getThreshold()) {
                 throw new BusinessException(ErrorCode.ORDER_AMOUNT_ILLEGAL, "未达到优惠券使用门槛");
             }
-            discount = coupon.getDiscount();
+            couponDiscount = coupon.getDiscount();
         }
-        int afterCoupon = Math.max(0, totalAmount - memberDiscount - discount);
+        int afterCoupon = Math.max(0, totalAmount - memberDiscount - couponDiscount);
         int pointsUsed = 0;
         int pointsDiscount = 0;
-        if (Boolean.TRUE.equals(req.getUsePoints())) {
+        if (usePoints) {
             // 抵扣上限与兑换比例来自配置，改规则只需改 application.yml 或环境变量
             int percent = Math.max(0, Math.min(100, maxPointsDiscountPercent));
             int maxDiscount = afterCoupon * percent / 100;
@@ -218,64 +306,14 @@ public class OrderServiceImpl implements OrderService {
             item.setRefundedAmount(0);
             allocated += linePay;
         }
+        return new Quote(items, seckill, coupon, totalAmount, memberDiscount, couponDiscount,
+                memberDiscount + couponDiscount + pointsDiscount, pointsUsed, pointsDiscount, freight, payAmount);
+    }
 
-        Order order = new Order();
-        order.setOrderNo(generateOrderNo(userId));
-        order.setUserId(userId);
-        order.setStatus(OrderStatus.UNPAID.getCode());
-        order.setTotalAmount(totalAmount);
-        order.setDiscountAmount(memberDiscount + discount + pointsDiscount);
-        order.setFreightAmount(freight);
-        order.setPayAmount(payAmount);
-        order.setReceiverName(address.getName());
-        order.setReceiverPhone(address.getPhone());
-        order.setReceiverAddress(address.getProvince() + address.getCity() + address.getDistrict() + address.getDetail());
-        order.setRemark(req.getRemark());
-        orderMapper.insert(order);
-
-        if (pointsUsed > 0) {
-            pointsService.deduct(userId, pointsUsed, order.getId(), "下单积分抵扣");
-        }
-        if (seckill != null) {
-            if (seckillMapper.deductStock(seckill.getId(), req.getItems().get(0).getQuantity(), LocalDateTime.now()) == 0) {
-                throw new BusinessException(ErrorCode.GOODS_STOCK_NOT_ENOUGH, "秒杀库存不足");
-            }
-        }
-        if (seckill != null || pointsUsed > 0) {
-            OrderPromotion promotion = new OrderPromotion();
-            promotion.setOrderId(order.getId());
-            promotion.setSeckillId(seckill == null ? null : seckill.getId());
-            promotion.setPointsUsed(pointsUsed);
-            promotion.setPointsDiscount(pointsDiscount);
-            promotionMapper.insert(promotion);
-        }
-
-        for (OrderItem item : items) {
-            item.setOrderId(order.getId());
-            orderItemMapper.insert(item);
-            if (item.getSkuId() != null) {
-                // 并发下 stock 不足会返回 0，抛异常让事务整体回滚
-                if (goodsSkuMapper.deductStock(item.getSkuId(), item.getQuantity()) == 0) {
-                    throw new BusinessException(ErrorCode.GOODS_STOCK_NOT_ENOUGH, item.getGoodsName() + " 库存不足");
-                }
-            }
-        }
-
-        // 下单成功即把对应购物车行逻辑删除，否则用户下次进购物车还会看到已下单的商品
-        for (OrderItem item : items) {
-            cartMapper.delete(new LambdaQueryWrapper<Cart>()
-                    .eq(Cart::getUserId, userId)
-                    .eq(Cart::getGoodsId, item.getGoodsId())
-                    .eq(item.getSkuId() != null, Cart::getSkuId, item.getSkuId()));
-        }
-
-        if (coupon != null) {
-            coupon.setStatus(CouponStatus.USED.getCode());
-            coupon.setOrderId(order.getId());
-            couponMapper.updateById(coupon);
-        }
-        log.info("创建订单 orderNo={} userId={} freight={} payAmount={}", order.getOrderNo(), userId, freight, payAmount);
-        return toVO(order, items);
+    /** 一次结算的中间结果：preview 只读它，create 据此落库 */
+    private record Quote(List<OrderItem> items, SeckillActivity seckill, UserCoupon coupon,
+                         int totalAmount, int memberDiscount, int couponDiscount, int discountAmount,
+                         int pointsUsed, int pointsDiscount, int freight, int payAmount) {
     }
 
     public FreightRuleVO freightRule() {

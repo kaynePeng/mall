@@ -3,6 +3,8 @@ package com.mall.service.order;
 import com.mall.common.PageResult;
 import com.mall.dto.order.FreightRuleVO;
 import com.mall.dto.order.OrderCreateReq;
+import com.mall.dto.order.OrderPreviewReq;
+import com.mall.dto.order.OrderPreviewVO;
 import com.mall.dto.order.OrderShipment;
 import com.mall.dto.order.OrderVO;
 
@@ -12,6 +14,9 @@ import com.mall.dto.order.OrderVO;
 public interface OrderService {
 
     OrderVO create(Long userId, OrderCreateReq req);
+
+    /** 结算预览：与 create 共用一套金额算法，不落库、不扣库存 */
+    OrderPreviewVO preview(Long userId, OrderPreviewReq req);
 
     PageResult<OrderVO> page(Long userId, String status, int page, int pageSize);
 

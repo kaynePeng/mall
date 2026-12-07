@@ -4,6 +4,8 @@ import com.mall.common.BusinessException;
 import com.mall.common.enums.OrderStatus;
 import com.mall.dto.order.OrderCreateReq;
 import com.mall.dto.order.OrderItemReq;
+import com.mall.dto.order.OrderPreviewReq;
+import com.mall.dto.order.OrderPreviewVO;
 import com.mall.dto.order.OrderVO;
 import com.mall.dto.user.MemberLevelVO;
 import com.mall.entity.user.Address;
@@ -253,6 +255,48 @@ class OrderServiceImplTest {
         assertThat(saved.getDiscountAmount()).isEqualTo(200);
         assertThat(saved.getFreightAmount()).isZero();
         assertThat(saved.getPayAmount()).isEqualTo(9800);
+    }
+
+    @Test
+    void previewReturnsSameAmountsAsCreateWithoutPersisting() {
+        Goods goods = new Goods();
+        goods.setId(4L);
+        goods.setName("冷萃咖啡液");
+        goods.setPrice(5000);
+        goods.setStatus(1);
+        when(goodsMapper.selectById(4L)).thenReturn(goods);
+
+        MemberLevelVO level = new MemberLevelVO();
+        level.setLevel(3);
+        level.setDiscountRate(98);
+        level.setFreeShipping(0);
+        when(memberLevelService.current(4L)).thenReturn(level);
+        when(pointsService.balance(4L)).thenReturn(1000);
+        ReflectionTestUtils.setField(service, "freightFee", 800);
+        ReflectionTestUtils.setField(service, "freeFreightThreshold", 9900);
+
+        OrderItemReq line = new OrderItemReq();
+        line.setGoodsId(4L);
+        line.setQuantity(1);
+        OrderPreviewReq req = new OrderPreviewReq();
+        req.setUsePoints(true);
+        req.setItems(List.of(line));
+
+        OrderPreviewVO vo = service.preview(4L, req);
+
+        // 50 元 98 折：4900；积分抵 1000 分；未达 99 元包邮门槛，运费 800
+        assertThat(vo.getTotalAmount()).isEqualTo(5000);
+        assertThat(vo.getMemberDiscount()).isEqualTo(100);
+        assertThat(vo.getPointsUsed()).isEqualTo(1000);
+        assertThat(vo.getPointsDiscount()).isEqualTo(1000);
+        assertThat(vo.getFreight()).isEqualTo(800);
+        assertThat(vo.getDiscountAmount()).isEqualTo(1100);
+        assertThat(vo.getPayAmount()).isEqualTo(4700);
+        // 预览只读：不落单、不扣积分、不扣库存
+        verify(orderMapper, never()).insert(any(Order.class));
+        verify(orderItemMapper, never()).insert(any(OrderItem.class));
+        verify(pointsService, never()).deduct(anyLong(), anyInt(), any(), any());
+        verifyNoInteractions(cartMapper);
     }
 
     @Test

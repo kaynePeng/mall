@@ -5,6 +5,8 @@ import com.mall.common.PageResult;
 import com.mall.common.Result;
 import com.mall.dto.order.FreightRuleVO;
 import com.mall.dto.order.OrderCreateReq;
+import com.mall.dto.order.OrderPreviewReq;
+import com.mall.dto.order.OrderPreviewVO;
 import com.mall.dto.order.OrderTraceListVO;
 import com.mall.dto.order.OrderVO;
 import com.mall.express.OrderTraceService;
@@ -35,6 +37,12 @@ public class OrderController {
     @PostMapping("/create")
     public Result<OrderVO> create(@RequestBody @Valid OrderCreateReq req) {
         return Result.ok(orderService.create(UserContext.requireUserId(), req));
+    }
+
+    @Operation(summary = "结算预览：与下单同一套金额算法，不落库")
+    @PostMapping("/preview")
+    public Result<OrderPreviewVO> preview(@RequestBody @Valid OrderPreviewReq req) {
+        return Result.ok(orderService.preview(UserContext.requireUserId(), req));
     }
 
     @Operation(summary = "运费规则")

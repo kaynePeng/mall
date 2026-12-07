@@ -1,10 +1,11 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { onLoad, onUnload } from '@dcloudio/uni-app'
 import PriceTag from '@/components/PriceTag.vue'
 import { useCartStore } from '@/stores/cart'
 import { useUserStore } from '@/stores/user'
-import { createOrder, getFreightRule } from '@/api/order'
+import { createOrder, getFreightRule, previewOrder } from '@/api/order'
+import type { OrderPreview } from '@/api/order'
 import { payOrder, queryPayResult } from '@/api/pay'
 import { getAddressList, getCouponList, getUserAssets } from '@/api/user'
 import { getGoodsDetail } from '@/api/goods'
@@ -59,7 +60,46 @@ const pointsDiscount = computed(() => (usePoints.value ? maxPointsDiscount.value
 const freight = computed(() =>
   totalAmount.value >= freightRule.value.freeThreshold ? 0 : freightRule.value.fee
 )
-const payAmount = computed(() => Math.max(0, afterCoupon.value - pointsDiscount.value) + freight.value)
+/** 会员折扣 / 免邮 / 应付以服务端预览为准，未拿到时退回本地估算只作占位 */
+const preview = ref<OrderPreview | null>(null)
+let previewTimer: ReturnType<typeof setTimeout> | null = null
+
+const memberDiscount = computed(() => preview.value?.memberDiscount ?? 0)
+const couponDiscount = computed(() => preview.value?.couponDiscount ?? discountAmount.value)
+const couponPointsDiscount = computed(() => preview.value?.pointsDiscount ?? pointsDiscount.value)
+const freightAmount = computed(() => preview.value?.freight ?? freight.value)
+const payAmount = computed(
+  () => preview.value?.payAmount ?? Math.max(0, afterCoupon.value - pointsDiscount.value) + freight.value
+)
+
+const previewPayload = computed(() => ({
+  items: items.value.map((i) => ({ goodsId: i.goodsId, skuId: i.skuId, quantity: i.quantity })),
+  couponId: selectedCouponId.value || undefined,
+  seckillId: seckillId.value || undefined,
+  usePoints: usePoints.value
+}))
+
+function schedulePreview() {
+  if (previewTimer) clearTimeout(previewTimer)
+  // 连点券 / 积分开关时只发最后一次，避免请求互相覆盖
+  previewTimer = setTimeout(loadPreview, 200)
+}
+
+async function loadPreview() {
+  if (!user.isLogin || !items.value.length) return
+  const payload = previewPayload.value
+  try {
+    const result = await previewOrder(payload)
+    // 期间用户可能又改了选项，丢弃过期响应
+    if (JSON.stringify(payload) === JSON.stringify(previewPayload.value)) {
+      preview.value = result
+    }
+  } catch {
+    preview.value = null
+  }
+}
+
+watch([items, selectedCouponId, usePoints], schedulePreview)
 
 function couponReason(coupon: Coupon) {
   return `满 ${fenToYuan(coupon.threshold)} 元可用`
@@ -141,6 +181,7 @@ onLoad(async (options) => {
 
 onUnload(() => {
   uni.$off('address:selected', onAddressSelected)
+  if (previewTimer) clearTimeout(previewTimer)
 })
 
 function onAddressSelected(selected: Address) {
@@ -294,17 +335,21 @@ async function submit() {
         <text>商品金额</text>
         <PriceTag :value="totalAmount" :size="26" :color="TEXT_PRIMARY" />
       </view>
-      <view v-if="discountAmount > 0" class="summary__row">
+      <view v-if="couponDiscount > 0" class="summary__row">
         <text>优惠券</text>
-        <text class="summary__discount">-¥{{ fenToYuan(discountAmount) }}</text>
+        <text class="summary__discount">-¥{{ fenToYuan(couponDiscount) }}</text>
       </view>
-      <view v-if="pointsDiscount > 0" class="summary__row">
+      <view v-if="memberDiscount > 0" class="summary__row">
+        <text>{{ assets.memberLevelName }}折扣</text>
+        <text class="summary__discount">-¥{{ fenToYuan(memberDiscount) }}</text>
+      </view>
+      <view v-if="couponPointsDiscount > 0" class="summary__row">
         <text>积分抵扣</text>
-        <text class="summary__discount">-¥{{ fenToYuan(pointsDiscount) }}</text>
+        <text class="summary__discount">-¥{{ fenToYuan(couponPointsDiscount) }}</text>
       </view>
       <view class="summary__row">
-        <text>运费{{ freight > 0 && freightRule.freeThreshold > 0 ? `（满 ${fenToYuan(freightRule.freeThreshold)} 元包邮）` : '' }}</text>
-        <text>{{ freight > 0 ? `¥${fenToYuan(freight)}` : '免运费' }}</text>
+        <text>运费{{ freightAmount > 0 && freightRule.freeThreshold > 0 ? `（满 ${fenToYuan(freightRule.freeThreshold)} 元包邮）` : '' }}</text>
+        <text>{{ freightAmount > 0 ? `¥${fenToYuan(freightAmount)}` : '免运费' }}</text>
       </view>
       <view class="summary__row summary__row--total">
         <text>应付金额</text>

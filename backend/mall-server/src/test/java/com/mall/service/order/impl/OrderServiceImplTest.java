@@ -11,6 +11,7 @@ import com.mall.dto.user.MemberLevelVO;
 import com.mall.entity.user.Address;
 import com.mall.entity.goods.Goods;
 import com.mall.entity.order.Order;
+import com.mall.entity.member.MemberPlan;
 import com.mall.entity.order.OrderItem;
 import com.mall.entity.order.OrderPromotion;
 import com.mall.entity.goods.Review;
@@ -27,6 +28,7 @@ import com.mall.mapper.goods.ReviewMapper;
 import com.mall.mapper.marketing.SeckillActivityMapper;
 import com.mall.mapper.user.UserCouponMapper;
 import com.mall.service.member.MemberLevelService;
+import com.mall.service.member.MemberSubscriptionService;
 import com.mall.service.points.PointsService;
 import com.baomidou.mybatisplus.core.MybatisConfiguration;
 import com.baomidou.mybatisplus.core.metadata.TableInfoHelper;
@@ -72,6 +74,7 @@ class OrderServiceImplTest {
     @Mock private OrderPromotionMapper promotionMapper;
     @Mock private PointsService pointsService;
     @Mock private MemberLevelService memberLevelService;
+    @Mock private MemberSubscriptionService memberSubscriptionService;
 
     private OrderServiceImpl service;
 
@@ -85,7 +88,7 @@ class OrderServiceImplTest {
         }
         service = new OrderServiceImpl(orderMapper, orderItemMapper, goodsMapper, goodsSkuMapper,
                 addressMapper, couponMapper, cartMapper, reviewMapper, seckillMapper, promotionMapper,
-                pointsService, memberLevelService);
+                pointsService, memberLevelService, memberSubscriptionService);
         ReflectionTestUtils.setField(service, "unpaidTimeoutMinutes", 30L);
         ReflectionTestUtils.setField(service, "pointsPerFen", 1);
         ReflectionTestUtils.setField(service, "maxPointsDiscountPercent", 50);
@@ -297,6 +300,62 @@ class OrderServiceImplTest {
         verify(orderItemMapper, never()).insert(any(OrderItem.class));
         verify(pointsService, never()).deduct(anyLong(), anyInt(), any(), any());
         verifyNoInteractions(cartMapper);
+    }
+
+    @Test
+    void paidMemberCardGrantsFreeShippingWithoutDiscount() {
+        Address address = new Address();
+        address.setId(3L);
+        address.setUserId(4L);
+        address.setName("测试");
+        address.setPhone("13800000000");
+        address.setProvince("湖南省");
+        address.setCity("永州市");
+        address.setDistrict("冷水滩区");
+        address.setDetail("某街道 1 号");
+        when(addressMapper.selectById(3L)).thenReturn(address);
+
+        Goods goods = new Goods();
+        goods.setId(4L);
+        goods.setName("冷萃咖啡液");
+        goods.setPrice(5000);
+        goods.setStatus(1);
+        when(goodsMapper.selectById(4L)).thenReturn(goods);
+
+        // 银卡不打折也不免邮，但付费会员卡免邮：双轨取或，折扣仍只认等级
+        MemberLevelVO level = new MemberLevelVO();
+        level.setLevel(2);
+        level.setDiscountRate(100);
+        level.setFreeShipping(0);
+        when(memberLevelService.current(4L)).thenReturn(level);
+        MemberPlan card = new MemberPlan();
+        card.setId(1L);
+        card.setName("月卡");
+        card.setFreeShipping(1);
+        when(memberSubscriptionService.activePlan(4L)).thenReturn(card);
+        when(reviewMapper.selectList(any())).thenReturn(List.of());
+        when(orderItemMapper.insert(any(OrderItem.class))).thenAnswer(invocation -> {
+            ((OrderItem) invocation.getArgument(0)).setId(503L);
+            return 1;
+        });
+        ReflectionTestUtils.setField(service, "freightFee", 800);
+        ReflectionTestUtils.setField(service, "freeFreightThreshold", 9900);
+
+        OrderItemReq line = new OrderItemReq();
+        line.setGoodsId(4L);
+        line.setQuantity(1);
+        OrderCreateReq req = new OrderCreateReq();
+        req.setAddressId(3L);
+        req.setItems(List.of(line));
+
+        ArgumentCaptor<Order> captor = ArgumentCaptor.forClass(Order.class);
+        service.create(4L, req);
+
+        verify(orderMapper).insert(captor.capture());
+        Order saved = captor.getValue();
+        assertThat(saved.getFreightAmount()).isZero();
+        assertThat(saved.getDiscountAmount()).isZero();
+        assertThat(saved.getPayAmount()).isEqualTo(5000);
     }
 
     @Test

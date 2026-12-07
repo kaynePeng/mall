@@ -202,6 +202,50 @@ export interface MemberLevelRule {
   benefitDesc?: string
 }
 
+/** 付费会员套餐：价格与权益后端配置，前端只展示 */
+export interface MemberPlan {
+  id: string
+  name: string
+  durationDays: number
+  /** 售价（分） */
+  price: number
+  /** 是否免运费：0 否 1 是 */
+  freeShipping: number
+  monthlyCouponCount: number
+  /** 每月券包单张面额（分） */
+  monthlyCouponAmount: number
+  /** 生日礼券面额（分） */
+  birthdayCouponAmount: number
+  description?: string
+  sort: number
+  status: number
+}
+
+/** 我的会员卡：active=0 时其余字段为空 */
+export interface MemberCard {
+  active: number
+  planId?: string
+  planName?: string
+  startTime?: string
+  endTime?: string
+  remainDays: number
+  birthday?: string
+}
+
+export interface MemberOrderResult {
+  orderNo: string
+  amount: number
+  status: 'unpaid' | 'paid' | 'closed'
+  pay?: {
+    timeStamp?: string
+    nonceStr?: string
+    package?: string
+    signType?: string
+    paySign?: string
+    mwebUrl?: string
+  }
+}
+
 export interface SeckillItem {
   id: string
   goodsId: string

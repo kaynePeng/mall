@@ -17,6 +17,7 @@ import com.mall.notify.SubscribeMessageService;
 import com.mall.service.refund.RefundSettlementService;
 import com.mall.wechat.WxPayClient;
 import com.mall.service.order.OrderService;
+import com.mall.service.member.MemberCardOrderService;
 import com.mall.service.pay.PayService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -40,6 +41,7 @@ public class PayServiceImpl implements PayService {
     private final WxPayClient wxPayClient;
     private final SubscribeMessageService subscribeMessageService;
     private final RefundSettlementService refundSettlementService;
+    private final MemberCardOrderService memberCardOrderService;
 
 
     public PayVO prepay(Long userId, PayReq req, String clientIp) {
@@ -86,6 +88,18 @@ public class PayServiceImpl implements PayService {
         String outTradeNo = String.valueOf(payload.get("out_trade_no"));
         if (!"SUCCESS".equals(tradeState)) {
             log.info("支付通知非成功态 outTradeNo={} state={}", outTradeNo, tradeState);
+            return;
+        }
+        // 会员卡订单号 VC 开头，商城订单是 M 开头，与商城订单共用同一个回调地址，按前缀分流
+        if (outTradeNo.startsWith("VC")) {
+            Map<?, ?> cardAmount = (Map<?, ?>) payload.get("amount");
+            Integer paid = cardAmount == null || cardAmount.get("total") == null ? null
+                    : Integer.valueOf(String.valueOf(cardAmount.get("total")));
+            String transactionId = payload.get("transaction_id") == null ? null
+                    : String.valueOf(payload.get("transaction_id"));
+            if (!memberCardOrderService.settlePaid(outTradeNo, transactionId, paid)) {
+                log.warn("会员卡支付通知找不到订单 outTradeNo={}", outTradeNo);
+            }
             return;
         }
         Order order = orderMapper.selectOne(new LambdaQueryWrapper<Order>()

@@ -35,6 +35,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
 
@@ -66,6 +67,17 @@ public class UserServiceImpl implements UserService {
         vo.setAvatar(user.getAvatar());
         vo.setPhone(user.getPhone());
         return vo;
+    }
+
+    @Transactional
+    public void updateBirthday(Long userId, LocalDate birthday) {
+        if (birthday == null || birthday.isAfter(LocalDate.now().minusYears(1))) {
+            throw new BusinessException(ErrorCode.BAD_REQUEST, "请填写真实的生日");
+        }
+        User patch = new User();
+        patch.setId(userId);
+        patch.setBirthday(birthday);
+        userMapper.updateById(patch);
     }
 
     public UserAssetsVO assets(Long userId) {

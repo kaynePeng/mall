@@ -99,6 +99,12 @@ export const adminMemberStatus = (id, status) => http.put(`/admin/members/${id}/
 export const adminMemberLevelList = () => http.get('/admin/member-levels')
 export const adminMemberLevelSave = (id, data) => http.put(`/admin/member-levels/${id}`, data)
 
+/* 付费会员 */
+export const adminMemberPlanList = () => http.get('/admin/member-plans')
+export const adminMemberPlanSave = (id, data) => http.put(`/admin/member-plans/${id}`, data)
+export const adminMemberSubscriptionList = (params) => http.get('/admin/member-subscriptions', { params })
+export const adminMemberSubscriptionRevenue = () => http.get('/admin/member-subscriptions/revenue')
+
 export const adminCouponList = () => http.get('/admin/coupons')
 export const adminCouponSave = (data) => http.post('/admin/coupons', data)
 export const adminCouponStatus = (id, status) => http.put(`/admin/coupons/${id}/status`, null, { params: { status } })

@@ -510,6 +510,99 @@ CREATE TABLE IF NOT EXISTS member_level_rules (
     UNIQUE KEY uk_level (level)
 ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COMMENT = '会员等级规则';
 
+-- 老库补列：生日（付费会员生日礼按它触发，为空则不发）
+SET @users_birthday_ddl = IF(
+    (SELECT COUNT(*) FROM information_schema.COLUMNS
+     WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'users' AND COLUMN_NAME = 'birthday') = 0,
+    'ALTER TABLE users ADD COLUMN birthday DATE DEFAULT NULL COMMENT ''生日，用于付费会员生日礼'' AFTER avatar',
+    'SELECT 1');
+PREPARE users_birthday_stmt FROM @users_birthday_ddl;
+EXECUTE users_birthday_stmt;
+DEALLOCATE PREPARE users_birthday_stmt;
+
+-- 付费会员套餐：价格与权益全部后台配置，前台下单只认这张表，改价不用发版
+CREATE TABLE IF NOT EXISTS member_plans (
+    id                    BIGINT       NOT NULL AUTO_INCREMENT COMMENT '主键',
+    name                  VARCHAR(32)  NOT NULL COMMENT '套餐名称，如月卡/季卡/年卡',
+    duration_days         INT          NOT NULL COMMENT '有效期天数，购买后按自然日累加',
+    price                 INT          NOT NULL COMMENT '售价（分）',
+    free_shipping         TINYINT      NOT NULL DEFAULT 0 COMMENT '是否免运费：0 否 1 是，与等级免邮取或',
+    monthly_coupon_count  INT          NOT NULL DEFAULT 0 COMMENT '每月券包张数，0 表示不发',
+    monthly_coupon_amount INT          NOT NULL DEFAULT 0 COMMENT '每月券包单张面额（分），0 门槛',
+    birthday_coupon_amount INT         NOT NULL DEFAULT 0 COMMENT '生日礼券面额（分），0 表示不送',
+    description           VARCHAR(200) DEFAULT NULL COMMENT '权益文案，仅用于展示',
+    sort                  INT          NOT NULL DEFAULT 0 COMMENT '排序号，越小越靠前',
+    status                TINYINT      NOT NULL DEFAULT 1 COMMENT '状态：1 上架 0 下架',
+    create_time           DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+    update_time           DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
+    created_by            VARCHAR(32)  DEFAULT NULL COMMENT '创建人',
+    updated_by            VARCHAR(32)  DEFAULT NULL COMMENT '修改人',
+    deleted               TINYINT      NOT NULL DEFAULT 0 COMMENT '逻辑删除：0 未删除 1 已删除',
+    PRIMARY KEY (id),
+    KEY idx_status (status)
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COMMENT = '付费会员套餐';
+
+-- 会员卡：一个用户一条，续费只把到期时间往后加，历史购买记录在 member_orders
+CREATE TABLE IF NOT EXISTS member_subscriptions (
+    id          BIGINT      NOT NULL AUTO_INCREMENT COMMENT '主键',
+    user_id     BIGINT      NOT NULL COMMENT '用户 id',
+    plan_id     BIGINT      NOT NULL COMMENT '当前套餐 id',
+    plan_name   VARCHAR(32) NOT NULL COMMENT '套餐名称快照',
+    start_time  DATETIME    NOT NULL COMMENT '生效时间',
+    end_time    DATETIME    NOT NULL COMMENT '到期时间',
+    status      VARCHAR(16) NOT NULL DEFAULT 'active' COMMENT '状态：active 生效 / expired 已过期',
+    create_time DATETIME    NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+    update_time DATETIME    NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
+    created_by  VARCHAR(32) DEFAULT NULL COMMENT '创建人',
+    updated_by  VARCHAR(32) DEFAULT NULL COMMENT '修改人',
+    deleted     TINYINT     NOT NULL DEFAULT 0 COMMENT '逻辑删除：0 未删除 1 已删除',
+    PRIMARY KEY (id),
+    UNIQUE KEY uk_user_id (user_id),
+    KEY idx_status (status),
+    KEY idx_end_time (end_time)
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COMMENT = '会员卡订阅';
+
+-- 会员卡购买订单：支付结果以微信回调为准，paid 之后才开通/续期
+CREATE TABLE IF NOT EXISTS member_orders (
+    id             BIGINT      NOT NULL AUTO_INCREMENT COMMENT '主键',
+    order_no       VARCHAR(40) NOT NULL COMMENT '会员订单号，M 开头，用于微信 out_trade_no',
+    user_id        BIGINT      NOT NULL COMMENT '用户 id',
+    plan_id        BIGINT      NOT NULL COMMENT '套餐 id',
+    plan_name      VARCHAR(32) NOT NULL COMMENT '套餐名称快照',
+    duration_days  INT         NOT NULL COMMENT '有效期天数快照，改套餐后老订单口径不变',
+    amount         INT         NOT NULL COMMENT '支付金额（分）',
+    status         VARCHAR(16) NOT NULL DEFAULT 'unpaid' COMMENT '状态：unpaid 待支付 / paid 已支付 / closed 已关闭',
+    pay_channel    VARCHAR(16) DEFAULT NULL COMMENT '支付渠道：mp-weixin / h5',
+    pay_time       DATETIME    DEFAULT NULL COMMENT '支付完成时间',
+    transaction_id VARCHAR(64) DEFAULT NULL COMMENT '微信支付交易号',
+    create_time    DATETIME    NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+    update_time    DATETIME    NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
+    created_by     VARCHAR(32) DEFAULT NULL COMMENT '创建人',
+    updated_by     VARCHAR(32) DEFAULT NULL COMMENT '修改人',
+    deleted        TINYINT     NOT NULL DEFAULT 0 COMMENT '逻辑删除：0 未删除 1 已删除',
+    PRIMARY KEY (id),
+    UNIQUE KEY uk_order_no (order_no),
+    KEY idx_user_id (user_id),
+    KEY idx_status (status)
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COMMENT = '会员卡购买订单';
+
+-- 会员权益发放记录：券包按「年-月」、生日礼按「年」去重，保证定时任务重跑不多发
+CREATE TABLE IF NOT EXISTS member_benefit_logs (
+    id          BIGINT      NOT NULL AUTO_INCREMENT COMMENT '主键',
+    user_id     BIGINT      NOT NULL COMMENT '用户 id',
+    type        VARCHAR(24) NOT NULL COMMENT '类型：monthly_coupon 每月券包 / birthday_coupon 生日礼',
+    period      VARCHAR(10) NOT NULL COMMENT '周期：券包 2026-12，生日礼 2026',
+    coupon_id   BIGINT      DEFAULT NULL COMMENT '发放的优惠券 id',
+    create_time DATETIME    NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+    update_time DATETIME    NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
+    created_by  VARCHAR(32) DEFAULT NULL COMMENT '创建人',
+    updated_by  VARCHAR(32) DEFAULT NULL COMMENT '修改人',
+    deleted     TINYINT     NOT NULL DEFAULT 0 COMMENT '逻辑删除：0 未删除 1 已删除',
+    PRIMARY KEY (id),
+    UNIQUE KEY uk_user_type_period (user_id, type, period),
+    KEY idx_type (type)
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COMMENT = '会员权益发放记录';
+
 -- 秒杀活动：一条活动绑定一个商品/规格，库存独立于 goods_skus，避免和普通库存互相吃
 CREATE TABLE IF NOT EXISTS seckill_activities (
     id             BIGINT      NOT NULL AUTO_INCREMENT COMMENT '主键',

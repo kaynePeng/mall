@@ -230,6 +230,13 @@ INSERT IGNORE INTO coupon_templates
 (90002, '满 99 减 10 元券', 1000, 9900, 500, 1, DATE_SUB(NOW(), INTERVAL 30 DAY), DATE_ADD(NOW(), INTERVAL 180 DAY), 1),
 (90003, '满 199 减 30 元券', 3000, 19900, 200, 1, DATE_SUB(NOW(), INTERVAL 30 DAY), DATE_ADD(NOW(), INTERVAL 180 DAY), 1);
 
+-- 付费会员套餐：月 9.9 / 季 25 / 年 88，权益为每月 2 张 5 元无门槛券 + 免邮 + 生日 10 元券
+INSERT IGNORE INTO member_plans
+(id, name, duration_days, price, free_shipping, monthly_coupon_count, monthly_coupon_amount, birthday_coupon_amount, description, sort, status) VALUES
+(1, '月卡', 30, 990, 1, 2, 500, 1000, '每月 2 张 5 元无门槛券 · 全场免运费 · 生日 10 元券', 10, 1),
+(2, '季卡', 90, 2500, 1, 2, 500, 1000, '每月 2 张 5 元无门槛券 · 全场免运费 · 生日 10 元券', 20, 1),
+(3, '年卡', 365, 8800, 1, 2, 500, 1000, '每月 2 张 5 元无门槛券 · 全场免运费 · 生日 10 元券', 30, 1);
+
 -- 管理后台菜单：改这里即改侧栏与路由，无需动前端 router
 INSERT IGNORE INTO sys_menus (id, parent_id, title, path, component, icon, sort, status) VALUES
 (1, 0, '商品管理', '/goods', 'goods/Goods', 'ShoppingBag', 10, 1),
@@ -249,6 +256,8 @@ INSERT IGNORE INTO sys_menus (id, parent_id, title, path, component, icon, perm,
 (14, 0, '经营看板', '/dashboard', 'dashboard/Dashboard', 'DataLine', 'mall:dashboard', 1, 5, 1),
 (11, 0, '会员管理', '/member', 'member/Member', 'UserFilled', 'mall:member', 1, 12, 1),
 (18, 0, '等级规则', '/member-level', 'member/MemberLevel', 'Medal', 'mall:member', 1, 13, 1),
+(19, 0, '付费会员', '/member-plan', 'member/MemberPlan', 'CreditCard', 'mall:member', 1, 14, 1),
+(20, 0, '会员订阅', '/member-subscription', 'member/MemberSubscription', 'List', 'mall:member', 1, 15, 1),
 (15, 0, '优惠券', '/coupon', 'marketing/Coupon', 'Discount', 'mall:coupon', 1, 25, 1),
 (17, 0, '秒杀管理', '/seckill', 'marketing/Seckill', 'AlarmClock', 'mall:seckill', 1, 26, 1),
 (16, 0, '评价管理', '/review', 'review/Review', 'ChatDotRound', 'mall:review', 1, 18, 1);

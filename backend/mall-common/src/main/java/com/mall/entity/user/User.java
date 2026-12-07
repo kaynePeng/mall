@@ -9,6 +9,7 @@ import com.baomidou.mybatisplus.annotation.TableName;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 
 /**
@@ -33,6 +34,8 @@ public class User {
     private String nickname;
     @Schema(description = "头像地址")
     private String avatar;
+    @Schema(description = "生日，用于付费会员生日礼")
+    private LocalDate birthday;
     @Schema(description = "状态：1 正常 0 停用")
     private Integer status;
     @TableField(fill = FieldFill.INSERT)

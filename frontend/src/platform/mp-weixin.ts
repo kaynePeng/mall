@@ -49,6 +49,18 @@ export const mpWeixinAdapter: PlatformAdapter = {
     })
   },
 
+  async payWithParams(params: PayParams): Promise<void> {
+    if (!params.timeStamp || !params.paySign) throw new Error('预支付参数缺失')
+    await uniPromisify(uni.requestPayment as unknown as (o: Record<string, unknown>) => void, {
+      provider: 'wxpay',
+      timeStamp: params.timeStamp,
+      nonceStr: params.nonceStr,
+      package: params.package,
+      signType: params.signType || 'RSA',
+      paySign: params.paySign
+    })
+  },
+
   async share(options: ShareOptions): Promise<void> {
     // 小程序端的分享必须由页面暴露 onShareAppMessage / onShareTimeline，
     // 这里只做兜底记录，真正的分享参数请在页面里直接返回。

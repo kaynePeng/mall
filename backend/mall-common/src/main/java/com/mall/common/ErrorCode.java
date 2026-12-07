@@ -23,6 +23,10 @@ public enum ErrorCode {
     SMS_SEND_FAILED(1007, "短信发送失败，请稍后重试"),
     MEMBER_LEVEL_NOT_FOUND(1008, "会员等级不存在"),
     MEMBER_LEVEL_ILLEGAL(1009, "等级门槛必须逐级递增"),
+    MEMBER_PLAN_NOT_FOUND(1010, "会员套餐不存在"),
+    MEMBER_PLAN_OFFLINE(1011, "会员套餐已下架"),
+    MEMBER_ORDER_NOT_FOUND(1012, "会员订单不存在"),
+    MEMBER_ORDER_STATUS_ILLEGAL(1013, "会员订单状态不允许该操作"),
 
     GOODS_NOT_FOUND(2001, "商品不存在或已下架"),
     GOODS_OFF_SHELF(2002, "商品已下架"),

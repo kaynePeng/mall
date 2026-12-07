@@ -5,6 +5,7 @@ import com.mall.common.PageResult;
 import com.mall.common.Result;
 import com.mall.dto.user.AddressReq;
 import com.mall.dto.user.AddressVO;
+import com.mall.dto.user.BirthdayReq;
 import com.mall.dto.marketing.CouponVO;
 import com.mall.dto.goods.GoodsVO;
 import com.mall.dto.user.UserVO;
@@ -50,6 +51,13 @@ public class UserController {
     @GetMapping("/profile")
     public Result<UserVO> profile() {
         return Result.ok(userService.profile(UserContext.requireUserId()));
+    }
+
+    @Operation(summary = "设置生日（付费会员生日礼用）")
+    @PostMapping("/birthday")
+    public Result<Void> updateBirthday(@RequestBody @Valid BirthdayReq req) {
+        userService.updateBirthday(UserContext.requireUserId(), req.getBirthday());
+        return Result.ok();
     }
 
     @Operation(summary = "用户资产：积分与可用券数")

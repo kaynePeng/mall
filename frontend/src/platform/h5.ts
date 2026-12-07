@@ -59,6 +59,11 @@ export const h5Adapter: PlatformAdapter = {
     window.location.href = params.mwebUrl
   },
 
+  async payWithParams(params: PayParams): Promise<void> {
+    if (!params.mwebUrl) throw new Error('未获取到 H5 支付链接（微信内 H5 支付需单独开通）')
+    window.location.href = params.mwebUrl
+  },
+
   async share(options: ShareOptions): Promise<void> {
     // H5 用 history 路由，地址里不带 #，页面路径直接拼在 origin 后面
     const path = options.path.startsWith('/') ? options.path : `/${options.path}`

@@ -32,6 +32,8 @@ export interface PlatformAdapter {
   name: 'h5' | 'mp-weixin' | 'mp-jd'
   login(): Promise<LoginResult>
   requestPayment(params: PayRequest): Promise<void>
+  /** 后端已经给出预支付参数时直接拉起支付（会员卡等非商城订单走这条） */
+  payWithParams(params: PayParams): Promise<void>
   share(options: ShareOptions): Promise<void>
   /** 用单号去第三方页面查物流；端上没有可用入口时降级为复制单号 */
   openExpress(company: string, trackingNo: string): Promise<void>

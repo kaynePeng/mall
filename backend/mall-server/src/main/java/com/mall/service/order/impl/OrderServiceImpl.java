@@ -27,6 +27,7 @@ import com.mall.entity.order.Order;
 import com.mall.entity.order.OrderItem;
 import com.mall.entity.order.OrderPromotion;
 import com.mall.entity.goods.Review;
+import com.mall.entity.member.MemberPlan;
 import com.mall.entity.marketing.SeckillActivity;
 import com.mall.entity.user.UserCoupon;
 import com.mall.mapper.user.AddressMapper;
@@ -42,6 +43,7 @@ import com.mall.mapper.user.UserCouponMapper;
 import com.mall.service.order.OrderService;
 import com.mall.service.points.PointsService;
 import com.mall.service.member.MemberLevelService;
+import com.mall.service.member.MemberSubscriptionService;
 import lombok.RequiredArgsConstructor;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -79,6 +81,7 @@ public class OrderServiceImpl implements OrderService {
     private final OrderPromotionMapper promotionMapper;
     private final PointsService pointsService;
     private final MemberLevelService memberLevelService;
+    private final MemberSubscriptionService memberSubscriptionService;
 
     @Value("${app.order.unpaid-timeout-minutes:30}")
     private long unpaidTimeoutMinutes;
@@ -291,7 +294,11 @@ public class OrderServiceImpl implements OrderService {
             pointsDiscount = Math.min(maxDiscount, pointsUsed * rate);
         }
         // 运费按商品金额（未扣优惠）判断是否包邮，会员等级免邮优先；券门槛也用商品金额，运费不参与抵扣
-        int freight = memberFreeShipping == 1 || totalAmount >= freeFreightThreshold ? 0 : Math.max(0, freightFee);
+        // 付费会员卡与等级是双轨：免邮取或，折扣仍只认等级，秒杀价也不再叠加
+        MemberPlan card = memberSubscriptionService.activePlan(userId);
+        int cardFreeShipping = card != null && Integer.valueOf(1).equals(card.getFreeShipping()) ? 1 : 0;
+        int freight = memberFreeShipping == 1 || cardFreeShipping == 1 || totalAmount >= freeFreightThreshold
+                ? 0 : Math.max(0, freightFee);
         int goodsPay = Math.max(0, afterCoupon - pointsDiscount);
         int payAmount = goodsPay + freight;
 

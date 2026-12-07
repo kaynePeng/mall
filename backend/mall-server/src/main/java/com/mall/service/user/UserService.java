@@ -9,6 +9,7 @@ import com.mall.dto.user.UserVO;
 import com.mall.dto.user.UserAssetsVO;
 import com.mall.dto.user.PointsLogVO;
 
+import java.time.LocalDate;
 import java.util.List;
 
 /**
@@ -17,6 +18,9 @@ import java.util.List;
 public interface UserService {
 
     UserVO profile(Long userId);
+
+    /** 设置生日：付费会员生日礼按它触发，只允许一岁以上的日期 */
+    void updateBirthday(Long userId, LocalDate birthday);
 
     UserAssetsVO assets(Long userId);
 

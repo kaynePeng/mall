@@ -42,6 +42,8 @@ app:
     api-v3-key: ${WX_PAY_API_V3_KEY:}
     platform-cert-path: ${WX_PAY_PLATFORM_CERT_PATH:}
     notify-url: ${WX_PAY_NOTIFY_URL:}
+    # 退款结果回调；留空时按 notify-url 把结尾 /notify 换成 /refund-notify
+    refund-notify-url: ${WX_PAY_REFUND_NOTIFY_URL:}
     h5-return-url: ${WX_PAY_H5_RETURN_URL:}
     enabled: ${WX_ENABLED:false}
 

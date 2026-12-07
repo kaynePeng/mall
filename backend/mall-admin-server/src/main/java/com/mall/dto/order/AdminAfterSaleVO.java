@@ -59,8 +59,12 @@ public class AdminAfterSaleVO {
     private LocalDateTime auditTime;
     @Schema(description = "确认收到退货时间")
     private LocalDateTime returnTime;
-    @Schema(description = "登记退款时间")
+    @Schema(description = "退款时间")
     private LocalDateTime refundTime;
+    @Schema(description = "商户退款单号")
+    private String refundNo;
+    @Schema(description = "微信退款单号")
+    private String refundId;
     @Schema(description = "申请时间")
     private LocalDateTime createTime;
 }

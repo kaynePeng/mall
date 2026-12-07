@@ -37,6 +37,15 @@ x-backend-env: &backend-env
   # true 桶匿名可读；改 false 后桶转私有，素材基址要改成 http://localhost:8080/api/file
   MINIO_PUBLIC_READ: ${MINIO_PUBLIC_READ:-true}
   WX_ENABLED: "false"
+  # 微信支付 / 退款：开了要配商户号、证书与 APIv3 密钥，两个服务共用同一套
+  WX_PAY_MCH_ID: ${WX_PAY_MCH_ID:-}
+  WX_PAY_MCH_SERIAL_NO: ${WX_PAY_MCH_SERIAL_NO:-}
+  WX_PAY_PRIVATE_KEY_PATH: ${WX_PAY_PRIVATE_KEY_PATH:-}
+  WX_PAY_API_V3_KEY: ${WX_PAY_API_V3_KEY:-}
+  WX_PAY_PLATFORM_CERT_PATH: ${WX_PAY_PLATFORM_CERT_PATH:-}
+  WX_PAY_NOTIFY_URL: ${WX_PAY_NOTIFY_URL:-}
+  WX_PAY_REFUND_NOTIFY_URL: ${WX_PAY_REFUND_NOTIFY_URL:-}
+  WX_PAY_H5_RETURN_URL: ${WX_PAY_H5_RETURN_URL:-}
   # 物流轨迹：默认关；开了要同时填 EBusinessID 与接口密钥，否则只展示单号
   EXPRESS_ENABLED: ${EXPRESS_ENABLED:-false}
   EXPRESS_EBUSINESS_ID: ${EXPRESS_EBUSINESS_ID:-}

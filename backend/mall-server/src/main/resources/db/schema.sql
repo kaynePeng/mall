@@ -297,7 +297,9 @@ CREATE TABLE IF NOT EXISTS after_sales (
     description     VARCHAR(500) DEFAULT NULL COMMENT '补充描述',
     images          VARCHAR(1000) DEFAULT NULL COMMENT '凭证图 URL，逗号分隔',
     amount          INT          NOT NULL COMMENT '申请退款金额（分）',
-    status          VARCHAR(16)  NOT NULL COMMENT '状态：pending 待审核 / approved 已通过 / rejected 已拒绝 / returned 已收到退货 / refunded 已退款 / exchanged 已换货发出',
+    status          VARCHAR(16)  NOT NULL COMMENT '状态：pending 待审核 / approved 已通过 / rejected 已拒绝 / returned 已收到退货 / refunding 退款处理中 / refunded 已退款 / exchanged 已换货发出',
+    refund_no       VARCHAR(64)  DEFAULT NULL COMMENT '商户退款单号（原路退回时生成）',
+    refund_id       VARCHAR(64)  DEFAULT NULL COMMENT '微信退款单号',
     exchange_company VARCHAR(32) DEFAULT NULL COMMENT '换货物流公司',
     exchange_tracking_no VARCHAR(64) DEFAULT NULL COMMENT '换货物流单号',
     exchange_ship_time DATETIME DEFAULT NULL COMMENT '换货发出时间',
@@ -344,6 +346,25 @@ SET @as_exchange_ship_time_ddl = IF(
 PREPARE as_exchange_ship_time_stmt FROM @as_exchange_ship_time_ddl;
 EXECUTE as_exchange_ship_time_stmt;
 DEALLOCATE PREPARE as_exchange_ship_time_stmt;
+
+-- 老库补列：微信退款单号（后台原路退回时写入）
+SET @as_refund_no_ddl = IF(
+    (SELECT COUNT(*) FROM information_schema.COLUMNS
+     WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'after_sales' AND COLUMN_NAME = 'refund_no') = 0,
+    'ALTER TABLE after_sales ADD COLUMN refund_no VARCHAR(64) DEFAULT NULL COMMENT ''商户退款单号'' AFTER status',
+    'SELECT 1');
+PREPARE as_refund_no_stmt FROM @as_refund_no_ddl;
+EXECUTE as_refund_no_stmt;
+DEALLOCATE PREPARE as_refund_no_stmt;
+
+SET @as_refund_id_ddl = IF(
+    (SELECT COUNT(*) FROM information_schema.COLUMNS
+     WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'after_sales' AND COLUMN_NAME = 'refund_id') = 0,
+    'ALTER TABLE after_sales ADD COLUMN refund_id VARCHAR(64) DEFAULT NULL COMMENT ''微信退款单号'' AFTER refund_no',
+    'SELECT 1');
+PREPARE as_refund_id_stmt FROM @as_refund_id_ddl;
+EXECUTE as_refund_id_stmt;
+DEALLOCATE PREPARE as_refund_id_stmt;
 
 -- 商品收藏
 CREATE TABLE IF NOT EXISTS favorites (

@@ -8,6 +8,7 @@ import com.mall.entity.user.User;
 import com.mall.mapper.order.OrderMapper;
 import com.mall.mapper.user.UserMapper;
 import com.mall.notify.SubscribeMessageService;
+import com.mall.service.refund.RefundSettlementService;
 import com.mall.service.order.OrderService;
 import com.mall.wechat.WxPayClient;
 import org.junit.jupiter.api.BeforeEach;
@@ -38,12 +39,13 @@ class PayServiceImplTest {
     @Mock private OrderService orderService;
     @Mock private WxPayClient wxPayClient;
     @Mock private SubscribeMessageService subscribeMessageService;
+    @Mock private RefundSettlementService refundSettlementService;
 
     private PayServiceImpl service;
 
     @BeforeEach
     void setUp() {
-        service = new PayServiceImpl(orderMapper, userMapper, orderService, wxPayClient, subscribeMessageService);
+        service = new PayServiceImpl(orderMapper, userMapper, orderService, wxPayClient, subscribeMessageService, refundSettlementService);
     }
 
     @Test

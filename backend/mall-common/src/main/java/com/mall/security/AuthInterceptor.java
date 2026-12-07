@@ -39,7 +39,8 @@ public class AuthInterceptor implements AsyncHandlerInterceptor {
 
         // 免鉴权接口：登录、支付回调（微信服务器调用，靠验签而非 token 保证真实性）
         String uri = request.getRequestURI();
-        if (uri.startsWith("/api/auth/") || uri.startsWith("/api/pay/notify")) {
+        if (uri.startsWith("/api/auth/") || uri.startsWith("/api/pay/notify")
+                || uri.startsWith("/api/pay/refund-notify")) {
             return true;
         }
         // /api/admin/** 走管理端独立鉴权，这里必须放行，否则 C 端 token 校验会先把它挡掉

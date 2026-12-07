@@ -36,6 +36,8 @@ interface AfterSaleRow {
   auditTime?: string
   returnTime?: string
   refundTime?: string
+  refundNo?: string
+  refundId?: string
   exchangeCompany?: string
   exchangeTrackingNo?: string
   exchangeShipTime?: string
@@ -47,6 +49,7 @@ const statusMap: Record<string, { label: string; type: 'warning' | 'primary' | '
   approved: { label: '待退货', type: 'primary' },
   rejected: { label: '已拒绝', type: 'info' },
   returned: { label: '待处理', type: 'success' },
+  refunding: { label: '退款中', type: 'warning' },
   refunded: { label: '已退款', type: 'info' },
   exchanged: { label: '已换货发出', type: 'success' }
 }
@@ -91,7 +94,36 @@ const statusLabel = (row: AfterSaleRow) => {
   const item = statusOf(row.status)
   if (row.status === 'returned') return row.type === 'exchange' ? '待换货发出' : '待退款'
   if (row.status === 'approved') return row.type === 'exchange' ? '待买家寄回' : '待退货'
+  if (row.status === 'refunding') return '退款中'
   return item.label
+}
+
+/** 退款方式：wx 原路退回微信 / offline 线下已退只登记 */
+const refundVisible = ref(false)
+const refunding = ref(false)
+const refundForm = ref({ id: '', mode: 'wx' as 'wx' | 'offline', remark: '' })
+
+function openRefund(row: AfterSaleRow) {
+  refundForm.value = { id: row.id, mode: 'wx', remark: '' }
+  refundVisible.value = true
+}
+
+async function submitRefund() {
+  refunding.value = true
+  try {
+    await adminAfterSaleAction(refundForm.value.id, 'refund', {
+      remark: refundForm.value.remark || undefined,
+      offline: refundForm.value.mode === 'offline'
+    })
+    ElMessage.success(refundForm.value.mode === 'offline' ? '已登记退款' : '已提交微信退款')
+    refundVisible.value = false
+    load()
+    if (detailVisible.value && current.value) current.value = await adminAfterSaleDetail(current.value.id)
+  } catch (err) {
+    ElMessage.error(err instanceof Error ? err.message : '退款失败')
+  } finally {
+    refunding.value = false
+  }
 }
 
 function openShip(row: AfterSaleRow) {
@@ -178,8 +210,8 @@ async function openDetail(row: AfterSaleRow) {
   }
 }
 
-async function runAction(row: AfterSaleRow, action: 'approve' | 'reject' | 'receive' | 'refund') {
-  const labels = { approve: '审核通过', reject: '审核拒绝', receive: '确认收到退货', refund: '登记已退款' }
+async function runAction(row: AfterSaleRow, action: 'approve' | 'reject' | 'receive') {
+  const labels = { approve: '审核通过', reject: '审核拒绝', receive: '确认收到退货' }
   let remark: string | undefined
   try {
     if (action === 'reject') {
@@ -189,10 +221,7 @@ async function runAction(row: AfterSaleRow, action: 'approve' | 'reject' | 'rece
       })
       remark = result.value
     } else {
-      const tip = action === 'refund'
-        ? '请确认已在微信商户平台完成退款，本操作只登记结果。'
-        : `确定${labels[action]}吗？`
-      await ElMessageBox.confirm(tip, labels[action], { type: 'warning' })
+      await ElMessageBox.confirm(`确定${labels[action]}吗？`, labels[action], { type: 'warning' })
     }
   } catch {
     return
@@ -249,7 +278,8 @@ onMounted(load)
         <TableAction v-if="row.status === 'returned' && row.type === 'exchange'" name="换货发货" :icon="Van"
                      type="success" @click="openShip(row)" />
         <TableAction v-if="(row.status === 'approved' && row.type === 'refund_only') || (row.status === 'returned' && row.type === 'return_refund')"
-                     name="登记退款" :icon="Money" type="success" @click="runAction(row, 'refund')" />
+                     name="退款" :icon="Money" type="success" @click="openRefund(row)" />
+        <TableAction v-if="row.status === 'refunding'" name="退款中" :icon="Money" type="warning" @click="openDetail(row)" />
       </template>
     </DataTable>
 
@@ -270,6 +300,30 @@ onMounted(load)
       <template #footer>
         <el-button @click="shipVisible = false">取消</el-button>
         <el-button type="primary" :loading="shipping" @click="submitShip">确认发货</el-button>
+      </template>
+    </BaseDialog>
+
+    <BaseDialog v-model="refundVisible" title="退款" width="520px">
+      <el-form label-width="90px">
+        <el-form-item label="退款方式">
+          <el-radio-group v-model="refundForm.mode">
+            <el-radio value="wx">微信原路退回</el-radio>
+            <el-radio value="offline">线下已退，仅登记</el-radio>
+          </el-radio-group>
+        </el-form-item>
+        <el-form-item label="备注">
+          <el-input v-model="refundForm.remark" type="textarea" :rows="2" maxlength="255" show-word-limit
+                    :placeholder="refundForm.mode === 'wx' ? '会写入售后单，可作为退款说明' : '请填写线下退款凭证信息'" />
+        </el-form-item>
+        <div class="muted refund-tip">
+          {{ refundForm.mode === 'wx'
+            ? '调用微信退款接口，受理成功后自动结算；未配置微信支付时会直接报错，不会假装成功。'
+            : '确认已在微信商户平台或线下把钱退给买家，本操作只登记结果。' }}
+        </div>
+      </el-form>
+      <template #footer>
+        <el-button @click="refundVisible = false">取消</el-button>
+        <el-button type="primary" :loading="refunding" @click="submitRefund">确认退款</el-button>
       </template>
     </BaseDialog>
 
@@ -312,6 +366,8 @@ onMounted(load)
               <span v-else class="muted">无</span>
             </el-descriptions-item>
             <el-descriptions-item v-if="current.auditRemark" label="审核备注" :span="2">{{ current.auditRemark }}</el-descriptions-item>
+            <el-descriptions-item v-if="current.refundNo" label="商户退款单号">{{ current.refundNo }}</el-descriptions-item>
+            <el-descriptions-item v-if="current.refundId" label="微信退款单号">{{ current.refundId }}</el-descriptions-item>
             <el-descriptions-item v-if="current.exchangeTrackingNo" label="换货物流" :span="2">
               {{ current.exchangeCompany }}　{{ current.exchangeTrackingNo }}　{{ current.exchangeShipTime }}
             </el-descriptions-item>
@@ -335,6 +391,10 @@ onMounted(load)
 .muted {
   font-size: 12px;
   color: var(--ui-text-3);
+}
+.refund-tip {
+  line-height: 1.6;
+  padding-left: 90px;
 }
 .proofs {
   display: flex;

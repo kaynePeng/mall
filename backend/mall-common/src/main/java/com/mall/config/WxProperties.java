@@ -31,6 +31,8 @@ public class WxProperties {
     private String platformCertPath;
     /** 支付回调地址 */
     private String notifyUrl;
+    /** 退款结果回调地址；留空时按支付回调地址把 /notify 换成 /refund-notify */
+    private String refundNotifyUrl;
     /** H5 支付完成回跳地址 */
     private String h5ReturnUrl;
     /** 是否启用真实微信能力 */
@@ -47,6 +49,19 @@ public class WxProperties {
     public boolean payConfigured() {
         return enabled && notBlank(mchId) && notBlank(mchSerialNo) && notBlank(privateKeyPath)
                 && notBlank(apiV3Key);
+    }
+
+    /** 退款回调地址：显式配置优先，否则由支付回调地址推导；两者都没有就返回 null（不传 notify_url） */
+    public String refundNotifyUrl() {
+        if (notBlank(refundNotifyUrl)) {
+            return refundNotifyUrl;
+        }
+        if (!notBlank(notifyUrl)) {
+            return null;
+        }
+        // 支付回调约定为 .../api/pay/notify，退款回调放在同层 /api/pay/refund-notify
+        int index = notifyUrl.lastIndexOf("/notify");
+        return index > 0 ? notifyUrl.substring(0, index) + "/refund-notify" : null;
     }
 
     private boolean notBlank(String s) {

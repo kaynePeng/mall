@@ -41,6 +41,8 @@ public enum ErrorCode {
     PAY_CREATE_FAILED(4002, "支付下单失败"),
     PAY_ALREADY_PAID(4003, "订单已支付"),
     PAY_SIGN_ERROR(4004, "支付回调验签失败"),
+    REFUND_FAILED(4005, "微信退款申请失败"),
+    REFUND_AMOUNT_ILLEGAL(4006, "退款金额超过可退余额"),
 
     AFTER_SALE_NOT_FOUND(5001, "售后单不存在"),
     AFTER_SALE_STATUS_ILLEGAL(5002, "售后单状态不允许该操作"),

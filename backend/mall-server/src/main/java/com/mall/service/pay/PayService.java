@@ -11,4 +11,7 @@ public interface PayService {
     PayVO prepay(Long userId, PayReq req, String clientIp);
 
     void handleNotify(String body, String signature, String timestamp, String nonce, String serial);
+
+    /** 微信退款结果回调：验签解密后按 out_refund_no 结算，SUCCESS 才置已退款 */
+    void handleRefundNotify(String body, String signature, String timestamp, String nonce, String serial);
 }

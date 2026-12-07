@@ -14,6 +14,7 @@ const statusText: Record<string, string> = {
   approved: '待寄回',
   rejected: '已拒绝',
   returned: '商家已收货',
+  refunding: '退款处理中',
   refunded: '已退款',
   exchanged: '已换货发出'
 }

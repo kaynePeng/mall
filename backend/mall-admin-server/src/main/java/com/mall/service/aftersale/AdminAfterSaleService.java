@@ -15,7 +15,10 @@ public interface AdminAfterSaleService {
 
     void receive(Long id, String remark);
 
-    void refund(Long id, String remark);
+    /**
+     * 退款：offline=false 走微信原路退回（未配置直接报错，不伪造成功），true 表示线下已退只登记结果。
+     */
+    void refund(Long id, String remark, boolean offline);
 
     /** 换货发出：收到原商品后按同规格补发，扣同 SKU 库存并记新物流 */
     void exchangeShip(Long id, String company, String trackingNo, String remark);

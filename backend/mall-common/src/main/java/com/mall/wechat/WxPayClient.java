@@ -31,6 +31,7 @@ import java.security.cert.X509Certificate;
 import java.security.spec.PKCS8EncodedKeySpec;
 import java.time.Duration;
 import java.util.Base64;
+import java.util.LinkedHashMap;
 import java.util.Map;
 
 /**
@@ -109,6 +110,47 @@ public class WxPayClient {
     }
 
     /**
+     * 申请退款（原路退回）。金额单位分，outRefundNo 由我们生成、必须全局唯一，
+     * 同一笔重复提交时微信按 out_refund_no 幂等返回原结果。
+     */
+    public RefundResult refund(String outTradeNo, String outRefundNo, String reason,
+                               int refundFen, int totalFen) {
+        requireConfigured();
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("out_trade_no", outTradeNo);
+        body.put("out_refund_no", outRefundNo);
+        if (reason != null && !reason.isBlank()) {
+            body.put("reason", reason.length() > 80 ? reason.substring(0, 80) : reason);
+        }
+        String notifyUrl = props.refundNotifyUrl();
+        if (notifyUrl != null) {
+            body.put("notify_url", notifyUrl);
+        }
+        body.put("amount", Map.of("refund", refundFen, "total", totalFen, "currency", "CNY"));
+        Map<?, ?> resp = call("POST", "/v3/refund/domestic/refunds", body, ErrorCode.REFUND_FAILED);
+        return new RefundResult(text(resp.get("refund_id")), text(resp.get("status")));
+    }
+
+    /** 查询退款单状态：退款回调没到或不确定时用它兜底 */
+    public RefundResult queryRefund(String outRefundNo) {
+        requireConfigured();
+        Map<?, ?> resp = call("GET", "/v3/refund/domestic/refunds/" + outRefundNo, null, ErrorCode.REFUND_FAILED);
+        return new RefundResult(text(resp.get("refund_id")), text(resp.get("status")));
+    }
+
+    /** 退款结果：status 取 SUCCESS / PROCESSING / ABNORMAL / CLOSED */
+    public record RefundResult(String refundId, String status) {
+
+        public boolean success() {
+            return "SUCCESS".equals(status);
+        }
+
+        public boolean processing() {
+            return "PROCESSING".equals(status);
+        }
+    }
+
+    /**
      * 回调报文验签 + 解密，返回 resource 解密后的明文 JSON。
      * 验签用平台证书，缺证书视为不可信，直接拒绝（不能跳过验签就改订单状态）。
      */
@@ -142,43 +184,74 @@ public class WxPayClient {
     /* ---------------- 内部实现 ---------------- */
 
     private Map<?, ?> post(String path, Map<String, Object> body) {
-        String json;
-        try {
-            json = objectMapper.writeValueAsString(body);
-        } catch (IOException e) {
-            throw new BusinessException(ErrorCode.PAY_CREATE_FAILED, "请求体序列化失败");
+        return call("POST", path, body, ErrorCode.PAY_CREATE_FAILED);
+    }
+
+    /**
+     * 统一发请求：API v3 的 Authorization 签名与出错处理都在这里。
+     * 非 2xx 时把微信返回的 code / message 带进异常，方便后台看清是参数问题还是资质问题。
+     */
+    private Map<?, ?> call(String method, String path, Map<String, Object> body, ErrorCode errorCode) {
+        String json = "";
+        if (body != null) {
+            try {
+                json = objectMapper.writeValueAsString(body);
+            } catch (IOException e) {
+                throw new BusinessException(errorCode, "请求体序列化失败");
+            }
         }
         String nonce = randomNonce();
         String timestamp = String.valueOf(System.currentTimeMillis() / 1000);
-        String signature = rsaSign("POST\n" + path + "\n" + timestamp + "\n" + nonce + "\n" + json + "\n");
+        String signature = rsaSign(method + "\n" + path + "\n" + timestamp + "\n" + nonce + "\n" + json + "\n");
         String auth = "WECHATPAY2-SHA256-RSA2048 mchid=\"" + props.getMchId() + "\","
                 + "nonce_str=\"" + nonce + "\","
                 + "signature=\"" + signature + "\","
                 + "timestamp=\"" + timestamp + "\","
                 + "serial_no=\"" + props.getMchSerialNo() + "\"";
 
-        HttpRequest request = HttpRequest.newBuilder()
+        HttpRequest.Builder builder = HttpRequest.newBuilder()
                 .uri(URI.create(HOST + path))
                 .header("Content-Type", "application/json")
                 .header("Accept", "application/json")
                 .header("Authorization", auth)
-                .timeout(Duration.ofSeconds(15))
-                .POST(HttpRequest.BodyPublishers.ofString(json, StandardCharsets.UTF_8))
-                .build();
+                .timeout(Duration.ofSeconds(15));
+        builder = "GET".equals(method)
+                ? builder.GET()
+                : builder.POST(HttpRequest.BodyPublishers.ofString(json, StandardCharsets.UTF_8));
         try {
-            HttpResponse<String> response = httpClient.send(request, HttpResponse.BodyHandlers.ofString());
+            HttpResponse<String> response = httpClient.send(builder.build(), HttpResponse.BodyHandlers.ofString());
             if (response.statusCode() / 100 != 2) {
-                log.error("微信支付下单失败 status={} body={}", response.statusCode(), response.body());
-                throw new BusinessException(ErrorCode.PAY_CREATE_FAILED,
-                        "微信下单失败（" + response.statusCode() + "）");
+                log.error("微信支付接口失败 method={} path={} status={} body={}", method, path,
+                        response.statusCode(), response.body());
+                throw new BusinessException(errorCode, wechatMessage(response.statusCode(), response.body()));
             }
             return objectMapper.readValue(response.body(), Map.class);
         } catch (BusinessException e) {
             throw e;
         } catch (Exception e) {
-            log.error("调用微信支付接口异常", e);
-            throw new BusinessException(ErrorCode.PAY_CREATE_FAILED, "调用微信支付接口异常");
+            log.error("调用微信支付接口异常 path={}", path, e);
+            throw new BusinessException(errorCode, "调用微信支付接口异常");
         }
+    }
+
+    /** 把微信错误报文转成一句人话：{"code":"PARAM_ERROR","message":"..."} */
+    private String wechatMessage(int status, String body) {
+        try {
+            Map<?, ?> error = objectMapper.readValue(body, Map.class);
+            String code = text(error.get("code"));
+            String message = text(error.get("message"));
+            if (code != null || message != null) {
+                return "微信返回 " + status + "：" + (message == null ? code : message)
+                        + (code == null ? "" : "（" + code + "）");
+            }
+        } catch (IOException ignored) {
+            // 报文不是 JSON，退回通用文案
+        }
+        return "微信接口返回 " + status;
+    }
+
+    private static String text(Object value) {
+        return value == null ? null : String.valueOf(value);
     }
 
     private String rsaSign(String message) {

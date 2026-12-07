@@ -37,8 +37,12 @@ public class AfterSale {
     private String images;
     @Schema(description = "申请退款金额（分）")
     private Integer amount;
-    @Schema(description = "状态：pending 待审核 / approved 已通过 / rejected 已拒绝 / returned 已收到退货 / refunded 已退款 / exchanged 已换货发出")
+    @Schema(description = "状态：pending 待审核 / approved 已通过 / rejected 已拒绝 / returned 已收到退货 / refunding 退款处理中 / refunded 已退款 / exchanged 已换货发出")
     private String status;
+    @Schema(description = "商户退款单号（原路退回时生成）")
+    private String refundNo;
+    @Schema(description = "微信退款单号")
+    private String refundId;
     @Schema(description = "换货物流公司")
     private String exchangeCompany;
     @Schema(description = "换货物流单号")

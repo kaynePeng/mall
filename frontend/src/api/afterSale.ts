@@ -18,7 +18,7 @@ export interface AfterSale {
   /** 凭证图 URL，逗号分隔 */
   images?: string
   amount: number
-  status: 'pending' | 'approved' | 'rejected' | 'returned' | 'refunded' | 'exchanged'
+  status: 'pending' | 'approved' | 'rejected' | 'returned' | 'refunding' | 'refunded' | 'exchanged'
   auditRemark?: string
   auditTime?: string
   returnTime?: string

@@ -57,6 +57,24 @@ public class PayController {
         }
     }
 
+    /**
+     * 微信退款结果回调：同样返回微信约定报文，且必须验签；/api/pay/refund-notify 在白名单内。
+     */
+    @PostMapping("/refund-notify")
+    public Map<String, String> refundNotify(@RequestBody String body,
+                                            @RequestHeader(value = "Wechatpay-Signature", required = false) String signature,
+                                            @RequestHeader(value = "Wechatpay-Timestamp", required = false) String timestamp,
+                                            @RequestHeader(value = "Wechatpay-Nonce", required = false) String nonce,
+                                            @RequestHeader(value = "Wechatpay-Serial", required = false) String serial) {
+        try {
+            payService.handleRefundNotify(body, signature, timestamp, nonce, serial);
+            return Map.of("code", "SUCCESS", "message", "成功");
+        } catch (BusinessException e) {
+            log.error("退款回调处理失败：{}", e.getMessage());
+            return Map.of("code", "FAIL", "message", e.getMessage());
+        }
+    }
+
     private String clientIp(HttpServletRequest request) {
         String forwarded = request.getHeader("X-Forwarded-For");
         if (forwarded != null && !forwarded.isBlank()) {

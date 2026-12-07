@@ -14,6 +14,7 @@ import com.mall.entity.user.User;
 import com.mall.mapper.order.OrderMapper;
 import com.mall.mapper.user.UserMapper;
 import com.mall.notify.SubscribeMessageService;
+import com.mall.service.refund.RefundSettlementService;
 import com.mall.wechat.WxPayClient;
 import com.mall.service.order.OrderService;
 import com.mall.service.pay.PayService;
@@ -38,6 +39,7 @@ public class PayServiceImpl implements PayService {
     private final OrderService orderService;
     private final WxPayClient wxPayClient;
     private final SubscribeMessageService subscribeMessageService;
+    private final RefundSettlementService refundSettlementService;
 
 
     public PayVO prepay(Long userId, PayReq req, String clientIp) {
@@ -106,5 +108,29 @@ public class PayServiceImpl implements PayService {
                 ? null : String.valueOf(payload.get("transaction_id")));
         // 订阅消息异步发，失败不影响回调返回
         subscribeMessageService.orderPaid(order);
+    }
+
+    /**
+     * 微信退款回调：验签 → 解密 → 按 out_refund_no 找售后单。
+     * 只有 SUCCESS 才落成已退款；ABNORMAL / CLOSED 把售后单退回可重试状态。
+     */
+    @Transactional
+    public void handleRefundNotify(String body, String signature, String timestamp, String nonce, String serial) {
+        Map<?, ?> payload = wxPayClient.parseNotify(body, signature, timestamp, nonce, serial);
+        String outRefundNo = String.valueOf(payload.get("out_refund_no"));
+        String refundStatus = String.valueOf(payload.get("refund_status"));
+        String refundId = payload.get("refund_id") == null ? null : String.valueOf(payload.get("refund_id"));
+        if ("SUCCESS".equals(refundStatus)) {
+            boolean found = refundSettlementService.completeByRefundNo(outRefundNo, refundId);
+            if (!found) {
+                log.warn("退款通知找不到售后单 refundNo={}", outRefundNo);
+            }
+            return;
+        }
+        if ("ABNORMAL".equals(refundStatus) || "CLOSED".equals(refundStatus)) {
+            refundSettlementService.failByRefundNo(outRefundNo, "微信退款未成功：" + refundStatus);
+            return;
+        }
+        log.info("退款通知状态暂不处理 refundNo={} status={}", outRefundNo, refundStatus);
     }
 }

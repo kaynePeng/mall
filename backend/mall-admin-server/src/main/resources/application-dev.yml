@@ -24,6 +24,21 @@ app:
     # 与 mall-server 必须同密钥，否则两端 token 互不认账；生产由 APP_JWT_SECRET 提供
     secret: ${APP_JWT_SECRET:mall-backend-secret-key-please-change-in-production-2026}
     expire-minutes: ${APP_JWT_EXPIRE_MINUTES:120}
+  # 微信支付：后台「原路退回」要自己签名调退款接口，凭证必须与 mall-server 完全一致
+  wechat:
+    app-id: ${WX_MP_APP_ID:}
+    app-secret: ${WX_MP_APP_SECRET:}
+    h5-app-id: ${WX_H5_APP_ID:}
+    h5-app-secret: ${WX_H5_APP_SECRET:}
+    mch-id: ${WX_PAY_MCH_ID:}
+    mch-serial-no: ${WX_PAY_MCH_SERIAL_NO:}
+    private-key-path: ${WX_PAY_PRIVATE_KEY_PATH:}
+    api-v3-key: ${WX_PAY_API_V3_KEY:}
+    platform-cert-path: ${WX_PAY_PLATFORM_CERT_PATH:}
+    notify-url: ${WX_PAY_NOTIFY_URL:}
+    refund-notify-url: ${WX_PAY_REFUND_NOTIFY_URL:}
+    h5-return-url: ${WX_PAY_H5_RETURN_URL:}
+    enabled: ${WX_ENABLED:false}
   admin:
     # 后台 token 有效期（分钟）
     expire-minutes: ${ADMIN_JWT_EXPIRE_MINUTES:480}

@@ -6,7 +6,6 @@ import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.mall.common.BusinessException;
 import com.mall.common.ErrorCode;
 import com.mall.common.enums.AfterSaleStatus;
-import com.mall.common.enums.CouponStatus;
 import com.mall.common.enums.OrderStatus;
 import com.mall.common.PageResult;
 import com.mall.dto.order.AdminAfterSaleVO;
@@ -15,22 +14,16 @@ import com.mall.entity.goods.Goods;
 import com.mall.entity.goods.GoodsSku;
 import com.mall.entity.order.Order;
 import com.mall.entity.order.OrderItem;
-import com.mall.entity.order.OrderPromotion;
-import com.mall.entity.user.UserCoupon;
-import com.mall.mapper.marketing.SeckillActivityMapper;
 import com.mall.mapper.order.AfterSaleMapper;
 import com.mall.mapper.goods.GoodsMapper;
 import com.mall.mapper.goods.GoodsSkuMapper;
 import com.mall.mapper.order.OrderItemMapper;
 import com.mall.mapper.order.OrderMapper;
-import com.mall.mapper.order.OrderPromotionMapper;
-import com.mall.mapper.user.UserCouponMapper;
-import com.mall.notify.SubscribeMessageService;
 import com.mall.service.aftersale.AdminAfterSaleService;
-import com.mall.service.member.MemberLevelService;
-import com.mall.service.points.PointsService;
+import com.mall.service.refund.RefundSettlementService;
 import com.mall.support.ExcelColumn;
 import com.mall.support.ExcelExporter;
+import com.mall.wechat.WxPayClient;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -52,12 +45,8 @@ public class AdminAfterSaleServiceImpl implements AdminAfterSaleService {
     private final OrderItemMapper orderItemMapper;
     private final GoodsSkuMapper goodsSkuMapper;
     private final GoodsMapper goodsMapper;
-    private final UserCouponMapper userCouponMapper;
-    private final OrderPromotionMapper orderPromotionMapper;
-    private final SeckillActivityMapper seckillActivityMapper;
-    private final PointsService pointsService;
-    private final MemberLevelService memberLevelService;
-    private final SubscribeMessageService subscribeMessageService;
+    private final RefundSettlementService refundSettlementService;
+    private final WxPayClient wxPayClient;
 
 
     public PageResult<AdminAfterSaleVO> page(int page, int size, String status, String keyword) {
@@ -247,9 +236,12 @@ public class AdminAfterSaleServiceImpl implements AdminAfterSaleService {
         afterSaleMapper.updateById(afterSale);
     }
 
-    /** 登记退款结果：真实退款由商户平台手工操作，本系统不伪造支付渠道成功 */
+    /**
+     * 退款：默认走微信原路退回，微信受理成功即结算；受理中置 refunding 等回调。
+     * offline=true 表示线下已把钱退给买家，只登记结果（未配置微信支付时运营仍能走这条路）。
+     */
     @Transactional
-    public void refund(Long id, String remark) {
+    public void refund(Long id, String remark, boolean offline) {
         AfterSale afterSale = afterSaleMapper.selectById(id);
         if (afterSale == null) {
             throw new BusinessException(ErrorCode.AFTER_SALE_NOT_FOUND);
@@ -257,103 +249,46 @@ public class AdminAfterSaleServiceImpl implements AdminAfterSaleService {
         boolean refundOnlyReady = "refund_only".equals(afterSale.getType()) && AfterSaleStatus.APPROVED.getCode().equals(afterSale.getStatus());
         boolean returnReady = "return_refund".equals(afterSale.getType()) && AfterSaleStatus.RETURNED.getCode().equals(afterSale.getStatus());
         if (!refundOnlyReady && !returnReady) {
-            throw new BusinessException(ErrorCode.AFTER_SALE_STATUS_ILLEGAL, "当前状态不能登记退款");
+            throw new BusinessException(ErrorCode.AFTER_SALE_STATUS_ILLEGAL, "当前状态不能退款");
         }
-        afterSale.setStatus(AfterSaleStatus.REFUNDED.getCode());
-        afterSale.setRefundTime(LocalDateTime.now());
-        if (remark != null && !remark.isBlank()) {
-            afterSale.setAuditRemark(remark.trim());
-        }
-        afterSaleMapper.updateById(afterSale);
-
-        // 按本次退款金额累计，累计到应付即整单退完；只有整单退完才终止订单
         Order order = orderMapper.selectById(afterSale.getOrderId());
         if (order == null) {
+            throw new BusinessException(ErrorCode.ORDER_NOT_FOUND);
+        }
+        int amount = refundSettlementService.refundableAmount(afterSale, order);
+        if (amount <= 0) {
+            throw new BusinessException(ErrorCode.REFUND_AMOUNT_ILLEGAL, "该订单已无剩余可退金额");
+        }
+        if (offline) {
+            refundSettlementService.complete(id, remark == null ? "线下退款登记" : remark.trim());
             return;
         }
-        int payAmount = order.getPayAmount() == null ? 0 : order.getPayAmount();
-        // 行退款只覆盖商品实付，运费不在行里；商品全部退完时运费一并退回，累计退到应付即整单退完
-        int freight = order.getFreightAmount() == null ? 0 : order.getFreightAmount();
-        int goodsPay = Math.max(0, payAmount - freight);
-        int refunded = order.getRefundedAmount() == null ? 0 : order.getRefundedAmount();
-        int amount = Math.max(0, Math.min(afterSale.getAmount() == null ? 0 : afterSale.getAmount(), payAmount - refunded));
-        // 行退款只覆盖商品实付，运费不在行里；商品全部退完（整单申请或行累计退满）时运费一并退回
-        int goodsRefunded = Math.min(goodsPay, refunded + amount);
-        boolean fullRefund = goodsRefunded >= goodsPay;
-        order.setRefundedAmount(fullRefund ? payAmount : Math.min(payAmount, refunded + amount));
-        if (fullRefund && !OrderStatus.CLOSED.getCode().equals(order.getStatus())) {
-            order.setStatus(OrderStatus.CLOSED.getCode());
-            order.setCloseTime(LocalDateTime.now());
-        }
-        orderMapper.updateById(order);
-
-        if (afterSale.getOrderItemId() != null) {
-            OrderItem item = orderItemMapper.selectById(afterSale.getOrderItemId());
-            if (item != null) {
-                item.setRefundedAmount((item.getRefundedAmount() == null ? 0 : item.getRefundedAmount()) + amount);
-                orderItemMapper.updateById(item);
-            }
-        }
-        restoreBenefits(order, afterSale, amount, fullRefund);
-        // 通知用退款前的订单号与本次退款金额，发送失败不影响退款登记结果
-        subscribeMessageService.orderRefunded(afterSale, order);
-    }
-
-    /**
-     * 退款后归还/扣回权益：券只在整单退完时放回（本身过期则置为已过期）、下单抵扣的积分按退款占比退回、
-     * 支付时赠送的积分与成长值按退款占比扣回（等级不即时下调、由每月结算重算），秒杀库存按退货数量回补。
-     */
-    private void restoreBenefits(Order order, AfterSale afterSale, int amount, boolean fullRefund) {
-        int payAmount = order.getPayAmount() == null ? 0 : order.getPayAmount();
-        if (fullRefund) {
-            UserCoupon coupon = userCouponMapper.selectOne(new LambdaQueryWrapper<UserCoupon>()
-                    .eq(UserCoupon::getOrderId, order.getId())
-                    .eq(UserCoupon::getStatus, CouponStatus.USED.getCode())
-                    .last("limit 1"));
-            if (coupon != null) {
-                boolean expired = coupon.getEndTime() != null && coupon.getEndTime().isBefore(LocalDateTime.now());
-                coupon.setStatus(expired ? CouponStatus.EXPIRED.getCode() : CouponStatus.VALID.getCode());
-                coupon.setOrderId(null);
-                userCouponMapper.updateById(coupon);
-            }
+        if (order.getTransactionId() == null && order.getPayChannel() == null) {
+            throw new BusinessException(ErrorCode.REFUND_FAILED, "该订单没有微信支付流水，请走「线下登记」");
         }
 
-        // 赠送积分/成长值与 order_promotions 无关，没参与活动的单也要扣回
-        int earned = pointsService.earned(order.getUserId(), order.getId());
-        pointsService.revoke(order.getUserId(), prorate(earned, amount, payAmount, fullRefund),
-                order.getId(), "订单退款扣回赠送积分");
-        memberLevelService.revokeGrowth(order.getUserId(),
-                prorate(memberLevelService.growthForPayment(payAmount), amount, payAmount, fullRefund));
+        // 同一售后单只用一个退款单号，重试时微信按 out_refund_no 幂等
+        String refundNo = afterSale.getRefundNo() != null && !afterSale.getRefundNo().isBlank()
+                ? afterSale.getRefundNo() : "RF" + afterSale.getAfterSaleNo();
+        WxPayClient.RefundResult result = wxPayClient.refund(order.getOrderNo(), refundNo,
+                "售后 " + afterSale.getAfterSaleNo(), amount, order.getPayAmount());
 
-        OrderPromotion promotion = orderPromotionMapper.selectOne(new LambdaQueryWrapper<OrderPromotion>()
-                .eq(OrderPromotion::getOrderId, order.getId()).last("limit 1"));
-        if (promotion == null) {
+        afterSale.setRefundNo(refundNo);
+        if (result.refundId() != null) {
+            afterSale.setRefundId(result.refundId());
+        }
+        if (result.success()) {
+            afterSaleMapper.updateById(afterSale);
+            refundSettlementService.complete(id, remark);
             return;
         }
-        if (promotion.getPointsUsed() != null && promotion.getPointsUsed() > 0) {
-            pointsService.refund(order.getUserId(),
-                    prorate(promotion.getPointsUsed(), amount, payAmount, fullRefund),
-                    order.getId(), "订单退款退回抵扣积分");
+        if (result.processing()) {
+            afterSale.setStatus(AfterSaleStatus.REFUNDING.getCode());
+            afterSale.setAuditRemark(remark == null ? "微信退款处理中" : remark.trim());
+            afterSaleMapper.updateById(afterSale);
+            return;
         }
-        if (promotion.getSeckillId() != null) {
-            int qty = refundItems(afterSale).stream()
-                    .mapToInt(item -> item.getQuantity() == null ? 0 : item.getQuantity())
-                    .sum();
-            if (qty > 0) {
-                seckillActivityMapper.restoreStock(promotion.getSeckillId(), qty);
-            }
-        }
-    }
-
-    /** 按退款金额占订单实付的比例折算；整单退直接用全额，避免四舍五入留尾差 */
-    private static int prorate(int base, int amount, int payAmount, boolean fullRefund) {
-        if (base <= 0 || amount <= 0) {
-            return 0;
-        }
-        if (fullRefund || payAmount <= 0) {
-            return base;
-        }
-        return (int) Math.min(base, Math.round((double) base * amount / payAmount));
+        throw new BusinessException(ErrorCode.REFUND_FAILED, "微信退款状态异常：" + result.status());
     }
 
     /** 本次售后涉及的订单行：按行售后只取该行，整单售后取全部行 */
@@ -414,6 +349,8 @@ public class AdminAfterSaleServiceImpl implements AdminAfterSaleService {
         vo.setAuditTime(afterSale.getAuditTime());
         vo.setReturnTime(afterSale.getReturnTime());
         vo.setRefundTime(afterSale.getRefundTime());
+        vo.setRefundNo(afterSale.getRefundNo());
+        vo.setRefundId(afterSale.getRefundId());
         vo.setCreateTime(afterSale.getCreateTime());
         return vo;
     }

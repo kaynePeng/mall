@@ -6,6 +6,7 @@ import com.mall.config.SmsProperties;
 import com.mall.service.auth.SmsCodeStore;
 import com.mall.service.auth.SmsService;
 import com.mall.sms.AliyunSmsClient;
+import com.mall.sms.TencentSmsClient;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
@@ -33,6 +34,8 @@ class SmsServiceImplTest {
     private SmsCodeStore codeStore;
     @Mock
     private AliyunSmsClient aliyunSmsClient;
+    @Mock
+    private TencentSmsClient tencentSmsClient;
 
     @Test
     void withoutChannelAndFixedCodeSendFails() {
@@ -49,7 +52,7 @@ class SmsServiceImplTest {
     @Test
     void enabledButMissingCredentialsStillFails() {
         SmsProperties props = props(true, "");
-        props.setAccessKeyId("ak");
+        props.getAliyun().setAccessKeyId("ak");
         // 少了 secret / 签名 / 模板，仍视为未配置
         SmsServiceImpl service = service(props);
 
@@ -102,6 +105,32 @@ class SmsServiceImplTest {
     }
 
     @Test
+    void tencentProviderSendsThroughTencentOnly() {
+        SmsProperties props = tencentProps();
+        SmsServiceImpl service = service(props);
+        when(codeStore.expireSeconds()).thenReturn(300);
+
+        service.send(PHONE);
+
+        verify(tencentSmsClient).sendCode(eq(PHONE), anyString());
+        verify(aliyunSmsClient, never()).sendCode(anyString(), anyString());
+    }
+
+    @Test
+    void tencentProviderWithoutItsOwnCredentialsFails() {
+        // 阿里云配了也没用，provider 选了腾讯就只认腾讯这组
+        SmsProperties props = aliyunProps();
+        props.setProvider("tencent");
+        SmsServiceImpl service = service(props);
+
+        assertThatThrownBy(() -> service.send(PHONE))
+                .isInstanceOf(BusinessException.class)
+                .extracting(e -> ((BusinessException) e).getCode())
+                .isEqualTo(ErrorCode.SMS_NOT_CONFIGURED.getCode());
+        verify(tencentSmsClient, never()).sendCode(anyString(), anyString());
+    }
+
+    @Test
     void wrongFormatCodeIsRejected() {
         SmsServiceImpl service = service(props(false, "123456"));
 
@@ -112,7 +141,7 @@ class SmsServiceImplTest {
     }
 
     private SmsServiceImpl service(SmsProperties props) {
-        return new SmsServiceImpl(codeStore, props, aliyunSmsClient);
+        return new SmsServiceImpl(codeStore, props, aliyunSmsClient, tencentSmsClient);
     }
 
     private static SmsProperties props(boolean enabled, String devFixedCode) {
@@ -124,10 +153,21 @@ class SmsServiceImplTest {
 
     private static SmsProperties aliyunProps() {
         SmsProperties props = props(true, "");
-        props.setAccessKeyId("ak");
-        props.setAccessKeySecret("sk");
-        props.setSignName("康康集市");
-        props.setTemplateCode("SMS_000000");
+        props.getAliyun().setAccessKeyId("ak");
+        props.getAliyun().setAccessKeySecret("sk");
+        props.getAliyun().setSignName("康康集市");
+        props.getAliyun().setTemplateCode("SMS_000000");
+        return props;
+    }
+
+    private static SmsProperties tencentProps() {
+        SmsProperties props = props(true, "");
+        props.setProvider("tencent");
+        props.getTencent().setSecretId("sid");
+        props.getTencent().setSecretKey("skey");
+        props.getTencent().setSdkAppId("1400000000");
+        props.getTencent().setSignName("康康集市");
+        props.getTencent().setTemplateId("1234567");
         return props;
     }
 }

@@ -76,11 +76,11 @@ class AliyunSmsClientTest {
     private AliyunSmsClient client() {
         SmsProperties props = new SmsProperties();
         props.setEnabled(true);
-        props.setAccessKeyId("ak");
-        props.setAccessKeySecret("sk");
-        props.setSignName("康康集市");
-        props.setTemplateCode("SMS_000000");
-        props.setEndpoint("http://127.0.0.1:" + server.getAddress().getPort());
+        props.getAliyun().setAccessKeyId("ak");
+        props.getAliyun().setAccessKeySecret("sk");
+        props.getAliyun().setSignName("康康集市");
+        props.getAliyun().setTemplateCode("SMS_000000");
+        props.getAliyun().setEndpoint("http://127.0.0.1:" + server.getAddress().getPort());
         return new AliyunSmsClient(props, new ObjectMapper());
     }
 }

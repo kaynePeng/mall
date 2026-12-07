@@ -32,7 +32,7 @@ import java.util.UUID;
  */
 @Component
 @RequiredArgsConstructor
-public class AliyunSmsClient {
+public class AliyunSmsClient implements SmsSender {
 
     private static final Logger log = LoggerFactory.getLogger(AliyunSmsClient.class);
     private static final String API_VERSION = "2017-05-25";
@@ -44,18 +44,19 @@ public class AliyunSmsClient {
             .build();
 
     /** 发送验证码短信；失败抛 SMS_SEND_FAILED 并带上阿里云返回的原因 */
+    @Override
     public void sendCode(String phone, String code) {
         Map<String, String> params = new TreeMap<>();
-        params.put("AccessKeyId", props.getAccessKeyId());
+        params.put("AccessKeyId", props.getAliyun().getAccessKeyId());
         params.put("Action", "SendSms");
         params.put("Format", "JSON");
         params.put("PhoneNumbers", phone);
-        params.put("RegionId", props.getRegionId());
-        params.put("SignName", props.getSignName());
+        params.put("RegionId", props.getAliyun().getRegionId());
+        params.put("SignName", props.getAliyun().getSignName());
         params.put("SignatureMethod", "HMAC-SHA1");
         params.put("SignatureNonce", UUID.randomUUID().toString());
         params.put("SignatureVersion", "1.0");
-        params.put("TemplateCode", props.getTemplateCode());
+        params.put("TemplateCode", props.getAliyun().getTemplateCode());
         params.put("TemplateParam", "{\"code\":\"" + code + "\"}");
         params.put("Timestamp", ZonedDateTime.now(ZoneOffset.UTC)
                 .format(DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm:ss'Z'")));
@@ -68,7 +69,7 @@ public class AliyunSmsClient {
         String signature = sign("GET&%2F&" + percentEncode(canonical));
 
         HttpRequest request = HttpRequest.newBuilder()
-                .uri(URI.create(props.getEndpoint() + "/?Signature=" + percentEncode(signature) + "&" + canonical))
+                .uri(URI.create(props.getAliyun().getEndpoint() + "/?Signature=" + percentEncode(signature) + "&" + canonical))
                 .timeout(Duration.ofSeconds(10))
                 .GET()
                 .build();
@@ -120,7 +121,7 @@ public class AliyunSmsClient {
     private String sign(String stringToSign) {
         try {
             Mac mac = Mac.getInstance("HmacSHA1");
-            mac.init(new SecretKeySpec((props.getAccessKeySecret() + "&").getBytes(StandardCharsets.UTF_8), "HmacSHA1"));
+            mac.init(new SecretKeySpec((props.getAliyun().getAccessKeySecret() + "&").getBytes(StandardCharsets.UTF_8), "HmacSHA1"));
             return Base64.getEncoder().encodeToString(mac.doFinal(stringToSign.getBytes(StandardCharsets.UTF_8)));
         } catch (Exception e) {
             log.error("短信签名计算失败", e);

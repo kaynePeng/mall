@@ -18,6 +18,7 @@ import com.mall.mapper.order.OrderMapper;
 import com.mall.mapper.user.UserMapper;
 import com.mall.service.dashboard.AdminDashboardService;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -38,6 +39,12 @@ public class AdminDashboardServiceImpl implements AdminDashboardService {
     private final GoodsMapper goodsMapper;
 
 
+    /**
+     * 十几次独立查询拼成一张看板：今日成交、待发货、待售后、退款、趋势、最近订单。
+     * 不开事务时每条语句各自一个快照，会出现「今日 12 单、待发货 8 单、最近订单里却是第 9 单」这种自相矛盾；
+     * 开一个只读事务，全部落在同一 RR 快照里，顺带把 10 次连接借还压成 1 次。
+     */
+    @Transactional(readOnly = true)
     public AdminDashboardVO overview() {
         LocalDateTime todayStart = LocalDate.now().atStartOfDay();
         List<Order> todayPaid = orderMapper.selectList(new LambdaQueryWrapper<Order>()

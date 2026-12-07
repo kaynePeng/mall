@@ -41,6 +41,8 @@ public class AfterSale {
     private String status;
     @Schema(description = "商户退款单号（原路退回时生成）")
     private String refundNo;
+    @Schema(description = "实退金额（分），运营扣磨损时小于申请金额；为空表示按应退全额")
+    private Integer actualAmount;
     @Schema(description = "微信退款单号")
     private String refundId;
     @Schema(description = "换货物流公司")

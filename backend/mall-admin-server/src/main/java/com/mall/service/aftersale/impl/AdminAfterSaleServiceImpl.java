@@ -241,9 +241,10 @@ public class AdminAfterSaleServiceImpl implements AdminAfterSaleService {
      * 退款：默认走微信原路退回，微信受理成功即结算；受理中置 refunding 等回调。
      * offline=true 表示线下已把钱退给买家，只登记结果（未配置微信支付时运营仍能走这条路）。
      * 调微信之前先用条件 UPDATE 把状态抢成 refunding：并发双击只有一个请求能到微信，另一个直接报错。
+     * actualAmount 可改小（扣磨损、不退运费），差额记成运营减免，此时 remark 必填以便审计。
      */
     @Transactional
-    public void refund(Long id, String remark, boolean offline) {
+    public void refund(Long id, String remark, boolean offline, Integer actualAmount) {
         AfterSale afterSale = afterSaleMapper.selectById(id);
         if (afterSale == null) {
             throw new BusinessException(ErrorCode.AFTER_SALE_NOT_FOUND);
@@ -257,12 +258,27 @@ public class AdminAfterSaleServiceImpl implements AdminAfterSaleService {
         if (order == null) {
             throw new BusinessException(ErrorCode.ORDER_NOT_FOUND);
         }
-        int amount = refundSettlementService.refundableAmount(afterSale, order);
-        if (amount <= 0) {
+        int payable = refundSettlementService.refundableAmount(afterSale, order);
+        if (payable <= 0) {
             throw new BusinessException(ErrorCode.REFUND_AMOUNT_ILLEGAL, "该订单已无剩余可退金额");
         }
+        int actual = actualAmount == null ? payable : actualAmount;
+        if (actual <= 0 || actual > payable) {
+            throw new BusinessException(ErrorCode.REFUND_AMOUNT_ILLEGAL,
+                    "实退金额需在 1 分到 " + payable + " 分之间（本次应退 " + yuan(payable) + " 元）");
+        }
+        boolean reduced = actual < payable;
+        if (reduced && (remark == null || remark.isBlank())) {
+            throw new BusinessException(ErrorCode.REFUND_AMOUNT_ILLEGAL, "改小退款金额必须填写原因");
+        }
+        String note = remark == null || remark.isBlank() ? (offline ? "线下退款登记" : "微信原路退回") : remark.trim();
+
         if (offline) {
-            refundSettlementService.complete(id, remark == null ? "线下退款登记" : remark.trim());
+            // 改小时先把实退金额落库，结算按它入账；已结算的单写不进去
+            if (reduced && afterSaleMapper.saveActualAmount(id, actual) == 0) {
+                throw new BusinessException(ErrorCode.AFTER_SALE_STATUS_ILLEGAL, "售后单状态已变化，请刷新后重试");
+            }
+            refundSettlementService.complete(id, note);
             return;
         }
         if (order.getTransactionId() == null && order.getPayChannel() == null) {
@@ -276,16 +292,16 @@ public class AdminAfterSaleServiceImpl implements AdminAfterSaleService {
         // 同一售后单只用一个退款单号，重试时微信按 out_refund_no 幂等
         String refundNo = afterSale.getRefundNo() != null && !afterSale.getRefundNo().isBlank()
                 ? afterSale.getRefundNo() : "RF" + afterSale.getAfterSaleNo();
-        String note = remark == null || remark.isBlank() ? "微信原路退回" : remark.trim();
-        if (afterSaleMapper.markRefunding(id, refundNo, note) == 0) {
+        if (afterSaleMapper.markRefunding(id, refundNo, note, actual) == 0) {
             throw new BusinessException(ErrorCode.AFTER_SALE_STATUS_ILLEGAL, "售后单状态已变化，请刷新后重试");
         }
         afterSale.setRefundNo(refundNo);
+        afterSale.setActualAmount(actual);
         afterSale.setStatus(AfterSaleStatus.REFUNDING.getCode());
         afterSale.setAuditRemark(note);
 
         WxPayClient.RefundResult result = wxPayClient.refund(order.getOrderNo(), refundNo,
-                "售后 " + afterSale.getAfterSaleNo(), amount,
+                "售后 " + afterSale.getAfterSaleNo(), actual,
                 order.getPayAmount() == null ? 0 : order.getPayAmount());
         if (result.refundId() != null) {
             afterSaleMapper.saveRefundId(id, result.refundId());
@@ -360,6 +376,10 @@ public class AdminAfterSaleServiceImpl implements AdminAfterSaleService {
         vo.setOrderStatus(order == null ? null : order.getStatus());
         vo.setOrderPayAmount(order == null ? null : order.getPayAmount());
         vo.setOrderRefundedAmount(order == null ? null : order.getRefundedAmount());
+        vo.setOrderWaivedAmount(order == null ? null : order.getWaivedAmount());
+        if (order != null && !"exchange".equals(afterSale.getType())) {
+            vo.setRefundableAmount(refundSettlementService.refundableAmount(afterSale, order));
+        }
         if (afterSale.getOrderItemId() != null) {
             OrderItem item = orderItemMapper.selectById(afterSale.getOrderItemId());
             vo.setOrderItemId(String.valueOf(afterSale.getOrderItemId()));
@@ -374,6 +394,7 @@ public class AdminAfterSaleServiceImpl implements AdminAfterSaleService {
         vo.setDescription(afterSale.getDescription());
         vo.setImages(afterSale.getImages());
         vo.setAmount(afterSale.getAmount());
+        vo.setActualAmount(afterSale.getActualAmount());
         vo.setStatus(afterSale.getStatus());
         vo.setExchangeCompany(afterSale.getExchangeCompany());
         vo.setExchangeTrackingNo(afterSale.getExchangeTrackingNo());

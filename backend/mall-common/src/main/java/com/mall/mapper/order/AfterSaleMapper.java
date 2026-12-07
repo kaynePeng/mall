@@ -22,7 +22,11 @@ public interface AfterSaleMapper extends BaseMapper<AfterSale> {
                @Param("remark") String remark, @Param("refundTime") LocalDateTime refundTime);
 
     /** 发起微信退款前抢占：approved / returned → refunding，返回 0 表示不能再提交 */
-    int markRefunding(@Param("id") Long id, @Param("refundNo") String refundNo, @Param("remark") String remark);
+    int markRefunding(@Param("id") Long id, @Param("refundNo") String refundNo, @Param("remark") String remark,
+                      @Param("actualAmount") Integer actualAmount);
+
+    /** 线下登记时记实退金额：只有还没结算的单才写得进去 */
+    int saveActualAmount(@Param("id") Long id, @Param("actualAmount") int actualAmount);
 
     /** 微信退款失败回退：只有 refunding 才回退，返回 0 表示已不是退款中，忽略 */
     int revertRefunding(@Param("id") Long id, @Param("status") String status, @Param("remark") String remark);

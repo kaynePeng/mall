@@ -31,6 +31,9 @@ interface AfterSaleRow {
   /** 凭证图，逗号分隔 */
   images?: string
   amount: number
+  actualAmount?: number
+  refundableAmount?: number
+  orderWaivedAmount?: number
   status: string
   auditRemark?: string
   auditTime?: string
@@ -98,22 +101,38 @@ const statusLabel = (row: AfterSaleRow) => {
   return item.label
 }
 
-/** 退款方式：wx 原路退回微信 / offline 线下已退只登记 */
+/** 退款方式：wx 原路退回微信 / offline 线下已退只登记；金额可改小，差额记为运营减免 */
 const refundVisible = ref(false)
 const refunding = ref(false)
-const refundForm = ref({ id: '', mode: 'wx' as 'wx' | 'offline', remark: '' })
+const refundForm = ref({ id: '', mode: 'wx' as 'wx' | 'offline', remark: '', payable: 0, amountYuan: '' })
 
 function openRefund(row: AfterSaleRow) {
-  refundForm.value = { id: row.id, mode: 'wx', remark: '' }
+  const payable = row.refundableAmount ?? row.amount ?? 0
+  refundForm.value = { id: row.id, mode: 'wx', remark: '', payable, amountYuan: (payable / 100).toFixed(2) }
   refundVisible.value = true
 }
 
+/** 输入框里的元换算成分；非法输入按 0 处理，交给下面的校验拦 */
+const refundFen = () => Math.round(Number(refundForm.value.amountYuan) * 100) || 0
+const waivedFen = () => Math.max(0, refundForm.value.payable - refundFen())
+
 async function submitRefund() {
+  const fen = refundFen()
+  if (fen <= 0 || fen > refundForm.value.payable) {
+    ElMessage.warning(`实退金额需在 0.01 到 ${yuan(refundForm.value.payable)} 之间`)
+    return
+  }
+  if (fen < refundForm.value.payable && !refundForm.value.remark.trim()) {
+    ElMessage.warning('改小退款金额必须填写原因，会写进审核备注')
+    return
+  }
   refunding.value = true
   try {
     await adminAfterSaleAction(refundForm.value.id, 'refund', {
-      remark: refundForm.value.remark || undefined,
-      offline: refundForm.value.mode === 'offline'
+      remark: refundForm.value.remark.trim() || undefined,
+      offline: refundForm.value.mode === 'offline',
+      // 全额时传空，让服务端按它自己的口径算，避免前端算出的应退和规则漂移
+      amount: fen < refundForm.value.payable ? fen : undefined
     })
     ElMessage.success(refundForm.value.mode === 'offline' ? '已登记退款' : '已提交微信退款')
     refundVisible.value = false
@@ -336,9 +355,22 @@ onMounted(load)
             <el-radio value="offline">线下已退，仅登记</el-radio>
           </el-radio-group>
         </el-form-item>
+        <el-form-item label="应退金额">
+          <span class="refund-amount">{{ yuan(refundForm.payable) }}</span>
+        </el-form-item>
+        <el-form-item label="实退金额">
+          <el-input v-model="refundForm.amountYuan" style="width: 160px">
+            <template #append>元</template>
+          </el-input>
+          <span v-if="waivedFen() > 0" class="muted refund-waived">
+            比应退少 {{ yuan(waivedFen()) }}，记为运营减免
+          </span>
+        </el-form-item>
         <el-form-item label="备注">
           <el-input v-model="refundForm.remark" type="textarea" :rows="2" maxlength="255" show-word-limit
-                    :placeholder="refundForm.mode === 'wx' ? '会写入售后单，可作为退款说明' : '请填写线下退款凭证信息'" />
+                    :placeholder="waivedFen() > 0
+                      ? '改小金额必须填原因，例如：外包装破损扣磨损 10 元'
+                      : (refundForm.mode === 'wx' ? '会写入售后单，可作为退款说明' : '请填写线下退款凭证信息')" />
         </el-form-item>
         <div class="muted refund-tip">
           {{ refundForm.mode === 'wx'
@@ -367,9 +399,20 @@ onMounted(load)
               <template v-if="current.itemName">{{ current.itemName }}（{{ current.itemSpec || '-' }}）× {{ current.itemQuantity }}</template>
               <template v-else>整单</template>
             </el-descriptions-item>
-            <el-descriptions-item label="退款金额">{{ current.type === 'exchange' ? '不退款（换货）' : yuan(current.amount) }}</el-descriptions-item>
+            <el-descriptions-item label="退款金额">
+              <template v-if="current.type === 'exchange'">不退款（换货）</template>
+              <template v-else>
+                {{ yuan(current.actualAmount ?? current.amount) }}
+                <span v-if="current.actualAmount != null && current.actualAmount !== current.amount" class="muted">
+                  （申请 {{ yuan(current.amount) }}，减免 {{ yuan(current.amount - current.actualAmount) }}）
+                </span>
+              </template>
+            </el-descriptions-item>
             <el-descriptions-item label="订单累计已退">
               {{ yuan(current.orderRefundedAmount) }} / {{ yuan(current.orderPayAmount) }}
+              <span v-if="(current.orderWaivedAmount ?? 0) > 0" class="muted">
+                （减免 {{ yuan(current.orderWaivedAmount) }}）
+              </span>
             </el-descriptions-item>
             <el-descriptions-item label="买家">{{ current.receiverName }}</el-descriptions-item>
             <el-descriptions-item label="电话">{{ current.receiverPhone }}</el-descriptions-item>
@@ -420,6 +463,12 @@ onMounted(load)
 .refund-tip {
   line-height: 1.6;
   padding-left: 90px;
+}
+.refund-amount {
+  font-weight: 600;
+}
+.refund-waived {
+  margin-left: 8px;
 }
 .proofs {
   display: flex;

@@ -223,14 +223,98 @@ class RefundSettlementServiceImplTest {
         verify(orderItemMapper, never()).updateById(any(com.mall.entity.order.OrderItem.class));
     }
 
+    /** 已减免的钱不会再退，剩余可退额度要把它扣掉 */
+    @Test
+    void refundableAmountExcludesWaivedPart() {
+        Order order = new Order();
+        order.setPayAmount(10000);
+        order.setRefundedAmount(3000);
+        order.setWaivedAmount(2000);
+        AfterSale afterSale = new AfterSale();
+        afterSale.setAmount(8000);
+
+        // 应付 10000，已退 3000 + 已减免 2000，只剩 5000
+        assertThat(service.refundableAmount(afterSale, order)).isEqualTo(5000);
+    }
+
+    /** 改小退款金额：少退的差额记成订单减免，实退按库里的值入账 */
+    @Test
+    void reducedRefundRecordsWaivedAmount() {
+        AfterSale afterSale = new AfterSale();
+        afterSale.setId(9L);
+        afterSale.setOrderId(11L);
+        afterSale.setType("return_refund");
+        afterSale.setStatus(AfterSaleStatus.RETURNED.getCode());
+        afterSale.setAmount(3000);
+        afterSale.setActualAmount(2000);
+        Order order = new Order();
+        order.setId(11L);
+        order.setUserId(4L);
+        order.setStatus(OrderStatus.COMPLETED.getCode());
+        order.setPayAmount(3000);
+        order.setFreightAmount(0);
+        order.setRefundedAmount(0);
+        when(afterSaleMapper.selectById(9L)).thenReturn(afterSale);
+        when(afterSaleMapper.settle(any(), any(), any(), any())).thenReturn(1);
+        when(orderMapper.selectById(11L)).thenReturn(order, orderWith(order, 2000, 1000, OrderStatus.CLOSED.getCode()));
+        when(pointsService.earned(4L, 11L)).thenReturn(30);
+        when(memberLevelService.growthForPayment(3000)).thenReturn(300);
+
+        service.complete(9L, "扣磨损 10 元");
+
+        // 先记减免再记实退，实退的 SQL 会读 waived_amount 算差额
+        var inOrder = org.mockito.Mockito.inOrder(orderMapper);
+        inOrder.verify(orderMapper).addWaivedAmount(11L, 1000);
+        inOrder.verify(orderMapper).addRefundedAmount(11L, 2000);
+        assertThat(afterSale.getActualAmount()).isEqualTo(2000);
+        // 实退 + 减免已经等于应付，货全退完了：券照样放回、订单关掉
+        verify(userCouponMapper).releaseByOrderId(11L);
+        assertThat(order.getStatus()).isEqualTo(OrderStatus.CLOSED.getCode());
+    }
+
+    /** 少退的部分按实退折算权益，不能按应退全额扣回积分 */
+    @Test
+    void benefitsProrateByActualAmount() {
+        AfterSale afterSale = new AfterSale();
+        afterSale.setId(10L);
+        afterSale.setOrderId(16L);
+        afterSale.setType("refund_only");
+        afterSale.setStatus(AfterSaleStatus.APPROVED.getCode());
+        afterSale.setAmount(5000);
+        afterSale.setActualAmount(4000);
+        Order order = new Order();
+        order.setId(16L);
+        order.setUserId(4L);
+        order.setStatus(OrderStatus.COMPLETED.getCode());
+        order.setPayAmount(10000);
+        order.setFreightAmount(0);
+        order.setRefundedAmount(0);
+        when(afterSaleMapper.selectById(10L)).thenReturn(afterSale);
+        when(afterSaleMapper.settle(any(), any(), any(), any())).thenReturn(1);
+        when(orderMapper.selectById(16L)).thenReturn(order, orderWith(order, 4000, 1000, OrderStatus.COMPLETED.getCode()));
+        when(pointsService.earned(4L, 16L)).thenReturn(100);
+        when(memberLevelService.growthForPayment(10000)).thenReturn(1000);
+
+        service.complete(10L, "扣磨损");
+
+        verify(pointsService).revoke(4L, 40, 16L, "订单退款扣回赠送积分");
+        verify(memberLevelService).revokeGrowth(4L, 400);
+        verify(userCouponMapper, never()).releaseByOrderId(any());
+    }
+
     /** 库里的最新一行：累加后的已退金额与新状态 */
     private static Order orderWith(Order source, int refunded, String status) {
+        return orderWith(source, refunded, 0, status);
+    }
+
+    private static Order orderWith(Order source, int refunded, int waived, String status) {
         Order copy = new Order();
         copy.setId(source.getId());
         copy.setUserId(source.getUserId());
         copy.setPayAmount(source.getPayAmount());
         copy.setFreightAmount(source.getFreightAmount());
         copy.setRefundedAmount(refunded);
+        copy.setWaivedAmount(waived);
         copy.setStatus(status);
         return copy;
     }

@@ -86,11 +86,12 @@ public class AdminAfterSaleController {
         return Result.ok();
     }
 
-    @Operation(summary = "退款（默认原路退回微信，offline=true 为线下登记）")
+    @Operation(summary = "退款（默认原路退回微信，offline=true 为线下登记；amount 可改小，差额记为减免）")
     @PostMapping("/{id}/refund")
     public Result<Void> refund(@PathVariable Long id, @Valid @RequestBody(required = false) AdminAfterSaleRefundReq req) {
         adminAfterSaleService.refund(id, req == null ? null : req.getRemark(),
-                req != null && Boolean.TRUE.equals(req.getOffline()));
+                req != null && Boolean.TRUE.equals(req.getOffline()),
+                req == null ? null : req.getAmount());
         return Result.ok();
     }
 

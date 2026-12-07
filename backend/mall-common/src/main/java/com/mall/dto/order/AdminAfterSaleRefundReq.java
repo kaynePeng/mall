@@ -12,4 +12,7 @@ public class AdminAfterSaleRefundReq {
 
     @Schema(description = "是否线下已退款仅做登记：true 登记 / false（默认）原路退回微信")
     private Boolean offline;
+
+    @Schema(description = "实退金额（分），留空按应退全额；可改小（扣磨损/不退运费），差额记为运营减免，改小时备注必填")
+    private Integer amount;
 }

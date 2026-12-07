@@ -23,6 +23,8 @@ public class AdminAfterSaleVO {
     private Integer orderPayAmount;
     @Schema(description = "订单已退款金额（分）")
     private Integer orderRefundedAmount;
+    @Schema(description = "订单运营减免金额（分），扣磨损/不退运费的差额")
+    private Integer orderWaivedAmount;
     @Schema(description = "订单行 id，整单售后为空")
     private String orderItemId;
     @Schema(description = "售后商品名称，整单售后为空")
@@ -43,8 +45,12 @@ public class AdminAfterSaleVO {
     private String description;
     @Schema(description = "凭证图，逗号分隔")
     private String images;
-    @Schema(description = "退款金额（分）")
+    @Schema(description = "申请退款金额（分）")
     private Integer amount;
+    @Schema(description = "实退金额（分），运营改小时小于申请金额；未退款时为空")
+    private Integer actualAmount;
+    @Schema(description = "本次应退金额（分，含运费规则），退款弹窗的默认值")
+    private Integer refundableAmount;
     @Schema(description = "状态：pending/approved/rejected/returned/refunded/exchanged")
     private String status;
     @Schema(description = "换货物流公司")

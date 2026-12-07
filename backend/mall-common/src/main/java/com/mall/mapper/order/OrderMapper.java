@@ -17,6 +17,15 @@ public interface OrderMapper extends BaseMapper<Order> {
      */
     int addRefundedAmount(@Param("id") Long id, @Param("amount") int amount);
 
-    /** 退满即关单：条件写在 SQL 里，重复调用无副作用。关闭时间由调用方传入，避开库的服务器时区 */
+    /**
+     * 累计运营减免：实退小于应退的部分（扣磨损、不退运费）记在这里，
+     * 让"钱退了多少"和"这单处理完了吗"分开记，账面不虚增已退金额。
+     */
+    int addWaivedAmount(@Param("id") Long id, @Param("amount") int amount);
+
+    /**
+     * 结清即关单：已退 + 减免 >= 应付。条件写在 SQL 里，重复调用无副作用。
+     * 关闭时间由调用方传入，避开库的服务器时区。
+     */
     int closeWhenFullyRefunded(@Param("id") Long id, @Param("closeTime") LocalDateTime closeTime);
 }

@@ -15,13 +15,22 @@
           AND status IN ('approved', 'returned', 'refunding')
     </update>
 
-    <!-- 发起微信退款前抢占：抢不到说明状态已被改，不能重复提交 -->
+    <!-- 发起微信退款前抢占：抢不到说明状态已被改，不能重复提交。
+         实退金额同时落库，回调结算按它入账（运营改小时小于申请金额） -->
     <update id="markRefunding">
         UPDATE after_sales
         SET status = 'refunding',
             refund_no = #{refundNo},
+            <if test="actualAmount != null">actual_amount = #{actualAmount},</if>
             <if test="remark != null and remark != ''">audit_remark = #{remark},</if>
             update_time = NOW()
+        WHERE id = #{id} AND deleted = 0
+          AND status IN ('approved', 'returned')
+    </update>
+
+    <!-- 线下登记：先把实退金额记下来，再走结算；已结算的单写不进去 -->
+    <update id="saveActualAmount">
+        UPDATE after_sales SET actual_amount = #{actualAmount}, update_time = NOW()
         WHERE id = #{id} AND deleted = 0
           AND status IN ('approved', 'returned')
     </update>

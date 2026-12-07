@@ -222,6 +222,7 @@ CREATE TABLE IF NOT EXISTS orders (
     freight_amount  INT          NOT NULL DEFAULT 0 COMMENT '运费（分），满额免邮时为 0',
     pay_amount      INT          NOT NULL COMMENT '应付金额（分），含运费',
     refunded_amount INT          NOT NULL DEFAULT 0 COMMENT '已退款金额（分），累计到等于应付即整单退完',
+    waived_amount   INT          NOT NULL DEFAULT 0 COMMENT '运营减免金额（分），扣磨损/不退运费时与已退款一起算整单结清',
     receiver_name   VARCHAR(32)  DEFAULT NULL COMMENT '收货人',
     receiver_phone  VARCHAR(20)  DEFAULT NULL COMMENT '收货电话',
     receiver_address VARCHAR(255) DEFAULT NULL COMMENT '收货地址快照',
@@ -285,6 +286,16 @@ PREPARE orders_refunded_stmt FROM @orders_refunded_ddl;
 EXECUTE orders_refunded_stmt;
 DEALLOCATE PREPARE orders_refunded_stmt;
 
+-- 老库补列：运营减免金额（扣磨损/不退运费），与已退款一起判定整单结清
+SET @orders_waived_ddl = IF(
+    (SELECT COUNT(*) FROM information_schema.COLUMNS
+     WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'orders' AND COLUMN_NAME = 'waived_amount') = 0,
+    'ALTER TABLE orders ADD COLUMN waived_amount INT NOT NULL DEFAULT 0 COMMENT ''运营减免金额（分），扣磨损/不退运费时与已退款一起算整单结清'' AFTER refunded_amount',
+    'SELECT 1');
+PREPARE orders_waived_stmt FROM @orders_waived_ddl;
+EXECUTE orders_waived_stmt;
+DEALLOCATE PREPARE orders_waived_stmt;
+
 -- 售后单：V1.0 只支持整单售后，order_item_id 预留
 CREATE TABLE IF NOT EXISTS after_sales (
     id              BIGINT       NOT NULL AUTO_INCREMENT COMMENT '主键',
@@ -299,6 +310,7 @@ CREATE TABLE IF NOT EXISTS after_sales (
     amount          INT          NOT NULL COMMENT '申请退款金额（分）',
     status          VARCHAR(16)  NOT NULL COMMENT '状态：pending 待审核 / approved 已通过 / rejected 已拒绝 / returned 已收到退货 / refunding 退款处理中 / refunded 已退款 / exchanged 已换货发出',
     refund_no       VARCHAR(64)  DEFAULT NULL COMMENT '商户退款单号（原路退回时生成）',
+    actual_amount   INT          DEFAULT NULL COMMENT '实退金额（分），运营改小时小于申请金额；为空表示按应退全额',
     refund_id       VARCHAR(64)  DEFAULT NULL COMMENT '微信退款单号',
     exchange_company VARCHAR(32) DEFAULT NULL COMMENT '换货物流公司',
     exchange_tracking_no VARCHAR(64) DEFAULT NULL COMMENT '换货物流单号',
@@ -365,6 +377,16 @@ SET @as_refund_id_ddl = IF(
 PREPARE as_refund_id_stmt FROM @as_refund_id_ddl;
 EXECUTE as_refund_id_stmt;
 DEALLOCATE PREPARE as_refund_id_stmt;
+
+-- 老库补列：实退金额（运营扣磨损时小于申请金额，回调结算按它入账）
+SET @as_actual_amount_ddl = IF(
+    (SELECT COUNT(*) FROM information_schema.COLUMNS
+     WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'after_sales' AND COLUMN_NAME = 'actual_amount') = 0,
+    'ALTER TABLE after_sales ADD COLUMN actual_amount INT DEFAULT NULL COMMENT ''实退金额（分），运营改小时小于申请金额；为空表示按应退全额'' AFTER refund_id',
+    'SELECT 1');
+PREPARE as_actual_amount_stmt FROM @as_actual_amount_ddl;
+EXECUTE as_actual_amount_stmt;
+DEALLOCATE PREPARE as_actual_amount_stmt;
 
 -- 商品收藏
 CREATE TABLE IF NOT EXISTS favorites (

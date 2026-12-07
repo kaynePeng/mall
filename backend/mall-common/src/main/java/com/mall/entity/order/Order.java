@@ -37,6 +37,8 @@ public class Order {
     private Integer payAmount;
     @Schema(description = "已退款金额（分），累计到等于应付即整单退完")
     private Integer refundedAmount;
+    @Schema(description = "运营减免金额（分），扣磨损/不退运费时与已退款一起算整单结清")
+    private Integer waivedAmount;
     @Schema(description = "收货人")
     private String receiverName;
     @Schema(description = "收货电话")

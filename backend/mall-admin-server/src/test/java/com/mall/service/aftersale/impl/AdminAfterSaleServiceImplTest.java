@@ -111,10 +111,88 @@ class AdminAfterSaleServiceImplTest {
         when(orderMapper.selectById(40L)).thenReturn(order());
         when(refundSettlementService.refundableAmount(any(), any())).thenReturn(3000);
 
-        service.refund(60L, "线下已退", true);
+        service.refund(60L, "线下已退", true, null);
 
         verify(refundSettlementService).complete(60L, "线下已退");
         verifyNoInteractions(wxPayClient);
+    }
+
+    /** 改小退款金额必须写原因，否则拒绝（备注要进审核记录） */
+    @Test
+    void refundRefusesReducedAmountWithoutRemark() {
+        when(afterSaleMapper.selectById(60L)).thenReturn(afterSale("refund_only", AfterSaleStatus.APPROVED.getCode()));
+        when(orderMapper.selectById(40L)).thenReturn(order());
+        when(refundSettlementService.refundableAmount(any(), any())).thenReturn(3000);
+
+        assertThatThrownBy(() -> service.refund(60L, "  ", true, 2000))
+                .isInstanceOf(BusinessException.class)
+                .hasMessageContaining("改小退款金额必须填写原因");
+        verify(afterSaleMapper, never()).saveActualAmount(anyLong(), anyInt());
+        verify(refundSettlementService, never()).complete(anyLong(), anyString());
+    }
+
+    /** 实退金额超出应退上限要拦住，不能让运营手滑多退 */
+    @Test
+    void refundRefusesAmountAbovePayable() {
+        when(afterSaleMapper.selectById(60L)).thenReturn(afterSale("refund_only", AfterSaleStatus.APPROVED.getCode()));
+        when(orderMapper.selectById(40L)).thenReturn(order());
+        when(refundSettlementService.refundableAmount(any(), any())).thenReturn(3000);
+
+        assertThatThrownBy(() -> service.refund(60L, "多退了", true, 3001))
+                .isInstanceOf(BusinessException.class)
+                .satisfies(e -> assertThat(((BusinessException) e).getCode())
+                        .isEqualTo(ErrorCode.REFUND_AMOUNT_ILLEGAL.getCode()));
+        assertThatThrownBy(() -> service.refund(60L, "一分不退", true, 0))
+                .isInstanceOf(BusinessException.class)
+                .hasMessageContaining("实退金额");
+    }
+
+    /** 线下改小：先把实退金额落库，再按它结算 */
+    @Test
+    void offlineRefundWithReducedAmountSavesActualAmountFirst() {
+        when(afterSaleMapper.selectById(60L)).thenReturn(afterSale("refund_only", AfterSaleStatus.APPROVED.getCode()));
+        when(orderMapper.selectById(40L)).thenReturn(order());
+        when(refundSettlementService.refundableAmount(any(), any())).thenReturn(3000);
+        when(afterSaleMapper.saveActualAmount(60L, 2000)).thenReturn(1);
+
+        service.refund(60L, "外包装破损扣磨损", true, 2000);
+
+        verify(afterSaleMapper).saveActualAmount(60L, 2000);
+        verify(refundSettlementService).complete(60L, "外包装破损扣磨损");
+        verifyNoInteractions(wxPayClient);
+    }
+
+    /** 线下改小但状态被抢走：报状态已变化，不结算 */
+    @Test
+    void offlineRefundReducedAbortsWhenStatusTaken() {
+        when(afterSaleMapper.selectById(60L)).thenReturn(afterSale("refund_only", AfterSaleStatus.APPROVED.getCode()));
+        when(orderMapper.selectById(40L)).thenReturn(order());
+        when(refundSettlementService.refundableAmount(any(), any())).thenReturn(3000);
+        when(afterSaleMapper.saveActualAmount(60L, 2000)).thenReturn(0);
+
+        assertThatThrownBy(() -> service.refund(60L, "扣磨损", true, 2000))
+                .isInstanceOf(BusinessException.class)
+                .hasMessageContaining("售后单状态已变化");
+        verify(refundSettlementService, never()).complete(anyLong(), anyString());
+    }
+
+    /** 微信原路退回改小：实际提交给微信的是实退金额，库里也记实退 */
+    @Test
+    void wechatRefundWithReducedAmountSendsActualAmount() {
+        AfterSale returned = afterSale("return_refund", AfterSaleStatus.RETURNED.getCode());
+        when(afterSaleMapper.selectById(60L)).thenReturn(returned);
+        when(orderMapper.selectById(40L)).thenReturn(order());
+        when(refundSettlementService.refundableAmount(any(), any())).thenReturn(3000);
+        when(afterSaleMapper.markRefunding(eq(60L), anyString(), anyString(), any())).thenReturn(1);
+        when(wxPayClient.refund(anyString(), anyString(), anyString(), anyInt(), anyInt()))
+                .thenReturn(new WxPayClient.RefundResult("rf-2", "SUCCESS"));
+
+        service.refund(60L, "运费不退", false, 2500);
+
+        verify(afterSaleMapper).markRefunding(60L, "RFAS20260101001", "运费不退", 2500);
+        verify(wxPayClient).refund(eq("M20260101001"), anyString(), anyString(), eq(2500), eq(10000));
+        assertThat(returned.getActualAmount()).isEqualTo(2500);
+        verify(refundSettlementService).complete(60L, "运费不退");
     }
 
     /** 可退金额算出来是 0 时拒绝，防止同一笔钱退两次 */
@@ -124,7 +202,7 @@ class AdminAfterSaleServiceImplTest {
         when(orderMapper.selectById(40L)).thenReturn(order());
         when(refundSettlementService.refundableAmount(any(), any())).thenReturn(0);
 
-        assertThatThrownBy(() -> service.refund(60L, null, true))
+        assertThatThrownBy(() -> service.refund(60L, null, true, null))
                 .isInstanceOf(BusinessException.class)
                 .satisfies(e -> assertThat(((BusinessException) e).getCode())
                         .isEqualTo(ErrorCode.REFUND_AMOUNT_ILLEGAL.getCode()));
@@ -137,7 +215,7 @@ class AdminAfterSaleServiceImplTest {
         // 已退款（refunded）不在可退款状态集合里，重复点退款必须被挡住
         when(afterSaleMapper.selectById(60L)).thenReturn(afterSale("refund_only", AfterSaleStatus.REFUNDED.getCode()));
 
-        assertThatThrownBy(() -> service.refund(60L, null, false))
+        assertThatThrownBy(() -> service.refund(60L, null, false, null))
                 .isInstanceOf(BusinessException.class)
                 .hasMessageContaining("当前状态不能退款");
         verifyNoInteractions(wxPayClient, refundSettlementService);
@@ -150,18 +228,18 @@ class AdminAfterSaleServiceImplTest {
         when(afterSaleMapper.selectById(60L)).thenReturn(approved);
         when(orderMapper.selectById(40L)).thenReturn(order());
         when(refundSettlementService.refundableAmount(any(), any())).thenReturn(3000);
-        when(afterSaleMapper.markRefunding(eq(60L), anyString(), anyString())).thenReturn(1);
+        when(afterSaleMapper.markRefunding(eq(60L), anyString(), anyString(), any())).thenReturn(1);
         when(wxPayClient.refund(anyString(), anyString(), anyString(), anyInt(), anyInt()))
                 .thenReturn(new WxPayClient.RefundResult("rf-1", "SUCCESS"));
 
-        service.refund(60L, "原路退回", false);
+        service.refund(60L, "原路退回", false, null);
 
         ArgumentCaptor<String> refundNo = ArgumentCaptor.forClass(String.class);
         verify(wxPayClient).refund(eq("M20260101001"), refundNo.capture(), anyString(), eq(3000), eq(10000));
         // 退款单号以售后单号推导，重试时保持稳定，微信侧按它幂等
         assertThat(refundNo.getValue()).isEqualTo("RFAS20260101001");
         // 调微信之前先抢占状态，抢到了才允许提交
-        verify(afterSaleMapper).markRefunding(60L, "RFAS20260101001", "原路退回");
+        verify(afterSaleMapper).markRefunding(60L, "RFAS20260101001", "原路退回", 3000);
         verify(afterSaleMapper).saveRefundId(60L, "rf-1");
         assertThat(approved.getRefundId()).isEqualTo("rf-1");
         verify(refundSettlementService).complete(60L, "原路退回");
@@ -174,11 +252,11 @@ class AdminAfterSaleServiceImplTest {
         when(afterSaleMapper.selectById(60L)).thenReturn(returned);
         when(orderMapper.selectById(40L)).thenReturn(order());
         when(refundSettlementService.refundableAmount(any(), any())).thenReturn(3000);
-        when(afterSaleMapper.markRefunding(eq(60L), anyString(), anyString())).thenReturn(1);
+        when(afterSaleMapper.markRefunding(eq(60L), anyString(), anyString(), any())).thenReturn(1);
         when(wxPayClient.refund(anyString(), anyString(), anyString(), anyInt(), anyInt()))
                 .thenReturn(new WxPayClient.RefundResult(null, "PROCESSING"));
 
-        service.refund(60L, null, false);
+        service.refund(60L, null, false, null);
 
         assertThat(returned.getStatus()).isEqualTo(AfterSaleStatus.REFUNDING.getCode());
         assertThat(returned.getAuditRemark()).isEqualTo("微信原路退回");
@@ -191,9 +269,9 @@ class AdminAfterSaleServiceImplTest {
         when(afterSaleMapper.selectById(60L)).thenReturn(afterSale("refund_only", AfterSaleStatus.APPROVED.getCode()));
         when(orderMapper.selectById(40L)).thenReturn(order());
         when(refundSettlementService.refundableAmount(any(), any())).thenReturn(3000);
-        when(afterSaleMapper.markRefunding(eq(60L), anyString(), anyString())).thenReturn(0);
+        when(afterSaleMapper.markRefunding(eq(60L), anyString(), anyString(), any())).thenReturn(0);
 
-        assertThatThrownBy(() -> service.refund(60L, null, false))
+        assertThatThrownBy(() -> service.refund(60L, null, false, null))
                 .isInstanceOf(BusinessException.class)
                 .hasMessageContaining("售后单状态已变化");
         verifyNoInteractions(wxPayClient);
@@ -209,7 +287,7 @@ class AdminAfterSaleServiceImplTest {
         when(orderMapper.selectById(40L)).thenReturn(old);
         when(refundSettlementService.refundableAmount(any(), any())).thenReturn(3000);
 
-        assertThatThrownBy(() -> service.refund(60L, null, false))
+        assertThatThrownBy(() -> service.refund(60L, null, false, null))
                 .isInstanceOf(BusinessException.class)
                 .hasMessageContaining("超过一年");
         verifyNoInteractions(wxPayClient);

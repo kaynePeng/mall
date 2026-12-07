@@ -58,17 +58,19 @@ public class RefundSettlementServiceImpl implements RefundSettlementService {
 
     /**
      * 本次应退金额：不超过申请金额，也不超过订单剩余可退。
+     * 已减免的钱（扣磨损、不退运费）不会再退，所以剩余额度要把它一起扣掉。
      * 商品实付退完的那一笔把运费一起退（apply 是按行的商品金额，不含运费；整单售后本身就含运费，加了也封顶在剩余可退）。
      */
     @Override
     public int refundableAmount(AfterSale afterSale, Order order) {
         int payAmount = nz(order.getPayAmount());
         int refunded = nz(order.getRefundedAmount());
+        int waived = nz(order.getWaivedAmount());
         int freight = nz(order.getFreightAmount());
         int apply = nz(afterSale.getAmount());
-        int remaining = Math.max(0, payAmount - refunded);
+        int remaining = Math.max(0, payAmount - refunded - waived);
         int amount = Math.min(apply, remaining);
-        int goodsRemaining = Math.max(0, payAmount - freight - refunded);
+        int goodsRemaining = Math.max(0, payAmount - freight - refunded - waived);
         if (amount > 0 && amount >= goodsRemaining) {
             amount = Math.min(amount + freight, remaining);
         }
@@ -136,10 +138,17 @@ public class RefundSettlementServiceImpl implements RefundSettlementService {
         if (order == null) {
             throw new BusinessException(ErrorCode.ORDER_NOT_FOUND);
         }
-        int amount = refundableAmount(afterSale, order);
+        // 应退按当前订单算；实退可能被运营改小（扣磨损/不退运费），差额记成减免
+        int payable = refundableAmount(afterSale, order);
+        int actual = payable;
+        if (afterSale.getActualAmount() != null) {
+            actual = Math.min(Math.max(afterSale.getActualAmount(), 0), payable);
+        }
+        int waived = Math.max(0, payable - actual);
 
         afterSale.setStatus(AfterSaleStatus.REFUNDED.getCode());
         afterSale.setRefundTime(now);
+        afterSale.setActualAmount(actual);
         if (remark != null && !remark.isBlank()) {
             afterSale.setAuditRemark(remark.trim());
         }
@@ -147,33 +156,42 @@ public class RefundSettlementServiceImpl implements RefundSettlementService {
             afterSale.setRefundId(refundId);
         }
 
-        boolean fullRefund = settleOrder(order, afterSale, amount);
-        restoreBenefits(order, afterSale, amount, fullRefund);
+        boolean fullRefund = settleOrder(order, afterSale, actual, waived);
+        restoreBenefits(order, afterSale, actual, fullRefund);
         // 通知用退款后的订单与本次退款金额，发送失败不影响退款结果
         subscribeMessageService.orderRefunded(afterSale, order);
     }
 
-    /** 累计订单与订单行退款；整单退完关单。返回是否已整单退完 */
-    private boolean settleOrder(Order order, AfterSale afterSale, int amount) {
-        // 只累加退款金额这一列：整行 updateById 会把并发期间的发货、支付时间一起写回旧值
-        orderMapper.addRefundedAmount(order.getId(), amount);
+    /**
+     * 累计订单与订单行退款；整单结清关单。返回是否已结清（钱退完或减免后视为处理完）。
+     * 先记减免再记实退：实退的 SQL 会读 waived_amount 算"应付还差多少"。
+     */
+    private boolean settleOrder(Order order, AfterSale afterSale, int amount, int waived) {
+        if (waived > 0) {
+            orderMapper.addWaivedAmount(order.getId(), waived);
+        }
+        // 只累加金额列：整行 updateById 会把并发期间的发货、支付时间一起写回旧值
+        if (amount > 0) {
+            orderMapper.addRefundedAmount(order.getId(), amount);
+        }
         if (afterSale.getOrderItemId() != null) {
             // 含运费的那一笔金额大于行实付，行上只记到行的剩余可退，别把运费算到商品行上
             orderItemMapper.addRefundedAmount(afterSale.getOrderItemId(), lineRefundAmount(afterSale, amount));
         }
-        // 关单条件在 SQL 里判断（累计退到应付），重复调用无副作用
+        // 关单条件在 SQL 里判断（已退 + 减免 >= 应付），重复调用无副作用
         orderMapper.closeWhenFullyRefunded(order.getId(), LocalDateTime.now());
 
-        // 回读一次拿库里的累计值：券、积分、成长值都要按"是否真的退完"处理，不能用本次进来时读到的那份
+        // 回读一次拿库里的累计值：券、积分、成长值都要按"是否真的结清"处理，不能用本次进来时读到的那份
         Order latest = orderMapper.selectById(order.getId());
         if (latest != null) {
             order.setRefundedAmount(latest.getRefundedAmount());
+            order.setWaivedAmount(latest.getWaivedAmount());
             order.setStatus(latest.getStatus());
             order.setCloseTime(latest.getCloseTime());
         }
         int payAmount = nz(order.getPayAmount());
-        int refunded = nz(order.getRefundedAmount());
-        return payAmount > 0 && refunded >= payAmount;
+        int settled = nz(order.getRefundedAmount()) + nz(order.getWaivedAmount());
+        return payAmount > 0 && settled >= payAmount;
     }
 
     /** 行上累计的退款不超过该行剩余可退，运费只记在订单上 */

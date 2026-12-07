@@ -77,10 +77,19 @@ app:
     freight-fee: ${ORDER_FREIGHT_FEE:800}
     free-freight-threshold: ${ORDER_FREE_FREIGHT_THRESHOLD:9900}
 
-  # 短信：真实通道未接入，本地关闭；固定验证码仅本地联调用
+  # 短信：默认走 dev 固定码不调服务商；要验证真实发送把 APP_SMS_DEV_FIXED_CODE 置空并配阿里云凭证
   sms:
     enabled: ${APP_SMS_ENABLED:false}
+    # 本地固定验证码，生产必须留空，否则任何手机号都用这个码
     dev-fixed-code: ${APP_SMS_DEV_FIXED_CODE:123456}
+    access-key-id: ${ALIYUN_SMS_ACCESS_KEY_ID:}
+    access-key-secret: ${ALIYUN_SMS_ACCESS_KEY_SECRET:}
+    # 与阿里云控制台审核通过的签名名一致
+    sign-name: ${ALIYUN_SMS_SIGN_NAME:}
+    # 验证码模板 CODE，模板变量为 ${code}
+    template-code: ${ALIYUN_SMS_TEMPLATE_CODE:}
+    region-id: ${ALIYUN_SMS_REGION_ID:cn-hangzhou}
+    endpoint: ${ALIYUN_SMS_ENDPOINT:https://dysmsapi.aliyuncs.com}
 
   # 物流轨迹：默认关闭，本地没有快递鸟凭证；未配置时只展示单号，不返回伪造轨迹
   express:

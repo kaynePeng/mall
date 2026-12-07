@@ -76,6 +76,30 @@ public class SmsCodeStore {
         return entry.code;
     }
 
+    /**
+     * 发送失败时归还刚占用的额度：清掉 60 秒窗口并把当日计数减 1，
+     * 避免服务商抖动把用户锁在重发冷却里。Redis 与内存两边都试。
+     */
+    public void release(String phone) {
+        try {
+            redis.delete(LAST_KEY + phone);
+            String dailyKey = DAILY_KEY + phone + ":" + LocalDate.now();
+            Long count = redis.opsForValue().decrement(dailyKey);
+            if (count != null && count <= 0) {
+                redis.delete(dailyKey);
+            }
+        } catch (RuntimeException e) {
+            log.warn("归还短信额度写 Redis 失败：{}", e.getMessage());
+        }
+        SendStat stat = stats.get(phone);
+        if (stat != null) {
+            synchronized (stat) {
+                stat.count = Math.max(0, stat.count - 1);
+                stat.lastSentAt = 0;
+            }
+        }
+    }
+
     /** 返回 false 表示 Redis 不可用，由调用方走内存兜底 */
     private boolean rateLimitInRedis(String phone) {
         try {

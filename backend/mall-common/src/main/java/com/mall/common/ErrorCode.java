@@ -20,6 +20,7 @@ public enum ErrorCode {
     SMS_NOT_CONFIGURED(1004, "短信服务尚未配置"),
     SMS_CODE_INVALID(1005, "验证码错误或已过期"),
     SMS_TOO_FREQUENT(1006, "验证码发送过于频繁，请稍后再试"),
+    SMS_SEND_FAILED(1007, "短信发送失败，请稍后重试"),
 
     GOODS_NOT_FOUND(2001, "商品不存在或已下架"),
     GOODS_OFF_SHELF(2002, "商品已下架"),

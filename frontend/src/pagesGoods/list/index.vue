@@ -47,7 +47,9 @@ onReachBottom(() => {
 <template>
   <view class="page">
     <view class="goods-grid">
-      <GoodsCard v-for="item in goods" :key="item.id" :goods="item" />
+      <view v-for="item in goods" :key="item.id" class="goods-col">
+        <GoodsCard :goods="item" />
+      </view>
     </view>
     <EmptyState v-if="!loading && !goods.length" text="没有找到相关商品" />
     <view v-if="goods.length" class="load-more">
@@ -59,9 +61,20 @@ onReachBottom(() => {
 <style scoped lang="scss">
 .goods-grid {
   padding: 16rpx;
-  display: grid;
-  grid-template-columns: repeat(2, 1fr);
-  gap: 12rpx;
+  display: flex;
+  flex-wrap: wrap;
+}
+
+.goods-col {
+  width: 50%;
+  min-width: 0;
+  box-sizing: border-box;
+  padding-right: 12rpx;
+  align-self: flex-start;
+}
+
+.goods-col:nth-child(2n) {
+  padding-right: 0;
 }
 
 .load-more {

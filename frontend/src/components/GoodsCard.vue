@@ -43,10 +43,9 @@ function goDetail() {
       </view>
       <view class="goods-card__bottom">
         <view class="goods-card__price">
-          <PriceTag :value="goods.price" :size="layout === 'list' ? 36 : 32" />
-          <text v-if="originPrice > goods.price" class="goods-card__origin">¥{{ fenToYuan(originPrice) }}</text>
+          <PriceTag :value="goods.price" :size="layout === 'list' ? 36 : 30" />
+          <text v-if="originPrice > goods.price" class="goods-card__origin">¥{{ layout === 'list' ? fenToYuan(originPrice) : Math.floor(originPrice / 100) }}</text>
         </view>
-        <text v-if="layout === 'grid'" class="goods-card__sales">已售 {{ formatSales(goods.sales) }}</text>
       </view>
     </view>
   </view>
@@ -54,6 +53,9 @@ function goDetail() {
 
 <style scoped lang="scss">
 .goods-card {
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
   background: $bg-card;
   border-radius: $radius-md;
   overflow: hidden;
@@ -74,7 +76,7 @@ function goDetail() {
 
 .goods-card__cover {
   width: 100%;
-  height: 340rpx;
+  height: 300rpx;
   display: block;
   background: $bg-image;
 }
@@ -98,6 +100,7 @@ function goDetail() {
 
 .goods-card__body {
   flex: 1;
+  min-width: 0;
   padding: 16rpx 20rpx 20rpx;
   display: flex;
   flex-direction: column;
@@ -107,7 +110,6 @@ function goDetail() {
   font-size: 28rpx;
   line-height: 40rpx;
   color: $text-primary;
-  min-height: 80rpx;
 }
 
 .goods-card--list .goods-card__name {
@@ -124,6 +126,7 @@ function goDetail() {
   display: flex;
   align-items: center;
   gap: 8rpx;
+  min-width: 0;
 }
 
 .goods-card__promo-tag {
@@ -136,26 +139,32 @@ function goDetail() {
 }
 
 .goods-card__promo-text {
+  flex: 1;
+  min-width: 0;
+  line-height: 1.4;
   font-size: 22rpx;
   color: $accent-color;
 }
 
 .goods-card__bottom {
-  margin-top: auto;
   padding-top: 12rpx;
   display: flex;
   align-items: baseline;
   justify-content: space-between;
+  gap: 8rpx;
 }
 
 .goods-card__price {
+  flex: 1;
+  min-width: 0;
   display: flex;
+  flex-wrap: wrap;
   align-items: baseline;
   gap: 8rpx;
 }
 
 .goods-card__origin {
-  font-size: 22rpx;
+  font-size: 20rpx;
   color: $text-placeholder;
   text-decoration: line-through;
 }
@@ -165,6 +174,5 @@ function goDetail() {
   color: $text-placeholder;
   white-space: nowrap;
   flex-shrink: 0;
-  margin-left: 6rpx;
 }
 </style>

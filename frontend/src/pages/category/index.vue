@@ -24,6 +24,20 @@ const scrollTop = ref(0)
 const loadingMore = ref(false)
 const activeParent = computed(() => categories.value.find((c) => c.children?.some((x) => x.id === activeId.value)))
 
+/** 自定义导航：小程序让出状态栏，并给右上角胶囊留位置 */
+const statusBarHeight = ref(0)
+const capsuleGap = ref(0)
+// #ifdef MP-WEIXIN
+const sysInfo = uni.getSystemInfoSync()
+statusBarHeight.value = sysInfo.statusBarHeight || 0
+try {
+  const menu = uni.getMenuButtonBoundingClientRect()
+  capsuleGap.value = Math.max(0, sysInfo.windowWidth - menu.left + 8)
+} catch {
+  capsuleGap.value = 0
+}
+// #endif
+
 // 当前已展开到的一级分类下标；到底后从它后面一类继续追加
 const topIndex = ref(0)
 
@@ -174,6 +188,11 @@ function categoryName(id: string) {
   return c?.name ?? ''
 }
 
+// 瀑布流：按奇偶拆到左右两列，列内各自堆叠，避免同行等高留白
+function colItems<T>(arr: T[], odd: boolean) {
+  return arr.filter((_, i) => (odd ? i % 2 === 1 : i % 2 === 0))
+}
+
 function isImageIcon(icon?: string) {
   return !!icon && /^(https?:)?\//.test(icon)
 }
@@ -191,10 +210,12 @@ onLoad(loadCategories)
 
 <template>
   <view class="page">
-    <view class="top">
-      <view class="top__search" @tap="goSearch">
-        <text class="top__icon">⌕</text>
-        <text class="top__placeholder">搜索商品</text>
+    <view class="top" :style="{ paddingTop: statusBarHeight + 'px' }">
+      <view class="top__bar" :style="capsuleGap ? { paddingRight: capsuleGap + 'px' } : {}">
+        <view class="top__search" @tap="goSearch">
+          <text class="top__icon">⌕</text>
+          <text class="top__placeholder">搜索商品</text>
+        </view>
       </view>
     </view>
 
@@ -234,7 +255,12 @@ onLoad(loadCategories)
         <view v-for="(seg, segIndex) in segments" :key="seg.topId" :id="`seg-${seg.topId}`" class="seg">
           <view v-if="segments.length > 1 && segIndex > 0" class="seg-title">{{ categoryName(seg.topId) }}</view>
           <view class="goods-grid">
-            <GoodsCard v-for="item in seg.items" :key="item.id" :goods="item" />
+            <view class="goods-col">
+              <GoodsCard v-for="item in colItems(seg.items, false)" :key="item.id" :goods="item" />
+            </view>
+            <view class="goods-col">
+              <GoodsCard v-for="item in colItems(seg.items, true)" :key="item.id" :goods="item" />
+            </view>
           </view>
         </view>
         <view v-if="goods.length && topIndex >= categories.length - 1" class="end-hint">已经到底啦</view>
@@ -253,12 +279,18 @@ onLoad(loadCategories)
 }
 
 .top {
-  padding: 16rpx $page-padding;
+  padding: 12rpx $page-padding 16rpx;
   background: $bg-card;
   flex-shrink: 0;
 }
 
+.top__bar {
+  display: flex;
+  align-items: center;
+}
+
 .top__search {
+  flex: 1;
   height: 64rpx;
   border-radius: $radius-pill;
   background: $bg-subtle;
@@ -282,10 +314,11 @@ onLoad(loadCategories)
   display: flex;
   flex: 1;
   min-height: 0;
+  min-width: 0;
 }
 
 .side {
-  width: 176rpx;
+  width: 150rpx;
   background: #fcfbf9;
   height: 100%;
   border-right: 1rpx solid $border-color;
@@ -294,8 +327,8 @@ onLoad(loadCategories)
 .side__item {
   display: flex;
   align-items: center;
-  gap: 14rpx;
-  padding: 28rpx 20rpx;
+  gap: 12rpx;
+  padding: 28rpx 16rpx;
   font-size: 26rpx;
   color: $text-secondary;
   position: relative;
@@ -320,7 +353,10 @@ onLoad(loadCategories)
 }
 
 .side__name {
+  flex: 1;
+  white-space: nowrap;
   line-height: 1.4;
+  overflow: hidden;
 }
 
 .side__item--active {
@@ -343,6 +379,8 @@ onLoad(loadCategories)
 
 .content {
   flex: 1;
+  width: 0;
+  min-width: 0;
   height: 100%;
   background: $bg-card;
 }
@@ -448,8 +486,15 @@ onLoad(loadCategories)
 
 .goods-grid {
   padding: 0 16rpx 40rpx;
-  display: grid;
-  grid-template-columns: repeat(2, 1fr);
+  display: flex;
+  gap: 16rpx;
+}
+
+.goods-col {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
   gap: 16rpx;
 }
 

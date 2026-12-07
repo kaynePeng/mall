@@ -185,6 +185,11 @@ function centerActiveChannel(id: string) {
   })
 }
 
+// 瀑布流：按奇偶拆到左右两列，列内各自堆叠
+function colItems<T>(arr: T[], odd: boolean) {
+  return arr.filter((_, i) => (odd ? i % 2 === 1 : i % 2 === 0))
+}
+
 function goSearch() {
   uni.navigateTo({ url: '/pagesGoods/search/index' })
 }
@@ -328,7 +333,12 @@ function buySeckill(item: SeckillItem) {
         <text class="feed__desc">猜你喜欢</text>
       </view>
       <view class="goods-grid">
-        <GoodsCard v-for="item in feedGoods" :key="item.id" :goods="item" />
+        <view class="goods-col">
+          <GoodsCard v-for="item in colItems(feedGoods, false)" :key="item.id" :goods="item" />
+        </view>
+        <view class="goods-col">
+          <GoodsCard v-for="item in colItems(feedGoods, true)" :key="item.id" :goods="item" />
+        </view>
       </view>
       <EmptyState v-if="!loading && !feedGoods.length" text="暂无商品" />
       <view v-if="feedGoods.length" class="feed__end">
@@ -678,8 +688,15 @@ function buySeckill(item: SeckillItem) {
 }
 
 .goods-grid {
-  display: grid;
-  grid-template-columns: repeat(2, 1fr);
+  display: flex;
+  gap: 16rpx;
+}
+
+.goods-col {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
   gap: 16rpx;
 }
 

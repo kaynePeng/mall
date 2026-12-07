@@ -231,7 +231,9 @@ onReachBottom(() => {
       </view>
 
       <view v-if="goods.length" class="results" :class="`results--${layout}`">
-        <GoodsCard v-for="item in goods" :key="item.id" :goods="item" :layout="layout" />
+        <view v-for="item in goods" :key="item.id" class="results-col">
+          <GoodsCard :goods="item" :layout="layout" />
+        </view>
       </view>
 
       <view v-if="!goods.length && !loading" class="empty-wrap">
@@ -431,13 +433,25 @@ onReachBottom(() => {
 
 .results {
   padding: 16rpx;
-  display: grid;
-  grid-template-columns: repeat(2, 1fr);
-  gap: 16rpx;
+  display: flex;
+  flex-wrap: wrap;
 }
 
-.results--list {
-  grid-template-columns: 1fr;
+.results-col {
+  width: 50%;
+  min-width: 0;
+  box-sizing: border-box;
+  padding-right: 16rpx;
+  align-self: flex-start;
+}
+
+.results-col:nth-child(2n) {
+  padding-right: 0;
+}
+
+.results--list .results-col {
+  width: 100%;
+  padding-right: 0;
 }
 
 .empty-wrap {

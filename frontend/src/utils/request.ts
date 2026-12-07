@@ -33,6 +33,17 @@ export interface RequestOptions {
 
 let redirecting = false
 
+/** 剔除 undefined / null 字段：避免被序列化成字符串 "undefined" 拼进 query，导致后端按类型解析失败 */
+function cleanParams(data?: Record<string, unknown>): Record<string, unknown> | undefined {
+  if (!data) return data
+  const out: Record<string, unknown> = {}
+  for (const [key, value] of Object.entries(data)) {
+    if (value === undefined || value === null) continue
+    out[key] = value
+  }
+  return out
+}
+
 function redirectToLogin() {
   if (redirecting) return
   redirecting = true
@@ -57,13 +68,15 @@ export async function request<T = unknown>(options: RequestOptions): Promise<T> 
 
   if (loading) uni.showLoading({ title: '加载中', mask: true })
 
+  const cleanData = cleanParams(data)
+
   try {
     const token = getToken()
     const res = await new Promise<UniApp.RequestSuccessCallbackResult>((resolve, reject) => {
       uni.request({
         url: /^https?:/.test(url) ? url : BASE_URL + url,
         method,
-        data,
+        data: cleanData,
         timeout: TIMEOUT,
         header: {
           'Content-Type': 'application/json',

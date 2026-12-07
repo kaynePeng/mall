@@ -8,6 +8,7 @@ import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
 
 import java.util.stream.Collectors;
@@ -42,6 +43,12 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(MissingServletRequestParameterException.class)
     public Result<Void> handleMissingParam(MissingServletRequestParameterException e) {
         return Result.fail(ErrorCode.BAD_REQUEST, "缺少参数：" + e.getParameterName());
+    }
+
+    /** 查询参数类型不匹配（如把 undefined/非数字传给 Long）按 400 处理，别兜底成 500 */
+    @ExceptionHandler(MethodArgumentTypeMismatchException.class)
+    public Result<Void> handleTypeMismatch(MethodArgumentTypeMismatchException e) {
+        return Result.fail(ErrorCode.BAD_REQUEST, "参数格式不正确：" + e.getName());
     }
 
     /** 路径不存在回真实 404，别被兜底处理器包成 500 */

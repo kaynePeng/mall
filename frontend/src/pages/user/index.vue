@@ -3,9 +3,22 @@ import { computed, ref } from 'vue'
 import { onShow } from '@dcloudio/uni-app'
 import { useUserStore } from '@/stores/user'
 import { getUserAssets } from '@/api/user'
-import { APP_NAME } from '@/config'
 
 const user = useUserStore()
+
+/** 自定义导航：小程序让出状态栏，并给右上角胶囊留位置 */
+const statusBarHeight = ref(0)
+const capsuleGap = ref(0)
+// #ifdef MP-WEIXIN
+const sysInfo = uni.getSystemInfoSync()
+statusBarHeight.value = sysInfo.statusBarHeight || 0
+try {
+  const menu = uni.getMenuButtonBoundingClientRect()
+  capsuleGap.value = Math.max(0, sysInfo.windowWidth - menu.left + 8)
+} catch {
+  capsuleGap.value = 0
+}
+// #endif
 const couponCount = ref(0)
 const points = ref(0)
 const levelName = ref('普通会员')
@@ -75,11 +88,12 @@ function goTool(url: string) {
 
 <template>
   <view class="page">
-    <view class="hero">
-      <view class="hero__top">
-        <text class="hero__brand">{{ APP_NAME }}</text>
-      </view>
-      <view class="hero__user" @tap="!user.isLogin && goLogin()">
+    <view class="hero" :style="statusBarHeight ? { paddingTop: statusBarHeight + 'px' } : {}">
+      <view
+        class="hero__user"
+        :style="capsuleGap ? { paddingRight: capsuleGap + 'px' } : {}"
+        @tap="!user.isLogin && goLogin()"
+      >
         <image v-if="user.profile?.avatar" class="avatar" :src="user.profile.avatar" mode="aspectFill" />
         <view v-else class="avatar avatar--text">{{ avatarText }}</view>
         <view class="hero__info">
@@ -158,23 +172,6 @@ function goTool(url: string) {
 .hero {
   padding: 24rpx $page-padding 100rpx;
   background: linear-gradient(180deg, $brand-color-deep 0%, $brand-color-deep 100%);
-}
-
-.hero__top {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-}
-
-.hero__brand {
-  font-size: 30rpx;
-  font-weight: 700;
-  color: $text-inverse;
-}
-
-.hero__setting {
-  font-size: 34rpx;
-  color: rgba(255, 255, 255, 0.9);
 }
 
 .hero__user {

@@ -349,6 +349,55 @@ class OrderServiceImplTest {
     }
 
     @Test
+    void createFailsWhenCouponWasTakenByConcurrentOrder() {
+        Address address = new Address();
+        address.setId(3L);
+        address.setUserId(4L);
+        address.setName("测试");
+        address.setPhone("13800000000");
+        address.setProvince("湖南省");
+        address.setCity("永州市");
+        address.setDistrict("冷水滩区");
+        address.setDetail("某街道 1 号");
+        when(addressMapper.selectById(3L)).thenReturn(address);
+
+        Goods goods = new Goods();
+        goods.setId(4L);
+        goods.setName("冷萃咖啡液");
+        goods.setPrice(10000);
+        goods.setStatus(1);
+        when(goodsMapper.selectById(4L)).thenReturn(goods);
+
+        UserCoupon coupon = new UserCoupon();
+        coupon.setId(70L);
+        coupon.setUserId(4L);
+        coupon.setStatus("valid");
+        coupon.setDiscount(500);
+        coupon.setThreshold(0);
+        coupon.setStartTime(java.time.LocalDateTime.now().minusDays(1));
+        coupon.setEndTime(java.time.LocalDateTime.now().plusDays(1));
+        when(couponMapper.selectById(70L)).thenReturn(coupon);
+        when(orderMapper.insert(any(Order.class))).thenAnswer(invocation -> {
+            ((Order) invocation.getArgument(0)).setId(900L);
+            return 1;
+        });
+        // 校验通过、落单之后这张券已被另一笔订单核销：条件更新影响 0 行
+        when(couponMapper.markUsed(70L, 4L, 900L)).thenReturn(0);
+
+        OrderItemReq line = new OrderItemReq();
+        line.setGoodsId(4L);
+        line.setQuantity(1);
+        OrderCreateReq req = new OrderCreateReq();
+        req.setAddressId(3L);
+        req.setCouponId(70L);
+        req.setItems(List.of(line));
+
+        assertThatThrownBy(() -> service.create(4L, req))
+                .isInstanceOf(BusinessException.class)
+                .hasMessageContaining("优惠券已被使用");
+    }
+
+    @Test
     void duplicatePayCallbackDoesNotGrantPointsTwice() {
         Order order = new Order();
         order.setId(40L);

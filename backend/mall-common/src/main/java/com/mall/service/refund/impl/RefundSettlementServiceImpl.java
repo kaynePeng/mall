@@ -4,7 +4,6 @@ import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.mall.common.BusinessException;
 import com.mall.common.ErrorCode;
 import com.mall.common.enums.AfterSaleStatus;
-import com.mall.common.enums.CouponStatus;
 import com.mall.common.enums.OrderStatus;
 import com.mall.entity.goods.Goods;
 import com.mall.entity.goods.GoodsSku;
@@ -12,7 +11,6 @@ import com.mall.entity.order.AfterSale;
 import com.mall.entity.order.Order;
 import com.mall.entity.order.OrderItem;
 import com.mall.entity.order.OrderPromotion;
-import com.mall.entity.user.UserCoupon;
 import com.mall.mapper.goods.GoodsMapper;
 import com.mall.mapper.goods.GoodsSkuMapper;
 import com.mall.mapper.marketing.SeckillActivityMapper;
@@ -169,16 +167,7 @@ public class RefundSettlementServiceImpl implements RefundSettlementService {
     private void restoreBenefits(Order order, AfterSale afterSale, int amount, boolean fullRefund) {
         int payAmount = order.getPayAmount() == null ? 0 : order.getPayAmount();
         if (fullRefund) {
-            UserCoupon coupon = userCouponMapper.selectOne(new LambdaQueryWrapper<UserCoupon>()
-                    .eq(UserCoupon::getOrderId, order.getId())
-                    .eq(UserCoupon::getStatus, CouponStatus.USED.getCode())
-                    .last("limit 1"));
-            if (coupon != null) {
-                boolean expired = coupon.getEndTime() != null && coupon.getEndTime().isBefore(LocalDateTime.now());
-                coupon.setStatus(expired ? CouponStatus.EXPIRED.getCode() : CouponStatus.VALID.getCode());
-                coupon.setOrderId(null);
-                userCouponMapper.updateById(coupon);
-            }
+            userCouponMapper.releaseByOrderId(order.getId());
         }
 
         // 赠送积分/成长值与 order_promotions 无关，没参与活动的单也要扣回

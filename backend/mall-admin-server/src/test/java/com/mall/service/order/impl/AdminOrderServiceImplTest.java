@@ -133,12 +133,6 @@ class AdminOrderServiceImplTest {
         item.setQuantity(2);
         when(orderItemMapper.selectList(any())).thenReturn(List.of(item));
 
-        UserCoupon coupon = new UserCoupon();
-        coupon.setId(70L);
-        coupon.setStatus(CouponStatus.USED.getCode());
-        coupon.setOrderId(40L);
-        when(couponMapper.selectOne(any())).thenReturn(coupon);
-
         OrderPromotion promotion = new OrderPromotion();
         promotion.setPointsUsed(500);
         when(promotionMapper.selectOne(any())).thenReturn(promotion);
@@ -146,9 +140,9 @@ class AdminOrderServiceImplTest {
         service.close(40L);
 
         verify(goodsSkuMapper).restoreStock(9L, 2);
-        assertThat(coupon.getStatus()).isEqualTo(CouponStatus.VALID.getCode());
-        assertThat(coupon.getOrderId()).isNull();
-        verify(couponMapper).updateById(coupon);
+        // 券放回同样走一条带状态的 UPDATE，不再查出来改状态再写回
+        verify(couponMapper).releaseByOrderId(40L);
+        verify(couponMapper, never()).updateById(any(UserCoupon.class));
         verify(pointsService).refund(4L, 500, 40L, "后台关单退回积分");
     }
 

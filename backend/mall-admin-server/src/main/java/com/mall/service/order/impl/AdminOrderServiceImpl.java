@@ -6,7 +6,6 @@ import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.mall.common.BusinessException;
 import com.mall.common.ErrorCode;
 import com.mall.common.PageResult;
-import com.mall.common.enums.CouponStatus;
 import com.mall.common.enums.OrderStatus;
 import com.mall.common.enums.PayChannel;
 import com.mall.dto.order.AdminOrderItemVO;
@@ -17,7 +16,6 @@ import com.mall.dto.order.OrderShipment;
 import com.mall.entity.order.Order;
 import com.mall.entity.order.OrderItem;
 import com.mall.entity.order.OrderPromotion;
-import com.mall.entity.user.UserCoupon;
 import com.mall.mapper.goods.GoodsSkuMapper;
 import com.mall.mapper.order.OrderItemMapper;
 import com.mall.mapper.order.OrderMapper;
@@ -184,14 +182,8 @@ public class AdminOrderServiceImpl implements AdminOrderService {
                 goodsSkuMapper.restoreStock(item.getSkuId(), item.getQuantity());
             }
         });
-        UserCoupon coupon = couponMapper.selectOne(new LambdaQueryWrapper<UserCoupon>()
-                .eq(UserCoupon::getOrderId, id).eq(UserCoupon::getStatus, CouponStatus.USED.getCode()).last("limit 1"));
-        if (coupon != null) {
-            boolean expired = coupon.getEndTime() != null && coupon.getEndTime().isBefore(LocalDateTime.now());
-            coupon.setStatus(expired ? CouponStatus.EXPIRED.getCode() : CouponStatus.VALID.getCode());
-            coupon.setOrderId(null);
-            couponMapper.updateById(coupon);
-        }
+        // 券放回与库存回补同理：一条带状态的 UPDATE，不先查再改
+        couponMapper.releaseByOrderId(id);
         OrderPromotion promotion = promotionMapper.selectOne(new LambdaQueryWrapper<OrderPromotion>()
                 .eq(OrderPromotion::getOrderId, id).last("limit 1"));
         if (promotion != null) {

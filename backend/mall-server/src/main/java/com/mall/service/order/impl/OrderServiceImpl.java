@@ -166,10 +166,9 @@ public class OrderServiceImpl implements OrderService {
         }
 
         UserCoupon coupon = quote.coupon();
-        if (coupon != null) {
-            coupon.setStatus(CouponStatus.USED.getCode());
-            coupon.setOrderId(order.getId());
-            couponMapper.updateById(coupon);
+        if (coupon != null && couponMapper.markUsed(coupon.getId(), userId, order.getId()) == 0) {
+            // 券在下单校验到核销之间被别人用掉了，整笔回滚（库存与订单一起撤）
+            throw new BusinessException(ErrorCode.ORDER_AMOUNT_ILLEGAL, "优惠券已被使用");
         }
         log.info("创建订单 orderNo={} userId={} freight={} payAmount={}", order.getOrderNo(), userId,
                 quote.freight(), quote.payAmount());
@@ -435,16 +434,7 @@ public class OrderServiceImpl implements OrderService {
             }
         }
         // 订单关闭后释放优惠券，避免被占死；券本身已过期就不再放回可用
-        UserCoupon coupon = couponMapper.selectOne(new LambdaQueryWrapper<UserCoupon>()
-                .eq(UserCoupon::getOrderId, order.getId())
-                .eq(UserCoupon::getStatus, CouponStatus.USED.getCode())
-                .last("limit 1"));
-        if (coupon != null) {
-            boolean expired = coupon.getEndTime() != null && coupon.getEndTime().isBefore(LocalDateTime.now());
-            coupon.setStatus(expired ? CouponStatus.EXPIRED.getCode() : CouponStatus.VALID.getCode());
-            coupon.setOrderId(null);
-            couponMapper.updateById(coupon);
-        }
+        couponMapper.releaseByOrderId(order.getId());
         OrderPromotion promotion = promotionMapper.selectOne(new LambdaQueryWrapper<OrderPromotion>()
                 .eq(OrderPromotion::getOrderId, order.getId()).last("limit 1"));
         if (promotion != null) {

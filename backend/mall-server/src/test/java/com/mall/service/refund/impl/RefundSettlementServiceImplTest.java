@@ -100,6 +100,59 @@ class RefundSettlementServiceImplTest {
     }
 
     @Test
+    void fullRefundReleasesCouponByOrder() {
+        AfterSale afterSale = new AfterSale();
+        afterSale.setId(4L);
+        afterSale.setOrderId(11L);
+        afterSale.setType("return_refund");
+        afterSale.setStatus(AfterSaleStatus.RETURNED.getCode());
+        afterSale.setAmount(3000);
+        Order order = new Order();
+        order.setId(11L);
+        order.setUserId(4L);
+        order.setStatus(OrderStatus.COMPLETED.getCode());
+        order.setPayAmount(3000);
+        order.setFreightAmount(0);
+        order.setRefundedAmount(0);
+        when(afterSaleMapper.selectById(4L)).thenReturn(afterSale);
+        when(orderMapper.selectById(11L)).thenReturn(order);
+        when(pointsService.earned(4L, 11L)).thenReturn(30);
+        when(memberLevelService.growthForPayment(3000)).thenReturn(300);
+
+        service.complete(4L, "整单退完");
+
+        // 券的放回交给一条带状态条件的 UPDATE，不再先查再改
+        verify(userCouponMapper).releaseByOrderId(11L);
+        assertThat(order.getStatus()).isEqualTo(OrderStatus.CLOSED.getCode());
+    }
+
+    @Test
+    void partialRefundKeepsCoupon() {
+        AfterSale afterSale = new AfterSale();
+        afterSale.setId(5L);
+        afterSale.setOrderId(12L);
+        afterSale.setOrderItemId(60L);
+        afterSale.setType("refund_only");
+        afterSale.setStatus(AfterSaleStatus.APPROVED.getCode());
+        afterSale.setAmount(1000);
+        Order order = new Order();
+        order.setId(12L);
+        order.setUserId(4L);
+        order.setStatus(OrderStatus.COMPLETED.getCode());
+        order.setPayAmount(3000);
+        order.setFreightAmount(0);
+        order.setRefundedAmount(0);
+        when(afterSaleMapper.selectById(5L)).thenReturn(afterSale);
+        when(orderMapper.selectById(12L)).thenReturn(order);
+        when(pointsService.earned(4L, 12L)).thenReturn(30);
+        when(memberLevelService.growthForPayment(3000)).thenReturn(300);
+
+        service.complete(5L, "只退一行");
+
+        verify(userCouponMapper, never()).releaseByOrderId(any());
+    }
+
+    @Test
     void completeIsIdempotentForRefundedOrder() {
         AfterSale afterSale = new AfterSale();
         afterSale.setId(1L);

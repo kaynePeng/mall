@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<!-- 用户优惠券：核销与放回都靠单条 UPDATE 带状态条件，避免先查后改在并发下把一张券用两次 -->
+<mapper namespace="com.mall.mapper.user.UserCouponMapper">
+
+    <!-- 核销：status='valid' 是乐观锁，第二笔并发下单拿不到行就会回滚 -->
+    <update id="markUsed">
+        UPDATE user_coupons
+        SET status = 'used', order_id = #{orderId}, update_time = NOW()
+        WHERE id = #{id} AND user_id = #{userId} AND status = 'valid' AND deleted = 0
+    </update>
+
+    <!-- 放回：整单退完或关单时调用；券本身已过期就落成 expired 而不是 valid -->
+    <update id="releaseByOrderId">
+        UPDATE user_coupons
+        SET status = CASE WHEN end_time IS NOT NULL AND end_time &lt; NOW() THEN 'expired' ELSE 'valid' END,
+            order_id = NULL,
+            update_time = NOW()
+        WHERE order_id = #{orderId} AND status = 'used' AND deleted = 0
+    </update>
+</mapper>
